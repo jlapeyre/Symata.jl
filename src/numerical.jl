@@ -26,7 +26,16 @@ NIntegrate returns `[result, err]`.
     `f = Compile(expr)` compiles `expr` to the function `f`.
 """
 
-quadgklist(f,args) = mxprcf(:List, quadgk(f, map( x -> float(doeval(x)), args)...)...)
+# Limits may be symbolic, eg `Pi` or `Infinity`. `N` converts them to numbers.
+function integration_limit(x)
+    y = doeval(mxpr(:N, x))
+    y == Infinity && return Inf
+    y == MinusInfinity && return -Inf
+    isa(y, Real) || symerror("NIntegrate: the limit ", x, " is not a real number")
+    float(y)
+end
+
+quadgklist(f,args) = mxprcf(:List, quadgk(f, map(integration_limit, args)...)...)
 
 @doap function NIntegrate(expr, range::Mxpr{:List})
     r = margs(range)

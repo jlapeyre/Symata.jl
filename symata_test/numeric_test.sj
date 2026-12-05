@@ -57,6 +57,10 @@ ClearAll(x)
 T ToJuliaString( x^2 + Cos(x), NoSymata => False) == "mplus(mpow(x, 2), Cos(x))"
 T ToJuliaString( x^2 + Cos(x), NoSymata => True) == "x ^ 2 + cos(x)"
 
+# Symbolic limits are converted to numbers
+T approxeq(NIntegrate(Sin(x), [x, 0, Pi])[1], 2.0)
+T approxeq(NIntegrate(Exp(-x^2), [x, -Infinity, Infinity])[1], N(Sqrt(Pi)))
+
 ClearAll(approxeq, f, f1, x, a, mygamma)
 ClearTemporary()
 
@@ -67,3 +71,7 @@ gammaint = Compile([t] , Exp(-t)*t^(nintx-1))
 gamma1(a1_) := (SetJ(nintx,a1), NIntegrate(gammaint, [0,Infinity]))[1]
 T Abs(gamma1(3.0) - 2) < 10^(-10)
 ClearAll(gammaint, gamma1, a1, nintx)
+
+# BF and BI parse strings
+T BF("2.5") == BF(5)/2
+T BI("12345678901234567890") == BI(1234567890) * 10^10 + 1234567890
