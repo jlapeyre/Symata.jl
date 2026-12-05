@@ -532,6 +532,9 @@ _intdig(args) = MList(reverse!(args)...) |> setfixed
 # sjlog defined in wrappers.jl
 @doap Log(x,y) = sjlog(x,y)
 @doap Log(x) = sjlog(x)
+# Leave Log of an equation unevaluated (eg, for Thread(Log(x == y), Equal)).
+# Newer SymPy raises an error rather than returning log(Eq(x, y)).
+@doap Log(x::Mxpr{:Equal}) = mx
 
 ### N
 

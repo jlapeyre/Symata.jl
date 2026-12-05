@@ -420,8 +420,8 @@ function rewrite_expr(inex::Expr)
     end
     if iscall(ex) && length(ex.args) > 0 && is_comparison_symbol(ex.args[1])
         ex = rewrite_to_comparison(ex)
-    elseif is_single_comparison(ex, :(.>))    # julia 0.4 parser does this. In 0.5, this is already a call
-        return Expr(:call, :(.>), ex.args[1], ex.args[3])
+    elseif is_single_comparison(ex, Symbol(".>"))    # julia 0.4 parser does this. In 0.5, this is already a call
+        return Expr(:call, Symbol(".>"), ex.args[1], ex.args[3])
     elseif ex.head == :comparison
         ex = rewrite_comparison(ex)
     elseif is_unary_minus(ex)    #  - b --> -1 * b

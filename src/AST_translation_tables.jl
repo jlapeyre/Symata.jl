@@ -45,11 +45,11 @@ const JTOMSYM  =
      :~ => :Slot,     # we need to translate lone ~ , ie Slot into Slot(1)
      :(=>) => :Rule, # Mma uses ->. We use => because it has a higher precedence than ->, which is what we want.
      #      :(->) => :RuleDelayed,     # Mma uses :>. Julia parser does not allow this
-     :(.>) => :RuleDelayed,      # Mma uses :>. Julia parser does not allow this.  .> has better precedence and parsing than ->
-     :(./) => :ReplaceAll,       # Mma has /. for this !! But, /. is not legal Julia syntax
-     :(.//) => :ReplaceRepeated,
+     Symbol(".>") => :RuleDelayed,      # Mma uses :>. Julia parser does not allow this.  .> has better precedence and parsing than ->
+     Symbol("./") => :ReplaceAll,       # Mma has /. for this !! But, /. is not legal Julia syntax
+     Symbol(".//") => :ReplaceRepeated,
      :(%) => :Map,
-     :(.%) => :Apply,
+     Symbol(".%") => :Apply,
      #      :(:) => :Span, # in v0.7, colon has become a call. We discriminate meaning by context
      :(&=) => :UpSetDelayed,  # This is available, at least. Not sure we want to take it.
      :... => :... ,  # We still need to decide what to do with this. Maybe evaluate the args and Apply Sequence
@@ -183,7 +183,7 @@ end
 #const OPTYPE  = Dict{Symbol,Symbol}()
 const OPTYPE  = Dict{Any,Any}()
 
-for op in (:(=), :(:=), :(=>), :Rule , :RuleDelayed, :Power, :(.>),
+for op in (:(=), :(:=), :(=>), :Rule , :RuleDelayed, :Power, Symbol(".>"),
            :Set, :SetDelayed, :UpSet, :(*=), :(+=), :→, :(->), :Function,
            :TimesBy, :AddTo  # , :Element
            ) # need :Set here
