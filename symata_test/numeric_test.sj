@@ -59,3 +59,11 @@ T ToJuliaString( x^2 + Cos(x), NoSymata => True) == "x ^ 2 + cos(x)"
 
 ClearAll(approxeq, f, f1, x, a, mygamma)
 ClearTemporary()
+
+# NIntegrate a compiled function that refers to a Julia global made by SetJ in the
+# same evaluation. Needs invokelatest on Julia >= 1.12.
+ClearAll(gammaint, gamma1, a1, nintx)
+gammaint = Compile([t] , Exp(-t)*t^(nintx-1))
+gamma1(a1_) := (SetJ(nintx,a1), NIntegrate(gammaint, [0,Infinity]))[1]
+T Abs(gamma1(3.0) - 2) < 10^(-10)
+ClearAll(gammaint, gamma1, a1, nintx)

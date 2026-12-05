@@ -32,6 +32,8 @@ quadgklist(f,args) = mxprcf(:List, quadgk(f, map( x -> float(doeval(x)), args)..
     r = margs(range)
     (sym,x0,x1) = length(r) == 3 ? (r...,) : length(r) == 2 ? (:x,r...,) : symerror(range, " is not a valid integration ranges")
     f = doeval(expr)
-    isa(f,Function) && return quadgklist(f,(x0,x1))
+    # `f` may be made by Compile, and may refer to a global made by SetJ, in the same
+    # evaluation. Julia >= 1.12 requires invokelatest to see these.
+    isa(f,Function) && return quadgklist(x -> Base.invokelatest(f, x), (x0,x1))
     quadgklist(wrap_symata(expr,sym), (x0,x1))
 end
