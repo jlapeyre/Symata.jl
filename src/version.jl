@@ -1,1 +1,6 @@
-const SYMATA_VERSION = v"0.4.6"
+"""
+    symata_version()
+
+Return the version of Symata, as recorded in its `Project.toml`.
+"""
+symata_version() = pkgversion(@__MODULE__)
