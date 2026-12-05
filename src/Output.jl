@@ -10,7 +10,7 @@ import Symata: Mxpr, SJSym, SSJSym, ListT, TimesT, PowerT,
        getsym, symname, mhead, margs,  getoptype, mtojsym, newargs, mapmargs,
        mxpr, mxprcf, Infinity, getkerneloptions, unicode_output, Qsym,
        CurrentContext, wrapout, using_unicode_output, comparison_translation,
-       symnumerator, symdenominator, Formatting
+       symnumerator, symdenominator, FormatJL
 
 import Symata: print_with_function_to_string
 
@@ -188,7 +188,7 @@ function _show_float(io,x,fmt)
     if fmt == ""
         Base.show(io,x)
     else
-        s = Formatting.sprintf1(fmt,x)   # always print a `.` for floating point numbers
+        s = FormatJL.sprintf1(fmt,x)   # always print a `.` for floating point numbers
         s = occursin(r"\.",s) ? s : s * "."
         print(io,s)
     end

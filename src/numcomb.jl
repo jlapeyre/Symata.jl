@@ -177,7 +177,7 @@ end
 
 ## TODO: why do we have to do mergesyms here, but not when "var" is a Mxpr, as below
 ## ... a method is missing in evaluation.jl ?
-function fromjuliaPolynomial(p::Polynomials.Poly, var::Symbol)
+function fromjuliaPolynomial(p::Polynomials.Polynomial, var::Symbol)
     res = _fromjuliaPolynomial(p,var)
     mergesyms(res,var)  # force evaluation when var changes.
     if isa(res,Mxpr)
@@ -189,11 +189,11 @@ end
 
 ## symbols are merged correctly automatically.
 ## TODO: It is probably faster to merge symbols here
-function fromjuliaPolynomial(p::Polynomials.Poly, var)
+function fromjuliaPolynomial(p::Polynomials.Polynomial, var)
     _fromjuliaPolynomial(p,var)
 end
 
-function _fromjuliaPolynomial(p::Polynomials.Poly, var)
+function _fromjuliaPolynomial(p::Polynomials.Polynomial, var)
     cs = Polynomials.coeffs(p)
     nc = length(cs)
     nargs = newargs()

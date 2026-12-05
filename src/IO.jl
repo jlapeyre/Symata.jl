@@ -368,7 +368,7 @@ delete `filename`.
 @sjdoc Format """
     Format(n, options)
 
-Format `n` using the Julia `format` function from `Formatting.jl`.
+Format `n` using the Julia `format` function from `Format.jl`.
 Optional arguments to `format` are given in Symata format.
 For example `precision=3` becomes `Precision => 3`.
 
@@ -379,11 +379,11 @@ Options are `Precision`, `Commas`, `Stripzeros`, `Conversion`,
 
 @mkapprule Format :nodefault => true
 
-Formatting.format(ws::SymataIO.AbstractWO; kws...) = Formatting.format(ws.x; kws...)
+FormatJL.format(ws::SymataIO.AbstractWO; kws...) = FormatJL.format(ws.x; kws...)
 
 function do_Format(mx, args...)
     (nargs,kws) = separate_rules1(args...; keylowercase=true)
-    Formatting.format(map(wrapout,nargs)...; kws...)
+    FormatJL.format(map(wrapout,nargs)...; kws...)
 end
 
 ### FullForm

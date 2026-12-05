@@ -16,7 +16,7 @@ lucaspoly(n::BigInt) = _lucas_poly_big(n)
 ## TODO: refactor code
 
 ## This requires Dict maybe ?
-let myzero = big(0), myone = big(1), xvar = Polynomials.Poly([myzero,myone]), zerovar = Polynomials.Poly([myzero]),  onevar = Polynomials.Poly([myone])
+let myzero = big(0), myone = big(1), xvar = Polynomials.Polynomial([myzero,myone]), zerovar = Polynomials.Polynomial([myzero]),  onevar = Polynomials.Polynomial([myone])
     global _fib_poly_big
     @memoize Dict function _fib_poly_big(n::BigInt)
         if n == 0
@@ -29,7 +29,7 @@ let myzero = big(0), myone = big(1), xvar = Polynomials.Poly([myzero,myone]), ze
     end
 end
 
-let myzero = 0, myone = 1, xvar = Polynomials.Poly([myzero,myone]), zerovar = Polynomials.Poly([myzero]),  onevar = Polynomials.Poly([myone])
+let myzero = 0, myone = 1, xvar = Polynomials.Polynomial([myzero,myone]), zerovar = Polynomials.Polynomial([myzero]),  onevar = Polynomials.Polynomial([myone])
     global _fib_poly
     @memoize function _fib_poly(n::Int)
         if n == 0
@@ -42,7 +42,7 @@ let myzero = 0, myone = 1, xvar = Polynomials.Poly([myzero,myone]), zerovar = Po
     end
 end
 
-let  myzero = big(0), myone = big(1), mytwo = big(2), xvar = Polynomials.Poly([myzero,myone]),  twovar = Polynomials.Poly([mytwo])
+let  myzero = big(0), myone = big(1), mytwo = big(2), xvar = Polynomials.Polynomial([myzero,myone]),  twovar = Polynomials.Polynomial([mytwo])
     global _lucas_poly_big
     @memoize Dict function _lucas_poly_big(n::BigInt)
         if n == 0
@@ -55,7 +55,7 @@ let  myzero = big(0), myone = big(1), mytwo = big(2), xvar = Polynomials.Poly([m
     end
 end
 
-let myzero = 0, myone = 1, mytwo = 2, xvar = Polynomials.Poly([myzero,myone]),  twovar = Polynomials.Poly([mytwo])
+let myzero = 0, myone = 1, mytwo = 2, xvar = Polynomials.Polynomial([myzero,myone]),  twovar = Polynomials.Polynomial([mytwo])
     global _lucas_poly
     @memoize function _lucas_poly(n::Int)
         if n == 0
