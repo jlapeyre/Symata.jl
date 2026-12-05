@@ -33,9 +33,6 @@ jobs:
             os: macos-latest
           - version: '1'
             os: windows-latest
-    env:
-      # Have PyCall use its own Conda Python. Symata installs sympy and mpmath there.
-      PYTHON: ''
     steps:
       - uses: actions/checkout@v4
       - uses: julia-actions/setup-julia@v2
