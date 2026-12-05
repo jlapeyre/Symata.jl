@@ -142,7 +142,8 @@ For questions, requests, and contributions, please
 ## Faster startup with a system image
 
 Julia caches compiled package code, so Symata loads much faster than it once did.
-For faster startup still, build a Julia system image with Symata compiled in, using
+For faster startup still (about 1 second instead of 6 in one test), build a Julia system
+image with Symata compiled in, using
 [PackageCompiler.jl](https://github.com/JuliaLang/PackageCompiler.jl).
 The script [`scripts/gen_compile_symata.sh`](scripts/gen_compile_symata.sh) builds one,
 and [`scripts/symatap`](scripts/symatap) starts Julia with it and enters Symata mode.
