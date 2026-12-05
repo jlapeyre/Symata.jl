@@ -3,7 +3,7 @@ uuid = "a906b1d5-d016-55c4-aab3-8a20cba0db2a"
 license = "MIT"
 desc = "language for symbolic mathematics"
 authors = ["John Lapeyre"]
-version = "0.4.11"
+version = "0.4.12"
 
 [deps]
 Combinatorics = "861a8166-3701-5b0c-9a16-15d98fcdc6aa"
