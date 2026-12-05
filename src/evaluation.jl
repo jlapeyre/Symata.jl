@@ -476,6 +476,20 @@ function meval(mx::Mxpr)
     return res
 end
 
+# Apply the builtin rules. A builtin that calls SymPy may raise a Python
+# exception. Report it and leave this call unevaluated rather than aborting
+# the evaluation of the entire input.
+function apprules_catch_python(mx)
+    try
+        return apprules(mx)
+    catch e
+        is_python_error(e) || rethrow()
+        setkerneloptions(:sympy_error, e)
+        @warn(string(mhead(mx), ": SymPy error: ", python_error_message(e)))
+        return mx
+    end
+end
+
 # ?? why the first test  ! is_canon(nmx). This must apparently always be satisfied.
 function meval_apply_all_rules(nmx::Mxpr)
     if  ! is_canon(nmx)
@@ -484,7 +498,7 @@ function meval_apply_all_rules(nmx::Mxpr)
         res = canonexpr!(nmx)
     end
     @mdebug(2, "meval_apply_all_rules: entering apprules: ", res)
-    res = apprules(res)           # apply "builtin" rules
+    res = apprules_catch_python(res)  # apply "builtin" rules
     @mdebug(2, "meval_apply_all_rules: exited apprules ", res)
     is_Mxpr(res) || return res
     @mdebug(2, "meval_apply_all_rules: entering ev_upvalues ", res)
