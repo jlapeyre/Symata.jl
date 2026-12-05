@@ -56,7 +56,8 @@ function Symata_parse_REPL_line(linein)
     Base.parse_input_line("@Symata.symfull " * sjpreprocess_interactive(linein))
 end
 
-function REPL.LineEdit.complete_line(c::SymataCompletionProvider, s)
+# Julia >= 1.12 passes the keyword `hint` (true when computing an inline hint). We ignore it.
+function REPL.LineEdit.complete_line(c::SymataCompletionProvider, s; hint::Bool=false)
     partial = symata_beforecursor(s.input_buffer)
     full = LineEdit.input_string(s)
     ret, range, should_complete = symata_completions(full, lastindex(partial))
