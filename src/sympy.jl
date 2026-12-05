@@ -922,6 +922,17 @@ end
 # typename(x::PyCall.PyObject) = pytypeof(x)[:__name__]
 # name(x::PyCall.PyObject) = x[:__name__]
 
+# Python exceptions raised by SymPy. Only these two functions depend on PyCall's error type.
+is_python_error(e) = isa(e, PyCall.PyError)
+
+function python_error_message(e::PyCall.PyError)
+    try
+        return string(e.T.__name__, ": ", PyCall.pystr(e.val))
+    catch
+        return sprint(showerror, e)
+    end
+end
+
 #  Try the sympy function 'pycall'. If there is an error, give warning
 #  'errstr' and return (from surrounding function body)
 #  'return_val_err' Store the error message in the kernel state.

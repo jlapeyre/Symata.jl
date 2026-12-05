@@ -37,3 +37,12 @@ symparseeval("""
 
 @test getsymata(:zz) == 3
 @test getsymata(:yy) == @sym q + r
+
+## A Python exception in SymPy leaves that call unevaluated, with a warning,
+## and does not abort evaluation of the rest of the input.
+let res = @test_logs (:warn, r"^Inverse: SymPy error: NonInvertibleMatrixError") symparseeval("[Inverse([[1,2],[2,4]]), 1 + 1]")
+    @test mhead(res) == :List
+    @test mhead(res[1]) == :Inverse
+    @test res[2] == 2
+end
+@test Symata.is_python_error(symparseeval("SymPyError()"))
