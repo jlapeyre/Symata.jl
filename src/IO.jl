@@ -306,7 +306,7 @@ returns the second to last output.
 
 function do_Out(mx::Mxpr{:Out}, n::Integer)
     if is_isymata_mode()
-        doeval(Main.IJulia.Out[n])
+        haskey(Jupyter.cell_outputs, n) ? doeval(Jupyter.cell_outputs[n]) : :Null
     else
         doeval(get_output_by_line(n))
     end
@@ -326,8 +326,8 @@ do_Out(mx::Mxpr{:Out}, x) = :Null
 returns the `n`th input cell. `In` only works in `Jupyter/IPython`.
 """
 @doap function In(n::Integer)
-    if is_isymata_mode()
-        doeval(eval(Expr(:macrocall, Symbol("@symfull"), Meta.parse(Main.IJulia.In[n]))))
+    if is_isymata_mode() && haskey(Jupyter.cell_inputs, n)
+        Jupyter.eval_symata_string(Jupyter.cell_inputs[n])
     else
         :Null
     end
