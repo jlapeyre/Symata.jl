@@ -19,7 +19,7 @@ replace the `Head` of expression `ex` with `List`.
 
 `Args(ex)` is equivalent to `Apply(List,ex)`.
 
-    Args(pyobj::PyCall.PyObject)
+    Args(pyobj::Py)
 
 return the arguments of the sympy expression `pyobj`.
 """

@@ -1267,7 +1267,7 @@ end
 
 _polylog2(mx,s,z) = mx
 
-polylognum(mx,s::FloatRC,z::FloatRC) = sympy.polylog(s,z) |> pytosj
+polylognum(mx,s::FloatRC,z::FloatRC) = sympy.polylog(topy(s),topy(z)) |> pytosj
 polylognum(mx,s,z) = mx
 
 ### ExpPolar

@@ -24,14 +24,13 @@ function _versioninfo()
     println(_vpad("Symata version"), symata_version())
 #    println(_vpad("Commit"), string(commit_hash, "*"))
     println(_vpad("Julia version"), Base.VERSION)
-#    if isdefined(PyCall, :pyversion)
-    if hasproperty(PyCall, :pyversion)
-        println(_vpad("Python version"), pyversion)
-    else
+    try
+        println(_vpad("Python version"), first(split(pystring(pyimport("sys").version))))
+    catch
         println("no Python version available")
     end
     try
-        println(_vpad("SymPy version") * sympy.__version__)
+        println(_vpad("SymPy version") * pystring(sympy.__version__))
     catch
         println("SymPy version unavailable")
     end

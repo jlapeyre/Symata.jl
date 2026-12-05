@@ -1,4 +1,6 @@
-using PyCall
+using PythonCall
+using PythonCall: Py, pynew, pycopy!, pyimport, pyconvert, pyisinstance, pyis, pyhasattr,
+                  pytype, pybuiltins, pylist, pytuple, pydict, pyeq, pytruth, PyException
 
 ## Translate Symata to SymPy and vice versa.
 ##
@@ -12,8 +14,8 @@ const sympysyms1 = [:Symbol,:Number,:Integral, :Sum, :StrictLessThan, :StrictGre
 ## These are buried in arbitrary class hierarchies
 const sympysyms2 = [:True,:False]
 
-const sympy  = PyCall.PyNULL()
-const mpmath = PyCall.PyNULL()
+const sympy  = pynew()
+const mpmath = pynew()
 
 """
     SYMPY_VERSION::RefValue{VersionNumber}
@@ -24,13 +26,94 @@ Retrieve the value with `SYMPY_VERSION[]`.
 """
 const SYMPY_VERSION = Ref(VersionNumber("0"))
 
+const mpmath_mpf = pynew()
+const mpmath_mpc = pynew()
+
 for s in (sympysyms1..., sympysyms2...)
-    @eval const $(Symbol("sympy_", s)) = PyCall.PyNULL()
+    @eval const $(Symbol("sympy_", s)) = pynew()
 end
 
 import Base: isless
 
-const PyObject = PyCall.PyObject
+"""
+    pytypeof(x::Py)
+
+Return the Python type of `x`. This is `PythonCall.pytype`.
+"""
+pytypeof(x::Py) = pytype(x)
+
+######################################################
+##   Conversion between Julia and Python values
+##
+## PythonCall does not convert values automatically. `pyany` and `topy` do the conversions
+## that Symata relies on. Symata's own tree translation, `_pytosj` and `_sjtopy`, does the rest.
+
+"""
+    pyany(x::Py)
+
+Convert a Python builtin value (`None`, `bool`, `int`, `float`, `complex`, `str`, `tuple`,
+`list`, `dict`) and mpmath `mpf` and `mpc` to the corresponding Julia value. Containers are
+converted recursively. Other objects, for example SymPy expressions, are returned unchanged.
+"""
+function pyany(x::Py)
+    pyis(x, pybuiltins.None) && return nothing
+    pyisinstance(x, pybuiltins.bool) && return pyconvert(Bool, x)
+    pyisinstance(x, pybuiltins.int) && return pyconvert(Integer, x)
+    pyisinstance(x, pybuiltins.float) && return pyconvert(Float64, x)
+    pyisinstance(x, pybuiltins.complex) && return pyconvert(ComplexF64, x)
+    pyisinstance(x, pybuiltins.str) && return pyconvert(String, x)
+    pyisinstance(x, pybuiltins.tuple) && return Tuple(pyany(e) for e in x)
+    pyisinstance(x, pybuiltins.list) && return Any[pyany(e) for e in x]
+    if pyisinstance(x, pybuiltins.dict)
+        return Dict{Any,Any}(pyany(k) => pyany(x[k]) for k in x)
+    end
+    pyisinstance(x, mpmath_mpf) && return parse(BigFloat, pyconvert(String, pybuiltins.str(x)))
+    if pyisinstance(x, mpmath_mpc)
+        return Complex{BigFloat}(pyany(x.real), pyany(x.imag))
+    end
+    return x
+end
+pyany(x) = x
+
+"""
+    topy(x)
+
+Convert the Julia value `x` to a value that can be passed to a Python function.
+"""
+topy(x) = x
+topy(x::Symbol) = string(x)
+topy(x::AbstractVector) = pylist(topy(e) for e in x)
+topy(x::Tuple) = pytuple(map(topy, x))
+topy(x::AbstractDict) = pydict(Dict(topy(k) => topy(v) for (k, v) in x))
+topy(x::Complex{<:Integer}) = ComplexF64(x)
+topy(x::Complex{Bool}) = ComplexF64(x)
+
+# Convert BigFloat to mpmath, setting the mpmath precision to that of BigFloat (as PyCall did).
+function topy(x::BigFloat)
+    p = precision(BigFloat)
+    pyconvert(Int, mpmath.mp.prec) != p && (mpmath.mp.prec = p)
+    mpmath_mpf(string(x))
+end
+
+function topy(x::Complex{BigFloat})
+    p = precision(BigFloat)
+    pyconvert(Int, mpmath.mp.prec) != p && (mpmath.mp.prec = p)
+    mpmath_mpc(string(real(x)), string(imag(x)))
+end
+
+# Keyword arguments for a Python call
+pykws(kws) = (Symbol(k) => topy(v) for (k, v) in kws)
+
+# Python `==` returning a Julia Bool
+pyequal(a::Py, b::Py) = pyeq(Bool, a, b)
+pyequal(a, b) = false
+
+pystring(x::Py) = pyconvert(String, x)
+
+_sjeq(a::Py, b::Py) = pyequal(a, b)
+_sjeq(a::Py, b) = false
+_sjeq(a, b::Py) = false
+
 
 # Notes for eventually extracting mpz and mpf from python mpmath objects
 #  julia> ex[:_mpf_][2]
@@ -46,9 +129,26 @@ const PyObject = PyCall.PyObject
 # symata> Head(Cos(0))
 #     Int64
 
+function _python_executable()
+    try
+        pystring(pyimport("sys").executable)
+    catch
+        "unknown"
+    end
+end
+
 function import_sympy()
-    copy!(sympy, PyCall.pyimport_conda("sympy", "sympy"))
-    copy!(mpmath, PyCall.pyimport_conda("mpmath", "mpmath"))
+    try
+        pycopy!(sympy, pyimport("sympy"))
+        pycopy!(mpmath, pyimport("mpmath"))
+    catch
+        @error """Symata could not import the Python package sympy (or mpmath).
+                  If you set JULIA_CONDAPKG_BACKEND=Null or JULIA_PYTHONCALL_EXE, make sure that
+                  sympy is installed for that Python. Python in use: $(_python_executable())"""
+        rethrow()
+    end
+    pycopy!(mpmath_mpf, mpmath.mpf)
+    pycopy!(mpmath_mpc, mpmath.mpc)
 end
 
 # PYDEBUGLEVEL and SJDEBUGLEVEL defined in debug.jl
@@ -101,7 +201,7 @@ const SYMPY_USER_SYMBOLS = Dict{Symbol,Any}()
 
 # This maps in the other direction, Julia to Sympy symbols.
 # But, we put more than user symbols in the following
-const SYMPY_USER_SYMBOLS_REVERSE = Dict{PyCall.PyObject,Any}()  # type must be Any, we want more than symbols
+const SYMPY_USER_SYMBOLS_REVERSE = Dict{Py,Any}()  # type must be Any, we want more than symbols
 
 function set_pytosj(py, sj)
     spy = Symbol(py)
@@ -147,7 +247,7 @@ const MPMATH_DPS = Int[0]
 
 Get the number of digits of precision used by mpmath.
 """
-get_mpmath_dps() = mpmath.mp.dps
+get_mpmath_dps() = pyconvert(Int, mpmath.mp.dps)
 
 """
     set_mpmath_dps(n)
@@ -155,7 +255,7 @@ get_mpmath_dps() = mpmath.mp.dps
 Set the number of digits of precision used by mpmath.
 """
 function set_mpmath_dps(n)
-    push!(MPMATH_DPS, mpmath.mp.dps)
+    push!(MPMATH_DPS, get_mpmath_dps())
     mpmath.mp.dps = n
 end
 
@@ -250,7 +350,7 @@ end
 # If this is Dict{Any,Any}, then nothing is translated until the
 # catchall branch at the end of sympyt2mxpr. Why ?
 # This is filled at run time by populate_py_to_mx_dict, because the keys are Python objects.
-const py_to_mx_dict = Dict{PyCall.PyObject,Symbol}()
+const py_to_mx_dict = Dict{Py,Symbol}()
 
 function populate_py_to_mx_dict()
     empty!(py_to_mx_dict)
@@ -265,7 +365,7 @@ function populate_py_to_mx_dict()
                     (sympy.Eq, :Equal),
                     (sympy.functions.elementary.piecewise.ExprCondPair, :ConditionalExpression))
         py_to_mx_dict[onepair[1]] = onepair[2]
-        if hasproperty(sympy.functions.special.hyper, :TupleArg)  # This is missing in older versions of SymPy. (But so are many other symbols)
+        if pyhasattr(sympy.functions.special.hyper, "TupleArg")  # This is missing in older versions of SymPy. (But so are many other symbols)
             py_to_mx_dict[sympy.functions.special.hyper.TupleArg] = :List
         end
     end
@@ -276,7 +376,7 @@ function mk_py_to_mx_funcs()
     for (pysym, sjsym) in SYMPY_TO_SYMATA_FUNCTIONS
         pystr = string(pysym)
         sjstr = string(sjsym)
-        if hasproperty(sympy.functions, pysym)
+        if pyhasattr(sympy.functions, pystr)
             py_to_mx_dict[getproperty(sympy.functions, pysym)] = Symbol(sjstr)
         end
     end
@@ -287,9 +387,9 @@ function rewrite_function_sympy_to_julia(expr, pytype)
     return func(expr)
 end
 
-have_function_sympy_to_symata_translation(pytype::PyCall.PyObject) = haskey(py_to_mx_dict, pytype)
-get_function_sympy_to_symata_translation(pytype::PyCall.PyObject) = py_to_mx_dict[pytype]
-have_rewrite_function_sympy_to_julia(pytype::PyCall.PyObject) = haskey(py_to_mx_rewrite_function_dict, pytype)
+have_function_sympy_to_symata_translation(pytype::Py) = haskey(py_to_mx_dict, pytype)
+get_function_sympy_to_symata_translation(pytype::Py) = py_to_mx_dict[pytype]
+have_rewrite_function_sympy_to_julia(pytype::Py) = haskey(py_to_mx_rewrite_function_dict, pytype)
 
 ## We put more than user symbols here
 function populate_user_symbol_dict()
@@ -360,10 +460,10 @@ function pytosj_map2(head,args)
 end
 
 function pytosj_Function(pyexpr,pytype)
-    head = Symbol(pytype.__name__)
-    targs = pyexpr.args
+    head = Symbol(pystring(pytype.__name__))
+    targs = pyany(pyexpr.args)
     if  head == :_context  return Qsym(pytosj(targs[1]),pytosj(targs[2])) end
-    if targs[1] == dummy_arg  # sympy does not allow functions without args, so we pass a dummy arg.
+    if pyequal(targs[1], dummy_arg)  # sympy does not allow functions without args, so we pass a dummy arg.
         return mxprcf(head, [])
     else
         return pytosj_map2(head, targs)
@@ -379,8 +479,8 @@ end
 ##   Eq,Equality   Equal     Eq and Equality are aliases. In sympy Eq neither as symbol, nor a function. It is its own class
 ##                           This makes Eq more like Add and not Cos.
 function pytosj_heaviside(pyexpr)
-    args = pyexpr.args
-    if length(args) == 2 && args[2] == sympy.S.Half
+    args = pyany(pyexpr.args)
+    if length(args) == 2 && pyequal(args[2], sympy.S.Half)
         args = args[1:1]
     end
     return mxpr(:HeavisideTheta, map(pytosj, args)...)
@@ -389,8 +489,8 @@ end
 function populate_rewrite_dict()
     py_to_mx_rewrite_function_dict[sympy_True] = x -> true
     py_to_mx_rewrite_function_dict[sympy_False] = x -> false
-    py_to_mx_rewrite_function_dict[sympy_Sum] = pyexpr -> deepsetfixed(mxpr(:Sum, mapmargs(pytosj, pyexpr.args)...))
-    py_to_mx_rewrite_function_dict[sympy_Integral] = pyexpr -> deepsetfixed(mxpr(:Integrate, mapmargs(pytosj, pyexpr.args)...))
+    py_to_mx_rewrite_function_dict[sympy_Sum] = pyexpr -> deepsetfixed(mxpr(:Sum, mapmargs(pytosj, pyany(pyexpr.args))...))
+    py_to_mx_rewrite_function_dict[sympy_Integral] = pyexpr -> deepsetfixed(mxpr(:Integrate, mapmargs(pytosj, pyany(pyexpr.args))...))
     # SymPy >= 1.9 adds the value at zero, H0 = 1/2, as a second argument: Heaviside(x, 1/2).
     # Drop this default, so that we get HeavisideTheta(x), as with earlier SymPy.
     py_to_mx_rewrite_function_dict[sympy.Heaviside] = pytosj_heaviside
@@ -406,7 +506,7 @@ function populate_rewrite_dict()
         sjsymbol = QuoteNode(Symbol(sjsymbolstr))
         @eval begin
             function ($sfname)(pyexpr)
-                args = pyexpr.args
+                args = pyany(pyexpr.args)
                 return mxpr(:Comparison, _pytosj(args[1]), $sjsymbol, _pytosj(args[2]))
             end
             py_to_mx_rewrite_function_dict[$(eval(pyftype))] = $sfname
@@ -418,36 +518,36 @@ end
 ####   Main _pytosj method
 ####
 ## expr[:__class__] is a bit faster and does fewer allocations
-function _pytosj(expr::T) where T <: PyCall.PyObject
+function _pytosj(expr::Py)
+    jexpr = pyany(expr)   # Python builtins: int, list, dict, etc.
+    jexpr isa Py || return _pytosj(jexpr)
     res = get(SYMPY_USER_SYMBOLS_REVERSE, expr,false) ## This is much faster, but may not be significant
     res !== false && return res
     pytype = expr.__class__
-    if pytype == sympy_Symbol
+    if pyis(pytype, sympy_Symbol)
         @pydebug(3, "pytype Symbol trans. ", expr)
-        return Symbol(expr.name)
+        return Symbol(pystring(expr.name))
     end
     @pydebug(3, "Entering with ", expr)
 #    if pytype == sympy_Integer  ## This does not work. 1, 1/2, etc, are in their own classes.
     ## Many things apparently cannot be checked via the 'pytype' or class.
     ## There are paraphyletic groups whose membership is tested with functions (well, class member functions)
-    if expr.is_Integer
+    if pytruth(expr.is_Integer)
         #  returns Int or BigInt. It just returns a member of a python object. It would be nice to get this faster.
         # `_to_mpath` in evalf.py checks again expr.is_Integer.
 #        num = expr[:_to_mpmath](-1)  #  precision '-1' is ignored for integers.
-        num = expr.p  ## This is 5 or so times faster and does the same thing.
+        num = pyconvert(Integer, expr.p)  ## This is 5 or so times faster and does the same thing.
         return num
     end
 #    if pytype == sympy_Rational
-    if expr.is_Rational
-        p = expr.p
-        q = expr.q
-        return Rational(expr.p,expr.q)  # These are Int64's. Don't know when or if they are BigInts
+    if pytruth(expr.is_Rational)
+        return Rational(pyconvert(Integer, expr.p), pyconvert(Integer, expr.q))  # These are Int64's. Don't know when or if they are BigInts
     end
 #    if pytype == sympy_Float
-    if expr.is_Float
-        return convert(AbstractFloat, expr) # Need to check for BigFloat
+    if pytruth(expr.is_Float)
+        return pyconvert(Float64, pybuiltins.float(expr)) # Need to check for BigFloat
     end
-    if pyisinstance(expr, sympy.Number) && (! expr.is_finite)
+    if pyisinstance(expr, sympy.Number) && pyis(expr.is_finite, pybuiltins.False)
             # we should check name. there are several infinities
         return Infinity  # need to see if this is maybe -Infinity
     end
@@ -458,18 +558,18 @@ function _pytosj(expr::T) where T <: PyCall.PyObject
     end
     if have_function_sympy_to_symata_translation(pytype)
         @pydebug(3, "function lookup trans. ", expr)
-        return pytosj_map(get_function_sympy_to_symata_translation(pytype), expr.args)
+        return pytosj_map(get_function_sympy_to_symata_translation(pytype), pyany(expr.args))
     end
 
-    if expr.is_Function ## User defined functions whose pytype is the name of the function
+    if pytruth(expr.is_Function) ## User defined functions whose pytype is the name of the function
         @pydebug(3, "is_Function trans. ", expr)
         return pytosj_Function(expr,pytype)
     end   # perhaps a user defined function
-    head = Symbol(expr.func.__name__) # this is the default if not handled above
+    head = Symbol(pystring(expr.func.__name__)) # this is the default if not handled above
     @pydebug(3, "default trans. ", expr, " new head ", head)
     @pydebug(3, "typeof head ", typeof(head))
     @pydebug(3, "args  ", expr.args)
-    mxout =  pytosj_map(head,  expr.args)
+    mxout =  pytosj_map(head,  pyany(expr.args))
     @pydebug(3, "mxout ", mxout)
     mxout
 end
@@ -561,13 +661,7 @@ end
 ## FIXME: this can probably be simplified, but we we would need to test it.
 function _sjtopy(mx::Mxpr{:List})
     @sjdebug(3,"List ", mx)
-    a = Array{Any}(undef, 0)
-    rs = map(_sjtopy, mx.args)
-    for el in rs
-        push!(a,el)
-    end
-    return a
-#    return [map(_sjtopy, mx.args)...]  This fails for some versions of Julia
+    return pylist(_sjtopy(x) for x in mx.args)
 end
 
 # For now all infinities are mapped to one of two infinities
@@ -596,21 +690,21 @@ end
 
 ### Part  (defined in parts.jl)
 
-function get_part_one_ind(pyobj::PyObject, ind)
+function get_part_one_ind(pyobj::Py, ind)
     if pyhead(pyobj) == :Tuple
-        return pyobj[ind]
+        return pyany(pyobj[ind - 1])  # Python indices start at 0
     end
     symerror(string("Can't find part number $ind of ", pyobj))
 end
 
 ### Args, This function is defined in lists.jl
 
-@doap Args(pyobj::PyCall.PyObject) = pyobj.args
+@doap Args(pyobj::Py) = pyany(pyobj.args)
 
 ### PyHead
 
-function pyhead(pyobj::PyCall.PyObject)
-    return Symbol(pyobj.func.__name__)
+function pyhead(pyobj::Py)
+    return Symbol(pystring(pyobj.func.__name__))
 end
 
 @mkapprule PyHead :nargs => 1
@@ -621,7 +715,7 @@ end
 return the sympy "Head" of `pyobj` as a Symata (Julia) symbol.
 """
 
-@doap PyHead(pyobj::PyCall.PyObject) = pyhead(pyobj)
+@doap PyHead(pyobj::Py) = pyhead(pyobj)
 
 ### PyClass
 
@@ -632,7 +726,7 @@ return the python class of the python object `pyobj`.
 """
 
 @mkapprule PyClass :nargs => 1
-@doap PyClass(pyobj::PyCall.PyObject) = pyobj.__class__
+@doap PyClass(pyobj::Py) = pyobj.__class__
 
 ### Rewrite
 
@@ -662,7 +756,7 @@ Rewrite(CatalanNumber(n), HypergeometricPFQ)
 @doap function Rewrite(expr, form::Symbol)
     arg1 = _sjtopy(mx[1])
     transform = get(RewriteDict, form, form)
-    pyres = arg1.rewrite(transform)
+    pyres = arg1.rewrite(topy(transform))
     pytosj(pyres)
 end
 
@@ -778,7 +872,7 @@ function _sjtopy(mx::Symbol)
         sym = SYMPY_USER_SYMBOLS[mx]
         return sym
     else
-        sym = sympy.Symbol(mx)
+        sym = sympy.Symbol(string(mx))
         SYMPY_USER_SYMBOLS[mx] = sym
         SYMPY_USER_SYMBOLS_REVERSE[sym] = mx
         return sym
@@ -846,7 +940,7 @@ end
 
 _sjtopy(mx::Rational{T}) where {T<:Integer} = sympy.Rational(numerator(mx),denominator(mx))
 
-_sjtopy(mx::Number) = mx
+_sjtopy(mx::Number) = topy(mx)
 
 function _sjtopy(s::Qsym)
     f = sympy.Function("_context")
@@ -854,8 +948,8 @@ function _sjtopy(s::Qsym)
 end
 
 # For our LaplaceTransform code, (etc.)
-_sjtopy(a::Array{T,1}) where {T} =  map(_sjtopy, a)
-_sjtopy(expr::PyCall.PyObject) = expr
+_sjtopy(a::Array{T,1}) where {T} =  pylist(_sjtopy(x) for x in a)
+_sjtopy(expr::Py) = expr
 _sjtopy(x::AbstractString) =  x
 
 # Default conversion. Don't error, but only warn. Then return x so that we
@@ -873,9 +967,9 @@ in the Symata module ` __init__` function.
 """
 function init_sympy()
     import_sympy()
-    SYMPY_VERSION[] = VersionNumber(sympy.__version__)
+    SYMPY_VERSION[] = VersionNumber(pystring(sympy.__version__))
     eval(Meta.parse("const dummy_arg = sympy.Symbol(\"DUMMY\")"))
-    eval(Meta.parse("const SymPyMinusInfinity = sympy.Mul.(-1 , sympy.oo)"))
+    eval(Meta.parse("const SymPyMinusInfinity = sympy.Mul(-1 , sympy.oo)"))
     make_sympy_to_symata()
     populate_py_to_mx_dict()
     mk_py_to_mx_funcs()
@@ -883,23 +977,22 @@ function init_sympy()
     populate_mx_to_py_dict()
     mk_mx_to_py_funcs()
     for s in sympysyms1
-        @eval copy!($(Symbol("sympy_", s)) , sympy.$s)
-#        @eval copy!($(Symbol("sympy_", s)) , sympy[$(QuoteNode(s))])
+        @eval pycopy!($(Symbol("sympy_", s)) , sympy.$s)
     end
-    copy!(sympy_True,sympy.logic.boolalg.BooleanTrue)
-    copy!(sympy_False,sympy.logic.boolalg.BooleanFalse)
+    pycopy!(sympy_True,sympy.logic.boolalg.BooleanTrue)
+    pycopy!(sympy_False,sympy.logic.boolalg.BooleanFalse)
     populate_rewrite_dict()
     init_isympy()
 end
 
 const symatapydir = joinpath(dirname(@__FILE__), "..", "pysrc")
 
-const symatapy = PyCall.PyNULL()
+const symatapy = pynew()
 
 function init_isympy()
     try
-        pushfirst!(PyVector(pyimport("sys")."path"), symatapydir)
-        copy!(symatapy, pyimport("isympy"))
+        pyimport("sys").path.insert(0, symatapydir)
+        pycopy!(symatapy, pyimport("isympy"))
     catch
         nothing
     end
@@ -919,15 +1012,15 @@ function isympy()
 end
 
 ## These are not used anywhere
-# typename(x::PyCall.PyObject) = pytypeof(x)[:__name__]
-# name(x::PyCall.PyObject) = x[:__name__]
+# typename(x::Py) = pytypeof(x)[:__name__]
+# name(x::Py) = x[:__name__]
 
-# Python exceptions raised by SymPy. Only these two functions depend on PyCall's error type.
-is_python_error(e) = isa(e, PyCall.PyError)
+# Python exceptions raised by SymPy. Only these two functions depend on PythonCall's error type.
+is_python_error(e) = isa(e, PyException)
 
-function python_error_message(e::PyCall.PyError)
+function python_error_message(e::PyException)
     try
-        return string(e.T.__name__, ": ", PyCall.pystr(e.val))
+        return string(pystring(e.t.__name__), ": ", pystring(pybuiltins.str(e.v)))
     catch
         return sprint(showerror, e)
     end
@@ -987,14 +1080,14 @@ prints the documentation for the symbol `sym`, if available.
 #     jop = sympair[1]
 #     qj = QuoteNode(sympair[1])
 #     qsp = QuoteNode(sympair[2])
-#     @eval Base.$(jop)(a::PyCall.PyObject, b::PyCall.PyObject) = sympy[$qsp](a,b)
-#     @eval Base.$(jop)(a::PyCall.PyObject, b) = sympy[$qsp](a,b)
-#     @eval Base.$(jop)(a, b::PyCall.PyObject) = sympy[$qsp](a,b)
-#     @eval Base.$(jop)(a::PyCall.PyObject, b::Number) = sympy[$qsp](a,b)
-#     @eval Base.$(jop)(a::PyCall.PyObject, b::Integer) = sympy[$qsp](a,b)
+#     @eval Base.$(jop)(a::Py, b::Py) = sympy[$qsp](a,b)
+#     @eval Base.$(jop)(a::Py, b) = sympy[$qsp](a,b)
+#     @eval Base.$(jop)(a, b::Py) = sympy[$qsp](a,b)
+#     @eval Base.$(jop)(a::Py, b::Number) = sympy[$qsp](a,b)
+#     @eval Base.$(jop)(a::Py, b::Integer) = sympy[$qsp](a,b)
 # end
 
-# Base.:-(a::PyCall.PyObject) = -1 * a
-# Base.:-(a::PyCall.PyObject, b::PyCall.PyObject) = a + (-b)
-# Base.:-(a, b::PyCall.PyObject) = a + (-b)
-# Base.:-(a::PyCall.PyObject, b) = a + (-b)
+# Base.:-(a::Py) = -1 * a
+# Base.:-(a::Py, b::Py) = a + (-b)
+# Base.:-(a, b::Py) = a + (-b)
+# Base.:-(a::Py, b) = a + (-b)
