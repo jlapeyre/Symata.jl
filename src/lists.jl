@@ -563,10 +563,27 @@ symata> f(a,b, Splat([c,d]))
 @sjdoc Sort """
     Sort(expr)
 
-sort the elements of `expr`.
+sort the elements of `expr`. Symbols are sorted in the same order used for
+the terms in `Plus` and `Times`, which ignores case first, so that `a < A < b < B`.
 """
 
-@doap Sort(expr::Mxpr{:List}) = mxpr(:List,sort(margs(expr)))
+# The order used by Sort. Symbols are in the same order as in Orderless
+# expressions (a < A < b < B). Real numbers are compared by value. Lists are
+# shorter first, then compared element by element.
+sortless(x::Real, y::Real) = isless(x, y)
+sortless(x::AbstractString, y::AbstractString) = isless(x, y)
+sortless(x::SJSym, y::SJSym) = jsisless(x, y)
+function sortless(x::ListT, y::ListT)
+    length(x) != length(y) && return length(x) < length(y)
+    for (a, b) in zip(margs(x), margs(y))
+        sortless(a, b) && return true
+        sortless(b, a) && return false
+    end
+    return false
+end
+sortless(x, y) = jslexless(x, y)
+
+@doap Sort(expr::Mxpr{:List}) = mxpr(:List,sort(margs(expr), lt=sortless))
 @doap Sort(a::AbstractArray) = sort(a)
 
 ### Split
