@@ -43,6 +43,10 @@ function init_isymata()
         @warn("Not running in a Jupyter kernel. `isymata()` works only in Jupyter.")
         return
     end
+    if ! isdefined(ijulia(), :Kernel)
+        @warn("Symata mode in Jupyter requires IJulia 1.30 or later. Update IJulia.")
+        return
+    end
     try
         Symata.populate_builtins()
         install_handlers()

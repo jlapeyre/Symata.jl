@@ -10,7 +10,7 @@
 #
 # This uses a few IJulia names that are not part of its documented API: the
 # `handlers` dict, the handler signature `(socket, kernel, msg)`, and the helpers
-# used to build a completion reply. These are present in IJulia 1.27 and later.
+# used to build a completion reply. These are present in IJulia 1.30 and later.
 
 import REPL
 import REPL.REPLCompletions
