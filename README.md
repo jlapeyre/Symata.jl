@@ -45,24 +45,30 @@ julia> using Pkg
 julia> Pkg.add("Symata")
 ```
 
-Symata calls SymPy through [PyCall](https://github.com/JuliaPy/PyCall.jl). It is tested
-with SymPy 1.14 and is likely to work with other recent versions. SymPy here is the
+Symata calls SymPy through [PythonCall](https://github.com/JuliaPy/PythonCall.jl). It is
+tested with SymPy 1.14 and is likely to work with other recent versions. SymPy here is the
 Python library, not the Julia package [SymPy.jl](https://github.com/JuliaPy/SymPy.jl),
 which Symata does not use.
 
-The simplest setup is to let PyCall use its own Python, installed by
-[Conda.jl](https://github.com/JuliaPy/Conda.jl). Then `using Symata` installs SymPy
-automatically. This is PyCall's default on macOS and Windows. On Linux, PyCall uses the
-system Python by default. To use Conda instead:
+By default, [CondaPkg](https://github.com/JuliaPy/CondaPkg.jl) installs a private Python
+with SymPy and mpmath the first time Symata is loaded. Nothing else is needed. You can
+instead use a Python that you manage:
 
-```julia
-julia> ENV["PYTHON"] = ""
+* **Your own Python.** Install SymPy (`pip install sympy`, which also installs `mpmath`),
+  and before loading Symata set
 
-julia> Pkg.build("PyCall")
-```
+  ```julia
+  julia> ENV["JULIA_PYTHONCALL_EXE"] = "/path/to/python"
+  ```
 
-To use your own Python, install SymPy with `pip install sympy`. This also installs
-`mpmath`, which Symata needs. Linux distribution packages of SymPy may be too old.
+  Linux distribution packages of SymPy may be too old.
+
+* **PyCall's Python.** If you also use PyCall, set `ENV["JULIA_PYTHONCALL_EXE"] = "@PyCall"`
+  to share its Python. That Python must have SymPy installed.
+
+Setting the variable in your shell, or in `~/.julia/config/startup.jl`, makes the choice
+permanent. See the [PythonCall documentation](https://juliapy.github.io/PythonCall.jl/stable/pythoncall/#pythoncall-config)
+for more options.
 
 ## Running Symata
 
@@ -165,7 +171,7 @@ julia> installkernel("Symata", "-J/path/to/symataimage.so")
 tests.
 
 <!--
-LocalWords: Symata SymPy PyCall REPL Conda mpmath IJulia Jupyter isymata isympy jl
+LocalWords: Symata SymPy PyCall PythonCall CondaPkg REPL Conda mpmath IJulia Jupyter isymata isympy jl
 LocalWords: symata Shifrin sj symsrc PackageCompiler symatap symataimage
 
 Local Variables:
