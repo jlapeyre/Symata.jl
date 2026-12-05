@@ -375,11 +375,22 @@ end
 ##    ==           SameQ     '==' is probably just python '=='. I can't convert this to sympy
 ##   Eq,Equality   Equal     Eq and Equality are aliases. In sympy Eq neither as symbol, nor a function. It is its own class
 ##                           This makes Eq more like Add and not Cos.
+function pytosj_heaviside(pyexpr)
+    args = pyexpr.args
+    if length(args) == 2 && args[2] == sympy.S.Half
+        args = args[1:1]
+    end
+    return mxpr(:HeavisideTheta, map(pytosj, args)...)
+end
+
 function populate_rewrite_dict()
     py_to_mx_rewrite_function_dict[sympy_True] = x -> true
     py_to_mx_rewrite_function_dict[sympy_False] = x -> false
     py_to_mx_rewrite_function_dict[sympy_Sum] = pyexpr -> deepsetfixed(mxpr(:Sum, mapmargs(pytosj, pyexpr.args)...))
     py_to_mx_rewrite_function_dict[sympy_Integral] = pyexpr -> deepsetfixed(mxpr(:Integrate, mapmargs(pytosj, pyexpr.args)...))
+    # SymPy >= 1.9 adds the value at zero, H0 = 1/2, as a second argument: Heaviside(x, 1/2).
+    # Drop this default, so that we get HeavisideTheta(x), as with earlier SymPy.
+    py_to_mx_rewrite_function_dict[sympy.Heaviside] = pytosj_heaviside
 
     for (fname,pyftype, sjsymbolstr) in (("greater_than_equal", :sympy_GreaterThan, ">="),
                                          ("less_than_equal", :sympy_LessThan, "<="),
@@ -437,6 +448,11 @@ function _pytosj(expr::T) where T <: PyCall.PyObject
             # we should check name. there are several infinities
         return Infinity  # need to see if this is maybe -Infinity
     end
+    # Check rewrites first: they override the generic function translation (eg, Heaviside)
+    if have_rewrite_function_sympy_to_julia(pytype)
+        @pydebug(3, "rewrite trans. ", expr)
+        return rewrite_function_sympy_to_julia(expr,pytype)
+    end
     if have_function_sympy_to_symata_translation(pytype)
         @pydebug(3, "function lookup trans. ", expr)
         return pytosj_map(get_function_sympy_to_symata_translation(pytype), expr.args)
@@ -446,10 +462,6 @@ function _pytosj(expr::T) where T <: PyCall.PyObject
         @pydebug(3, "is_Function trans. ", expr)
         return pytosj_Function(expr,pytype)
     end   # perhaps a user defined function
-    if have_rewrite_function_sympy_to_julia(pytype)
-        @pydebug(3, "rewrite trans. ", expr)
-        return rewrite_function_sympy_to_julia(expr,pytype)
-    end
     head = Symbol(expr.func.__name__) # this is the default if not handled above
     @pydebug(3, "default trans. ", expr, " new head ", head)
     @pydebug(3, "typeof head ", typeof(head))
