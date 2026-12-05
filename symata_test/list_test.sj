@@ -421,3 +421,12 @@ T Thread(Unevaluated(D([x, x * y, x * z], [x, y, z]))) == [1,x,x]
 T MapThread(D, [[x, x * y, x * z], [x, y, z]]) == [1,x,x]
 
 Apply(ClearAll, UserSyms())
+
+#### Sort
+
+# Same order for symbols as in Plus
+T Sort([b,B,a,A]) == [a,A,b,B]
+T Apply(List, a + A + b + B) == Sort([b,B,a,A])
+T Sort([3,1,2.5,1//2]) == [1//2,1,2.5,3]
+T Sort([[2,1],[1,2],[1]]) == [[1],[1,2],[2,1]]
+T Sort([y, x^2, x]) == [x,x^2,y]
