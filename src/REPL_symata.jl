@@ -161,17 +161,8 @@ function symata_completions(string, pos, context_module=Main)
     # Make sure that only bslash_completions is working on strings
     inc_tag==:string && return String[], 0:-1, false
 
-     if inc_tag == :other && REPLCompletions.should_method_complete(partial)
-        frange, method_name_end = REPLCompletions.find_start_brace(partial)
-        ex = symata_syntax_deprecation_warnings(false) do
-            Meta.parse(partial[frange] * ")", raise=false)
-        end
-        if isa(ex, Expr) && ex.head==:call
-            return complete_methods(ex), start(frange):method_name_end, false
-        end
-    elseif inc_tag == :comment
-        return String[], 0:-1, false
-    end
+    # Julia's REPL lists method signatures after `f(`. That does not apply to Symata functions.
+    inc_tag == :comment && return String[], 0:-1, false
 
     dotpos = something(findprev(isequal('.'), string, pos), 0)
     startpos = nextind(string, something(findprev(in(REPLCompletions.non_identifier_chars), string, pos), 0))
