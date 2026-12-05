@@ -1,5 +1,3 @@
-using PyCall
-
 # TODO: refactor code here and in math_functions.jl.
 # Wrap a sympy function with an Symata "function"
 # Pass keyword arguments. In Symata, these are expressions with head 'Rule'
@@ -15,7 +13,7 @@ macro make_simplify_func(mxprsym, sympyfunc)
         function apprules(mx::Mxpr{$mxprsym})
               kws = Dict()
               nargs = sjtopy_kw(mx,kws) # extract keywords from args to mx into kws, return positional args
-              (isempty(kws) ? sympy.$qsympyfunc(nargs...) : sympy.$qsympyfunc(nargs...; kws...)) |> pytosj
+              (isempty(kws) ? sympy.$qsympyfunc(nargs...) : sympy.$qsympyfunc(nargs...; pykws(kws)...)) |> pytosj
         end
         set_sysattributes($smxprsym)
         register_sjfunc_pyfunc($smxprsym,$ssympyfunc)
@@ -31,7 +29,7 @@ macro make_simplify_func_postp(mxprsym, sympyfunc, postfunc)
         function apprules(mx::Mxpr{$mxprsym})
               kws = Dict()
               nargs = sjtopy_kw(mx,kws)
-              sres = (isempty(kws) ? sympy.$qsympyfunc(nargs...) : sympy.$qsympyfunc(nargs...; kws...)) |> pytosj
+              sres = (isempty(kws) ? sympy.$qsympyfunc(nargs...) : sympy.$qsympyfunc(nargs...; pykws(kws)...)) |> pytosj
               $postfunc(sres)
         end
         set_sysattributes($smxprsym)
@@ -109,7 +107,7 @@ end
 
 function do_Integrate_kws(mx::Mxpr{:Integrate}, kws, expr)
     pymx = sjtopy(expr)
-    pyintegral = sympy.integrate(pymx, kws)
+    pyintegral = sympy.integrate(pymx; pykws(kws)...)
     return pytosj(pyintegral)
 end
 
@@ -117,7 +115,7 @@ end
 function do_Integrate_kws(mx::Mxpr{:Integrate}, kws::T, expr, varspecs...) where T<:Dict
     pymx = sjtopy(expr)
     pyvarspecs = varspecs_to_tuples_of_sympy(collect(varspecs))
-    pyintegral = sympy.integrate(pymx,pyvarspecs...; kws...)
+    pyintegral = sympy.integrate(pymx,pyvarspecs...; pykws(kws)...)
     sjres = pytosj(pyintegral)
     sjres
 end
@@ -166,7 +164,7 @@ This function returns `[F, a, cond]` where `F` is the Laplace transform of `f`,
 function apprules(mx::Mxpr{:LaplaceTransform})
     kws = Dict( :noconds => true )
     nargs = sjtopy_kw(mx,kws)
-    pyres = @try_sympyfunc sympy.laplace_transform(nargs...; kws...)  "LaplaceTransform: unknown error."  mx
+    pyres = @try_sympyfunc sympy.laplace_transform(nargs...; pykws(kws)...)  "LaplaceTransform: unknown error."  mx
     res = pyres |> pytosj
     res = list_to_conditional_expression(res)
     fix_integrate_piecewise(typeof(mx),res)
@@ -428,9 +426,8 @@ but likely to be slower.
 apprules(mx::Mxpr{:FullSimplify}) = do_FullSimplify(mx)
 
 function do_FullSimplify(mx::Mxpr{:FullSimplify})
-    funcs = [sympy.simplify, sympy.expand, sympy.fu, sympy.powsimp, sympy.sqrtdenest]
-#    objective = pyeval("lambda x: len(str(x))")
-    objective = py"lambda x: len(str(x))"  ## FIXME: this will break now on v0.5. Compatibility
+    funcs = pylist([sympy.simplify, sympy.expand, sympy.fu, sympy.powsimp, sympy.sqrtdenest])
+    objective = pybuiltins.eval("lambda x: len(str(x))", pydict())
     megasimp = sympy.strategies.tree.greedy((funcs, funcs), objective)
     mx[1] |> sjtopy |> megasimp |> pytosj
 end
@@ -458,7 +455,7 @@ collect terms involving first `x`, then `y`.
 @mkapprule Collect
 
 @doap Collect(expr,x) = sympy.collect(expr |> sjtopy, x |> sjtopy ) |> pytosj
-@doap Collect(expr,x,lst::Mxpr{:List}) = sympy.collect(expr |> sjtopy, x |> sjtopy , list |> sjtopy) |> pytosj
+@doap Collect(expr,x,lst::Mxpr{:List}) = sympy.collect(expr |> sjtopy, x |> sjtopy , lst |> sjtopy) |> pytosj
 
 register_sjfunc_pyfunc("Collect", "collect")
 
@@ -575,7 +572,7 @@ end
 @sjdoc ToSymPy """
     ToSymPy(expr)
 
-convert `expr` to a (python) PyObject.
+convert `expr` to a Python (SymPy) object.
 """
 
 function apprules(mx::Mxpr{:ToSymPy})
@@ -587,14 +584,14 @@ end
 @sjdoc ToSymata """
     ToSymata(expr)
 
-convert the python PyObject `expr` to a Symata expression. Normally, expressions computed
+convert the Python object `expr` to a Symata expression. Normally, expressions computed
 by SymPy are automatically converted to Symata expressions.
 """
 
 apprules(mx::Mxpr{:ToSymata}) = do_ToSymata(mx,margs(mx)...)
 
 do_ToSymata(mx::Mxpr{:ToSymata}, s::Symbol) = setfixed(_pytosj(symval(s)))
-do_ToSymata(mx::Mxpr{:ToSymata}, e::PyCall.PyObject) = setfixed(_pytosj(e))
+do_ToSymata(mx::Mxpr{:ToSymata}, e::Py) = setfixed(_pytosj(e))
 do_ToSymata(mx::Mxpr{:ToSymata}, x) = x
 
 #### PossibleClosedForm
@@ -607,7 +604,7 @@ apprules(mx::Mxpr{:PossibleClosedForm}) = do_PossibleClosedForm(mx,margs(mx)...)
 attempts to find an exact formula for the floating point number `x`.
 """
 
-do_PossibleClosedForm(mx::Mxpr{:PossibleClosedForm},x::AbstractFloat) =  x |>  mpmath.identify |> sympy.sympify |> pytosj
+do_PossibleClosedForm(mx::Mxpr{:PossibleClosedForm},x::AbstractFloat) =  x |> topy |> mpmath.identify |> sympy.sympify |> pytosj
 
 function do_PossibleClosedForm(mx::Mxpr{:PossibleClosedForm}, args...)
     kws = Dict()
@@ -619,7 +616,7 @@ function do_PossibleClosedForm(mx::Mxpr{:PossibleClosedForm}, args...)
         delete!(kws, "dps")
         setdps = true
     end
-    pyres = mpmath.identify(pyargs...; kws...)
+    pyres = mpmath.identify(pyargs...; pykws(kws)...)
     if setdps restore_mpmath_dps() end
     pyres |> sympy.sympify |> pytosj
 end
@@ -662,7 +659,7 @@ end
     (spexpr,spvar) = (sjtopy(expr),sjtopy(var))
     p = sympy.Poly(spexpr,spvar)
 #    cs = p[:coeffs]()  # lists only non-zero coefficients
-    cs = reverse!(p.all_coeffs())
+    cs = reverse!(pyany(p.all_coeffs()))
     List(mapmargs(pytosj,cs))
 end
 

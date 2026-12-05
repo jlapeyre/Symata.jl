@@ -4,14 +4,9 @@
 convert spmat to a Symata `List` of `Lists`.
 """
 function sympy_matrix_to_sj(spmat)
-    jlist = pytosj(spmat.tolist())
-    for i in 1:length(jlist)
-        jlist[i] = pytosj(jlist[i])
-    end
     mat = newargs()
-    (nx,ny) = size(jlist)
-    for i in 1:nx
-        push!(mat, MList(jlist[i,:]))
+    for row in pyany(spmat.tolist())
+        push!(mat, MList(mapmargs(pytosj, row)))
     end
     MList(mat)
 end
@@ -243,7 +238,7 @@ Compute the eigenvectors of matrix `m`.
     mat = sympy.Matrix(arg1)
     pyres = mat.eigenvects()
     args = newargs()
-    for x in pyres
+    for x in pyany(pyres)   # tuples (eigenvalue, multiplicity, [eigenvectors])
         push!(args, sympy_matrix_to_sj(x[3][1]))
     end
     MList(args)

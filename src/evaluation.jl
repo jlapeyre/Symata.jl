@@ -384,7 +384,7 @@ function infseval(mxin::Mxpr)
     mx = meval(mxin)                          # Do the first evaluation
     if is_Mxpr(mx)
         is_fixed(mx) && return lcheckhash(mx) # The first meval may have set the fixed point flag. Eg, an Mxpr with only numbers, does not need another eval.
-        if mx == mxin       # meval did not set fixed flag, but we see that it is at fixed point.
+        if _sjeq(mx, mxin)       # meval did not set fixed flag, but we see that it is at fixed point.
             setfixed(mx)    # They may be equal but we need to set fixed bit in mx !
             setfixed(mxin)  # Do we need to do this to both ?
             return lcheckhash(mx)
@@ -393,7 +393,7 @@ function infseval(mxin::Mxpr)
     local mx1
     while true              # After 1 eval fixed bit is not set and input not equal to result of first eval
         mx1 = meval(mx)     # So, we do another eval.
-        if (is_Mxpr(mx1) && is_fixed(mx1))  || mx1 == mx  # The most recent eval was enough, we are done
+        if (is_Mxpr(mx1) && is_fixed(mx1))  || _sjeq(mx1, mx)  # The most recent eval was enough, we are done
             mx = mx1
             break
         end

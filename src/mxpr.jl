@@ -713,6 +713,11 @@ end
 # But, tests fail when they are used
 #function =={T<:Mxpr}(ax::T, bx::T)
 #function =={T<:Mxpr, V<:Mxpr}(ax::T, bx::V)
+
+# `==` for elements of Symata expressions. This differs from `==` only for Python objects,
+# for which `==` does not return a `Bool`. Methods for `Py` are in sympy.jl.
+@inline _sjeq(a, b) = a == b
+
 function ==(ax::Mxpr, bx::Mxpr)
     mhead(ax) != mhead(bx)  && return false
     a = margs(ax)
@@ -720,7 +725,7 @@ function ==(ax::Mxpr, bx::Mxpr)
     (na,nb) = (length(a),length(b))
     na != nb && return false
     @inbounds for i in 1:na
-        a[i] != b[i] && return false
+        _sjeq(a[i], b[i]) || return false
     end
     true
 end
