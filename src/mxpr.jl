@@ -1160,7 +1160,7 @@ clearsyms(mx::Mxpr) =  empty!(mx.syms)
 
 returns `true` if any free symbol in `mx` has a more recent timestamp than `mx`, and `false` otherwise.
 """
-function checkdirtysyms(mx::Mxpr)
+function checkdirtysyms(@nospecialize(mx::Mxpr))
     isempty(mx.syms) && return true   # assume re-eval is necessary if there are no syms
     mxage = mx.age
 #    @show mxage

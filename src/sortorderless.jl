@@ -249,7 +249,7 @@ jslexless(x::T,y::V) where {T,V} = mxtypeorder(T) < mxtypeorder(V)
 ## Step 2. Sort expression according to jslexless.
 
 # Order the args in orderless Mxpr.
-function orderexpr!(mx::Mxpr)
+function orderexpr!(@nospecialize(mx::Mxpr))
     ar = mx.args
     sort!(ar,lt=jslexless)
     mx
@@ -489,7 +489,18 @@ end
 
 canonexpr!(mx::Orderless) = canonexpr_orderless!(mx)
 
-function canonexpr!(mx::Mxpr)
+# Same as `canonexpr!(mx)`, but selects the method with `isa` rather than by dispatch on the
+# type of `mx`, which is slow when `mx` is not inferred. Used in the evaluation loop.
+function canonexpr_mxpr!(@nospecialize(mx::Mxpr))
+    isa(mx, Mxpr{:Plus}) && return canonexpr_orderless!(mx)
+    isa(mx, Mxpr{:Times}) && return canonexpr_orderless!(mx)
+    isa(mx, Mxpr{:Power}) && return canonexpr!(mx)
+    return canonexpr_generic!(mx)
+end
+
+canonexpr!(@nospecialize(mx::Mxpr)) = canonexpr_generic!(mx)
+
+function canonexpr_generic!(@nospecialize(mx::Mxpr))
     if get_attribute(mx,:Orderless)
         orderexpr!(mx)
     end

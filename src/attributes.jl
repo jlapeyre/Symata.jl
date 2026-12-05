@@ -63,8 +63,11 @@ clear_attributes(sj::Qsym) =  empty!(getssym(sj).attr)
 ### i.e. the interface is above this line
 
 # Return true if head of mx has attribute attr
-function get_attribute(mx::Mxpr{T}, attr::Symbol) where T
-    get_attribute(T,attr)
+# The type parameter is read at run time, to avoid compiling a method for each head.
+# The parameter is a Symbol, or GenHead for heads that are not symbols.
+function get_attribute(@nospecialize(mx::Mxpr), attr::Symbol)
+    T = typeof(mx).parameters[1]
+    return isa(T, Symbol) ? get_attribute(T, attr) : false
 end
 
 ## need a version that warns for users and asserts for developing ?
@@ -183,5 +186,5 @@ protect(sj::SymString) = set_attribute(sj,:Protected)
 for s in (:HoldFirst,:HoldAll,:HoldRest,:HoldAllComplete, :SequenceHold, :Flat, :Orderless,
           :Listable, :Protected, :Constant)
     sf = Symbol("is",s)
-    @eval ($sf)(x) = get_attribute(x,$(QuoteNode(s)))
+    @eval ($sf)(@nospecialize(x)) = get_attribute(x,$(QuoteNode(s)))
 end
