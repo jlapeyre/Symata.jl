@@ -15,16 +15,19 @@ T FactorInteger(10) == [[2,1],[5,1]]
 
 T NumberOfPartitions(3000) == 496025142797537184410324879054927095334462742231683423624
 
+T Fibonacci(10) == 55
 T Fibbonaci(10) == 55
-# FIXME: v0.6 breaks most of the following because 'method too new'
-#T Fibbonaci(5,x) == 1 + 3*x^2 + x^4
+T Fibonacci(5,x) == 1 + 3*x^2 + x^4
+T LucasL(6,x) == 2 + 9*x^2 + 6*x^4 + x^6
+T ReplaceAll(Fibonacci(100,x), x => 1) == Fibonacci(100)
+T ReplaceAll(LucasL(95,x), x => 1) == LucasL(95)
 T LucasL(5) == 11
 ClearAll(x,p)
-# p = LucasL(5,x)
-# T p == 5x + 5*x^3 + x^5
-# x = 1
-# T p == 11
-# ClearAll(x)
-# T Head(p) == Plus
+p = LucasL(5,x)
+T p == 5x + 5*x^3 + x^5
+x = 1
+T p == 11
+ClearAll(x)
+T Head(p) == Plus
 
 ClearAll(x,p)

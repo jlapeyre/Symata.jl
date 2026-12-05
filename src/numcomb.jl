@@ -134,27 +134,31 @@ end
 
 ### Named polynomial sequences.
 
-## @runtime_include is defined in util.jl
+# Fibonacci and Lucas polynomials. These were loaded on first use with
+# @runtime_include, which no longer worked. Load them with Symata instead.
+include("PolynomialSequences.jl")
 
-@runtime_include "PolynomialSequences.jl" _init_polys
+### Fibonacci
 
-### Fibonaccci
+@mkapprule Fibonacci nargs => 1:2
 
-@mkapprule Fibbonaci nargs => 1:2
-
-@doap function Fibbonaci(n::Integer)
+@doap function Fibonacci(n::Integer)
     n < 0 && return mx
     Combinatorics.fibonaccinum(n)
 end
 
 # The choice of n <= 92 is arbitrary. This is where evaluation with x = 1 causes Int overflow
-@doap function Fibbonaci(n::Integer,x)
+@doap function Fibonacci(n::Integer,x)
     n < 0 && return mx
-    _init_polys() || return mx
     p =  n <= 92 ? fibpoly(n) :
           fibpoly(big(n))
     fromjuliaPolynomial(p,x)
 end
+
+# Fibbonaci is a misspelling, kept so that existing code continues to work.
+@mkapprule Fibbonaci nargs => 1:2
+@doap Fibbonaci(n) = mxpr(:Fibonacci, n)
+@doap Fibbonaci(n, x) = mxpr(:Fibonacci, n, x)
 
 ### LucasL
 
@@ -167,7 +171,6 @@ end
 
 @doap function LucasL(n::Integer,x)
     n < 0 && return mx
-    _init_polys() || return mx
     p =  n <= 90 ? lucaspoly(n) :
           lucaspoly(big(n))
     fromjuliaPolynomial(p,x)
