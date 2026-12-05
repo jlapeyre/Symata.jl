@@ -117,7 +117,7 @@ function find_positions(ex,subx)
 end
 
 # TODO: split out literal pattern code: This routine will be the main routine for
-# finding positions, inlcuding when we know that the pattern is literal.
+# finding positions, including when we know that the pattern is literal.
 # The literal pattern code is commented out below
 function _find_positions(ex::Mxpr,psubx,lev,posns,clev,capt)
     if clev > length(lev) push!(lev,0) end

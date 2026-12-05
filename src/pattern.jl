@@ -382,7 +382,7 @@ function ematch(pat::Mxpr{:Except}, m)
     # rather than a standard evaluation rule.
     # FIXME. For Cases([1, 0, 2, 0, 3], Except(0,1,2)), Mma prints this warning message once.
     # We print if 5 times, one for each test. I think the reason  is that evaluating Cases is aborted rather,
-    # than the message surpressed. Maybe, we do want to throw an exception. But, how is it done in general ?
+    # than the message suppressed. Maybe, we do want to throw an exception. But, how is it done in general ?
     sjthrow(TwoNumArgsErr("Except", 1:2, length(pat)))
     false  # number of args < 1  or > 2 is not documented.
 end

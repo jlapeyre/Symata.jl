@@ -718,7 +718,7 @@ threads `f` over any expressions with head `h`
 
     Thread(f(args),h,spec)
 
-threads only over elments specified by the standard seuence specification `spec.
+threads only over elements specified by the standard sequence specification `spec.
 """
 @mkapprule Thread :nargs => 1:3
 

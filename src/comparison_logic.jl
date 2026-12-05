@@ -394,7 +394,7 @@ function _do_Comparison(a::T,comp::SJSym,b::V) where {T<:Union{Mxpr,SJSym,Abstra
     elseif comp == :(!=)
         res = a == b
         res && return false
-    elseif comp == :(>=)  # Julia says  :a <= :b because symbols are ordred lexicographically
+    elseif comp == :(>=)  # Julia says  :a <= :b because symbols are ordered lexicographically
         res = a == b      # We don't want this behavior
         res && return res
     elseif comp == :(<=)
@@ -550,5 +550,5 @@ function _do_Comparison(args...)
     symerror("No comparison for args ", args)
 end
 
-## These allow converting values returned by sympy, although we could do it differntly
+## These allow converting values returned by sympy, although we could do it differently
 apprules(mx::Mxpr{:<}) = mxpr(:Comparison,mx[1],:< ,mx[2])

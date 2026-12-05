@@ -73,8 +73,8 @@ give a list of all permutations of elements in `expr`.
 
 ### IntegerPartitions
 
-## The Mathematica "way" is not very convenient. It is clumsy to controll what you
-## want (regardless of the implmentation here, it is clumsy for the user.) But, it
+## The Mathematica "way" is not very convenient. It is clumsy to control what you
+## want (regardless of the implementation here, it is clumsy for the user.) But, it
 ## is not clear how to avoid this kind of interface to julia `partitions`
 
 ## Setting "fixed" below increases speed by 3 or 5 times in some tests.

@@ -377,7 +377,7 @@ end
 
 translate `expr` to Julia, returning a string.
 If the option `NoSymata => False` is given, then translated code requires `using Symata`.
-Currently, only arithemetic, trigonometric functions, and a few other things are translated.
+Currently, only arithmetic, trigonometric functions, and a few other things are translated.
 """
 @mkapprule ToJuliaString :nodefault => true  :options => Dict( :NoSymata => true )
 
@@ -392,7 +392,7 @@ end
     SymataCall(var, body)
     SymataCall(varlist, body)
 
-return a Julia function that substitues `var` or variable in `varlist` into `body` and
+return a Julia function that substitutes `var` or variable in `varlist` into `body` and
 submits the result to the Symata evaluation sequence.
 
 The variables are localized before writing the Julia function.

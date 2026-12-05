@@ -72,7 +72,7 @@ end
 """
    maplist(f, ls::ListT)
 
-maps `f` over `ls`, returing a `ListT`
+maps `f` over `ls`, returning a `ListT`
 """
 function maplist(f, ls::ListT)
     nargs = newargs(ls)

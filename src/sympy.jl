@@ -32,7 +32,7 @@ import Base: isless
 
 const PyObject = PyCall.PyObject
 
-# Notes for evenutally extracting mpz and mpf from python mpmath objects
+# Notes for eventually extracting mpz and mpf from python mpmath objects
 #  julia> ex[:_mpf_][2]
 #  PyObject mpz(5400274185508743)
 #  julia> ex
@@ -43,7 +43,7 @@ const PyObject = PyCall.PyObject
 # SymPy integers are already BigInt, but we are currently converting them to Int (I think)
 # Eg.
 # symata> BigIntInput(True)
-# syamta> Head(Cos(0))
+# symata> Head(Cos(0))
 #     Int64
 
 function import_sympy()
@@ -461,7 +461,7 @@ function _pytosj(expr::T) where T <: PyCall.PyObject
         return pytosj_map(get_function_sympy_to_symata_translation(pytype), expr.args)
     end
 
-    if expr.is_Function ## User defined functions whose pytpe is the name of the function
+    if expr.is_Function ## User defined functions whose pytype is the name of the function
         @pydebug(3, "is_Function trans. ", expr)
         return pytosj_Function(expr,pytype)
     end   # perhaps a user defined function

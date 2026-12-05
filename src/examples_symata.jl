@@ -10,7 +10,7 @@
 
 # Examples of using down values
 
-# With the present implmentation, this is slower than
+# With the present implementation, this is slower than
 # writing an apprule directly in Julia. Patterns are not optimized
 unset_attribute(:Sin,:Protected)
 unset_attribute(:Tan,:Protected)
@@ -19,7 +19,7 @@ unset_attribute(:Cos,:Protected)
 unset_attribute(:Sec,:Protected)
 unset_attribute(:Csc,:Protected)
 
-# The multiplication rules won't work generally until AC matching is implemened
+# The multiplication rules won't work generally until AC matching is implemented
 # Some are not evaled far enough.
 # Unfix is a workaround for bugs that prevent evaluation
 @sym  Sin(-1*x_) := -1 * Sin(x)

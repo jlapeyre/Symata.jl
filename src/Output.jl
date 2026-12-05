@@ -88,7 +88,7 @@ end
 
 symata_to_mma_fullform_string(x) = print_with_function_to_string(mmafullform, wrapout(x))
 
-# This puts unecessary parens on prefix functions.
+# This puts unnecessary parens on prefix functions.
 #needsparen(x::Mxpr) = length(x) > 1
 needsparen(x::Mxpr) = (length(x) > 1  && getoptype(mhead(x)) == :infix)
 needsparen(x::Rational{T}) where {T<:Integer} = true

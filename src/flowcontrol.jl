@@ -48,7 +48,7 @@ macro checkcontinue0(mx)
     esc( :( if is_Mxpr($mx, :Continue) continue end ))
 end
 
-# NOTE. See comment at top. We should use dynamcic scoping here.
+# NOTE. See comment at top. We should use dynamic scoping here.
 # Localize variables.
 # For lexically scoped variables. Replace symbol os with ns in ex
 # We should follow what we did in table and set the value in the function,

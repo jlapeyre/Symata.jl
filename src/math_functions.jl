@@ -8,7 +8,7 @@
 @sjdoc SetPrecision """
     SetPrecison(n)
 
-Set the precsion of BigFloat numbers to `n` decimal digits. If `N` does not give the result you
+Set the precision of BigFloat numbers to `n` decimal digits. If `N` does not give the result you
 want, you can use `SetPrecision`.
 """
 @doap function SetPrecision(n::Real)
@@ -22,7 +22,7 @@ end
 @sjdoc GetPrecision """
     GetPrecision(n)
 
-Get the precsion of BigFloat numbers.
+Get the precision of BigFloat numbers.
 """
 @doap function GetPrecision()
     return precision(BigFloat)
@@ -1005,7 +1005,7 @@ end
 #     end
 # end
 
-# TODO Fix canonical routines so that 1.0 * a is not simplifed to a
+# TODO Fix canonical routines so that 1.0 * a is not simplified to a
 function doabsmone(mx,prod,f::T) where T<:Real
     args = copy(margs(prod))
     popfirst!(args)

@@ -58,7 +58,7 @@ T  Abs(Sqrt(2)) ==  Sqrt(2)
 
 #### ArcSin
 
-# FIXME N(ArcSin(3)) domain error. julia requires explicity comlex input. We need to check for this.
+# FIXME N(ArcSin(3)) domain error. julia requires explicitly complex input. We need to check for this.
 
 #### BigIntInput
 
@@ -73,7 +73,7 @@ T   2^1000 == 0
 
  bigfloatval = BigFloatInput(True)
 
-## FIXME! reimplment this
+## FIXME! reimplement this
 #T   2.0^1000 != Infinity
  BigFloatInput(False)
 T   2.0^10000 == Infinity

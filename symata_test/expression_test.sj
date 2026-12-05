@@ -30,7 +30,7 @@ T ExpandA(a) == a
 T ExpandA(a+b) == a+b
 T ExpandA(a*b) == a*b
 T (ExpandA(a*(b+c)) == a*b + a*c) == True
-T ExpandA(z*(b+c)) == b*z + c*z  # tests diffent branch in doexpand because z < a,b,c.
+T ExpandA(z*(b+c)) == b*z + c*z  # tests different branch in doexpand because z < a,b,c.
 T ExpandA(3*(b+c)) == 3*b + 3*c
 T ExpandA(z*(c+d)*(a+b)) == a*c*z + b*c*z + a*d*z + b*d*z
 T ExpandA((a+1)^3) == 1 + 3*a + 3*(a^2) + a^3

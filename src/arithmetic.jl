@@ -12,7 +12,7 @@ rat_to_int(r::Rational{T}) where {T<:Integer} = r.den == 1 ? r.num : r
 
 @doc """
     mmul(x,y), mpow(x,y), mplus(x,y), mminus(x), mdiv(x,y)
-arithmetic funtions for Symata. These are similar to `*`, `^`, `+`, etc. in Julia. But there are important differences.
+arithmetic functions for Symata. These are similar to `*`, `^`, `+`, etc. in Julia. But there are important differences.
 
 - rational numbers with denominator equal to `1` are converted to an integer type.
 - complex numbers with imaginary part equal to zero are converted to a real type.
@@ -276,6 +276,6 @@ end
 
 ## `Compile` and other functions may generate `mmul(x,y,z)` where some of the args are not numbers.
 ## These catch cases where some of args are not numbers.
-## This may want to implment more logic for efficiency
+## This may want to implement more logic for efficiency
 mmul(args...) = mxpr(:Times, args...)
 mplus(args...) = mxpr(:Plus, args...)

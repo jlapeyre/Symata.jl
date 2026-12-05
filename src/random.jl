@@ -59,7 +59,7 @@ return a random integer between 0 and `nmax`.
 
     RandomInteger()
 
-return 0 or 1 with equal probablility.
+return 0 or 1 with equal probability.
 
     RandomInteger(range, n)
 
