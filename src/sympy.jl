@@ -718,7 +718,7 @@ end
 #### Tuple
 
 function _sjtopy(t::Tuple)
-    @sjdebug(3,"Tuple ", mx)
+    @sjdebug(3,"Tuple ", t)
     (map(_sjtopy,t)...,)
 end
 
