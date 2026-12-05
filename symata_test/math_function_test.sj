@@ -88,6 +88,9 @@ T CombSimp(Binomial(n+1, k+1)/Binomial(n, k)) == ((1 + k)^(-1))*(1 + n)
 
 #### BesselJ
 
+T Abs(N(BesselJZero(0,1)) - 2.404825557695773) < 10^(-10)
+T Abs(BesselJZero(1.0,2) - 7.015586669815619) < 10^(-10)
+
 T Rewrite(BesselJ(nu,z), jn) == (2^(1/2))*(Pi^(-1/2))*(z^(1/2))*(SphericalBesselJ((-1/2 + nu),z))
 
 # FIXME: translate jn somehow
