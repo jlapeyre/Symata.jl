@@ -34,7 +34,7 @@ an option for `Factor`.
 @sjdoc Gaussian """
     Gaussian
 
-an option specifiying that solutions including Gaussian integers should be returned.
+an option specifying that solutions including Gaussian integers should be returned.
 """
 
 # Convert Mxpr to sympy, pulling out Rule(a,b) to dict of keyword args.
@@ -94,7 +94,7 @@ function separate_rules1(args...; inkws...)
 end
 
 # Separate the Rule()'s from other arguments in an Mxpr expression
-# Store keywords in a Dict so they can by passed as keword arguments.
+# Store keywords in a Dict so they can by passed as keyword arguments.
 # These do the same as above, but no conversion to sympy.
 function separate_rules(mx::T, kws) where T<:Mxpr
     args = margs(mx)

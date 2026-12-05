@@ -1,4 +1,4 @@
-# This file contains code that is conditionally evaluated in the IJulia modue.
+# This file contains code that is conditionally evaluated in the IJulia module.
 # It provides an alternate "modal" handler functions.
 # These handler functions read global state in the variable current_mode[] to
 # execute conditionally small parts of code that are specific to DSLs (and Julia)
@@ -28,7 +28,7 @@ struct JupyterMode
     modename::Symbol
     code_hook     # function that alters user input `code`
     helpcode_hook # function that alters user help request `hcode` (with '?' already stripped)
-    output_hook   # function that alters reponse `result_data`.
+    output_hook   # function that alters response `result_data`.
     completion_hook # function to get completions
 end
 

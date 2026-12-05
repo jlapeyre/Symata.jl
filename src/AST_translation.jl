@@ -82,7 +82,7 @@ const REVERSE_PREPROCESS_SYMBOL_TRANSLATION = Dict{Symbol,Symbol}(
 
 
 # Symata language expressions are first processed here (at
-# least interactvley now. The string is rewritten and then
+# least interactively now. The string is rewritten and then
 # parse to an AST which is the input to symataevaluate. This is
 # mostly done to rewrite the string into legal Julia syntax.
 # Now, we only look for the help symbol "?"
@@ -180,7 +180,7 @@ end
 function rewrite_Jxpr!(a, newa)
     for i in 2:length(a)  ## TODO: use `rest` iterator instead of indices
         x = a[i]
-        if isa(x,Expr) && x.head == :kw  # in  J( x =  1) ,  x=1 is interpeted as keyword, value pair. But the user means to do assignment
+        if isa(x,Expr) && x.head == :kw  # in  J( x =  1) ,  x=1 is interpreted as keyword, value pair. But the user means to do assignment
             x.head = :(=)                # will this break legit uses of keywords ?
         end
         push!(newa, a[i]) # will be interpreted as Julia code, so don't translate it.
@@ -480,7 +480,7 @@ function extomx(ex::Expr)
         mxhead = JTOMSYM[ohead]
         check_autoload(mxhead)
         extomxarr!(a,newa)
-    elseif ohead == :kw  # Interpret keword as Set, but Expr is different than when ohead == :(=)
+    elseif ohead == :kw  # Interpret keyword as Set, but Expr is different than when ohead == :(=)
         mxhead = :Set
         extomxarr!(a,newa)
     elseif ohead == :(::)

@@ -19,7 +19,7 @@
 # Mathematica and Maxima sort terms and factors before evaluating-- it
 # is difficult or impossible to hold an expression in non-canonical
 # form (well, in Symata and Maxima, you have the source code.) Maple
-# apparently does not sort expressions to canoncial order. But Maple
+# apparently does not sort expressions to canonical order. But Maple
 # (so they say) essentially never stores multiple copies of
 # expressions that are the same: a hash key is computed for each
 # expression, and the key is looked-up in a data structure. If the
@@ -210,7 +210,7 @@ jslexless(x::Mxpr, y::SJSym) = false
 
 # Assume args of x and y are sorted. Compare
 # last (most significant) element in expressions,
-# x[i], y[j] (i and j are in general different becuase
+# x[i], y[j] (i and j are in general different because
 # x and y are of different lengths)
 # If x[i] != y[j], return true or false.
 # Otherwise repeat, comparing next-to-last elements, etc.
@@ -625,7 +625,7 @@ function numeric_expt_and_base(a)
     return n == 1 ? (n,a) : (n,base(a))
 end
 
-# Test if two terms differ only by numeric coeffcient,
+# Test if two terms differ only by numeric coefficient,
 # and return coefficient and common sub-expression.
 # name is too generic.
 function _matchterms(a,b)

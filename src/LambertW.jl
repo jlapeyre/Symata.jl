@@ -93,7 +93,7 @@ end
 function lambertw_branch_one(x::T, maxits) where T<:Real
     oneoe = -one(T) / convert(T, MathConstants.e)
     x == oneoe && return -one(T) # W approaches -1 as x -> -1/e from above
-    oneoe <= x || throw(DomainError(x))  # branch domain exludes x < -1/e
+    oneoe <= x || throw(DomainError(x))  # branch domain excludes x < -1/e
     x == zero(T) && return -convert(T, Inf) # W decreases w/o bound as x -> 0 from below
     x < zero(T) || throw(DomainError(x))
     return lambertw_root_finding(x, log(-x), maxits)

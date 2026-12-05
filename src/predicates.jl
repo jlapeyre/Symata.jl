@@ -253,7 +253,7 @@ Otherwise, return the input expression.
 @sjdoc PermutationQ """
     PermutationQ(list)
 
-return `True` if and only if `list` is a permuation of the integers from `1` through `Length(list)`.
+return `True` if and only if `list` is a permutation of the integers from `1` through `Length(list)`.
 """
 do_PermutationQ(mx::Mxpr{:PermutationQ}, lst::Mxpr{:List}) =  all(t -> typeof(t) <: Union{Integer,AbstractFloat}, margs(lst)) && isperm(margs(lst))
 

@@ -36,7 +36,7 @@ T Head(f(3)) == f
 ### TODO. check that file is deleted
  DeleteFile(file)
 
-# Test that the defintions are restored
+# Test that the definitions are restored
 T f(2,3) == 8
 T f(2) == "Integer"
 T f("dog") == "String"

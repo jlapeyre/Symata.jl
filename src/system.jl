@@ -77,7 +77,7 @@ end
 @sjdoc Run """
     Run(\`cmd\`)
 
-runs the symstem command `cmd`. Note the backticks around `cmd`.
+runs the system command `cmd`. Note the backticks around `cmd`.
 """
 @mkapprule Run :nargs => 1
 

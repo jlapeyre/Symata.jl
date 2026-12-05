@@ -68,7 +68,7 @@ T (a < 1) == (a < 1)
 
 #### Infinity
 
-## FIXME: reimpement this.
+## FIXME: reimplement this.
 # T  1 != Infinity
 # T  Not(1 == Infinity)
 # T  1.0 != Infinity

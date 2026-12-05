@@ -10,7 +10,7 @@
 ##
 ## If there are few replacements to make, another approach appears to be faster (by about a factor of 2):
 ## Instead of substituting a unique symbol, we record the positions in expr at which sym appears.
-## Then, at each iteration, we subsitute the value directly into (a copy of) expr and evaluate.
+## Then, at each iteration, we substitute the value directly into (a copy of) expr and evaluate.
 ##
 ## But, if expr is large and sym appears many times, using the gensym approach is much faster.
 ##
@@ -18,9 +18,9 @@
 ##
 ## To start, we use types representing strategies <: TableEval. We first implement strategies
 ## that use setsymval. Next we will implement those that substitute the value directly.
-## Then we need a criterion for dispatch. Probably just the number of subsitutions is enough
+## Then we need a criterion for dispatch. Probably just the number of substitutions is enough
 ## for zeroeth order. But, the setsymval strategy is best if we only have one strategy. It
-## seems to be at worst about half as fast as direct substitution, wheras the latter can get
+## seems to be at worst about half as fast as direct substitution, whereas the latter can get
 ## arbitrarily bad if there are many substitutions.
 ##
 

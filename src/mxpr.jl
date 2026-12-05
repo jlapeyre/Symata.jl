@@ -16,7 +16,7 @@ const SJDOCS = Dict{Symbol,Any}()
 """
     @sjdoc sym::Symbol str::String
 
-associate Symata langague documentation `str` with `sym`.
+associate Symata language documentation `str` with `sym`.
 """
 macro sjdoc(sym,str)
     SJDOCS[sym] = Markdown.parse(str)
@@ -935,7 +935,7 @@ end
 end
 
 ## Prefer this one. We may want to use an array of type Any as an mxpr argument.
-## Not possible if we dispatch on type to distinguis from mxpr() above
+## Not possible if we dispatch on type to distinguish from mxpr() above
 
 """
     mxpra(head, args::MxprArgs)
@@ -1313,7 +1313,7 @@ for s in (:List, :Power, :Times, :Plus, :Rule)
     @eval const $(Symbol(s,"T"))  = Mxpr{$(QuoteNode(s))}
 end
 
-## For many jula functions that take real or complex floating point args.
+## For many Julia functions that take real or complex floating point args.
 ## Complex{AbstractFloat} does not do what we want. The inner type must be concrete
 const FloatRC  = Union{AbstractFloat, Complex{AbstractFloat},Complex{Float64}}
 

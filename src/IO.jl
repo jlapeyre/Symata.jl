@@ -214,7 +214,7 @@ append definitions associated with `obj` to file `filename`.
 
 append definitions associated with the objects in `list` to `filename`.
 
-`Save` writes defnitions given by `Definition`.
+`Save` writes definitions given by `Definition`.
 """
 
 do_Save(mx::Mxpr{:Save}, fname::T, sym::SJSym) where {T<:AbstractString} = save_definition(fname, [sym])

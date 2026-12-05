@@ -2,7 +2,7 @@
 #
 # First, recall that Mxpr expressions have the form h(a,b,c,d...)
 # Parts can be accessed from the Julia level by eg  h[1] --> a
-# They can also be accesed by eg margs(h(a,b,c,d))[1]
+# They can also be accessed by eg margs(h(a,b,c,d))[1]
 # The arguments (parts) have varying semantic interpretation depending on the head 'h'.
 # We can get cheap, consistent, semantic access to the parts using multiple dispatch.
 # For example if p is an instance of Mxpr{:Power}, we can write base(p) to get the base.

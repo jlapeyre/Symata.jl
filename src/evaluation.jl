@@ -11,7 +11,7 @@
 send `expr` through the Symata evaluation sequence. `expr` is
 an `Mxpr` or number, symbol, etc.
 
-In particular, an `Expr` (i.e. not translated to Symata) Symata-evaluated (whic in this case means returned unchanged) by the Symata
+In particular, an `Expr` (i.e. not translated to Symata) Symata-evaluated (which in this case means returned unchanged) by the Symata
 evaluation sequence.
 """
 symeval(args...) = doeval(args...)
@@ -59,9 +59,9 @@ end
 @sjdoc ClearTemporary """
     ClearTemporary()
 
-remove temporary symbols, ie all beginnig with "##", from the symbol table.
+remove temporary symbols, ie all beginning with "##", from the symbol table.
 """
-# The Temporary attribute is not working. the symbols that escape are just gensysms
+# The Temporary attribute is not working. the symbols that escape are just gensyms
 @doap function ClearTemporary()
     syms = usersymbols()
     for sym in syms
@@ -187,7 +187,7 @@ end
     macro exsimple(ex::Expr)
 
 translates `ex` to Symata expression and evaluates the result. Most code for interactive sessions disabled.
-`@exsimple` is more conventient than `@sym` at the Julia prompt.
+`@exsimple` is more convenient than `@sym` at the Julia prompt.
 """
 macro exsimple(ex)   # use this macro from the julia prompt
     mx = symataevaluate(ex, EvaluateJuliaSyntaxSimple())
@@ -408,7 +408,7 @@ function infseval(mxin::Mxpr)
         setfixed(mxin)
         setfixed(mx)
     end
-    return lcheckhash(mx)  # checking hash code is disbled.
+    return lcheckhash(mx)  # checking hash code is disabled.
 end
 
 function infseval(qs::Qsym)
@@ -554,7 +554,7 @@ function meval_arguments(mx::Mxpr)
     nmx::Mxpr = mxpr(nhead,nargs)   # new expression with evaled args
 end
 
-## We do meval_arguments specially for List, in order to remove occurrances of Nothing
+## We do meval_arguments specially for List, in order to remove occurrences of Nothing
 ## TODO We probably need to worry about Unevaluated, etc. here.
 function meval_arguments(mx::Mxpr{:List})
     nhead = :List

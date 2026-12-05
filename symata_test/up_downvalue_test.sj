@@ -162,7 +162,7 @@ T f(3) == 9   # 9, rather than 3^2
 ClearAll(f,sd)
 
 ## The following triggered recursion limit reached in infseval() in evaluation.jl at 3 iterations.
-## So, we have increased it to 10. We will have to increase agian because user code may call
+## So, we have increased it to 10. We will have to increase again because user code may call
 ## rule functions at greater depth... but, I want to know when this happens
 
 sd(n_) := sd(1,n)

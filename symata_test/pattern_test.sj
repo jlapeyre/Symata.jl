@@ -174,7 +174,7 @@ ClearAll(h,p,a,b,c,d)
 h(a | b) := p
 T [h(a), h(b), h(c), h(d)] == [p,p,h(c),h(d)]
 
-# Powers match structually, so we include an alternative for a power with exponent one.
+# Powers match structurally, so we include an alternative for a power with exponent one.
 T ReplaceAll([1, x, x^2, x^3, y^2] , (x | x^_) => q) == [1,q,q,q,y^2]
 
 
@@ -211,13 +211,13 @@ T ReplaceAll(1, 1 => y) == y
 ## The Head of an expression is replaced
 T ReplaceAll(c(1), c => y) == y(1)
 
-## Replacement within a compoud head
+## Replacement within a compound head
 T ((1 + a)*(1 + b))(x) ./ (a => 1) == (2(1 + b))(x)
 
 ClearAll(c,y)
 
 # We sometimes write rules in List(), because [x=>y] is parsed by Julia as deprecated Dict construction.
-# However, this warning is currently suppresed.
+# However, this warning is currently suppressed.
 ClearAll(r1,r2,zz,b,c)
 
 # For each part of the expression, each of the listed rules is tried in turn.

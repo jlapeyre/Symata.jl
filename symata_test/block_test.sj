@@ -14,7 +14,7 @@ T ex == 2
 
 ClearAll(ex)
 
-# The follwing do work at command line
+# The following do work at command line
 # ex1 = [
 # 1
 # 2

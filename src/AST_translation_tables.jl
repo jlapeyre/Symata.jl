@@ -154,7 +154,7 @@ end
 jtomsym(x) = extomx(x)
 
 function mtojsym(x::Symbol)
-    # For output, reverse the rewrites done by preprocessing the input string befor parsing
+    # For output, reverse the rewrites done by preprocessing the input string before parsing
     if haskey(REVERSE_PREPROCESS_SYMBOL_TRANSLATION,x)  # .>  --> :>   for output
          x = REVERSE_PREPROCESS_SYMBOL_TRANSLATION[x]   # =>  --> ->
      end
@@ -170,7 +170,7 @@ mtojsym(x) = x
 
 # These will not be translated back to Julia expression symbol on printing
 # TODO. choose tuple or block, or both ?
-# One unusual occurance of :block is filtered before we get here
+# One unusual occurrence of :block is filtered before we get here
 
 # A compound expression is denoted by tuple () or by begin end.
 # We could possible used tuple for something else.

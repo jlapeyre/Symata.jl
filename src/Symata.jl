@@ -36,7 +36,7 @@ export devimport
 export  @canonexpr, doeval, getpart, infseval, meval, mpmath, mxpr, pytypeof, setpart!,
         setsymval, symata, symname, sympy, symval!, testex_wrap
 
-## Set const debugging parametres at compile-time in debug.jl
+## Set const debugging parameters at compile-time in debug.jl
 include("debug.jl") # must use include here, because @inc is defined in debug.jl
 @inc("LambertW.jl")  # remove this when Pkg.jl is better developed.
 @inc("version.jl")

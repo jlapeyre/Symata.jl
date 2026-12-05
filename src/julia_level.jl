@@ -56,7 +56,7 @@ define math methods in the Symata module that operate on symbols. This allows Ju
 :c^2
 ```
 
-Note: we now call syamtamath() after its definition. It defines these operators in the Symata module scope.
+Note: we now call symatamath() after its definition. It defines these operators in the Symata module scope.
 
 obsolete: These methods are disabled by default because they extend `Base` methods for `Base` types. These methods are
 in general reserved for definition in future versions of Julia. There is some chance that these will be given conflicting
@@ -161,7 +161,7 @@ Base.inv(m::Mxpr) = mxpr(:Power, m, -1)
 ## and that I must import the Symbols. That is:
 ## Base.:*(args...) = Base.:*(args...) Makes no sense.
 ## What's going on here ?
-## I will comment thest out for now,.
+## I will comment these out for now,.
 
 # *(args...) = Base.:*(args...)
 # +(args...) = Base.:+(args...)

@@ -279,7 +279,7 @@ apprules(mx::Mxpr{:Series}) = do_Series(mx,margs(mx)...)
 function do_Series(mx::Mxpr{:Series}, expr, varspecs...)
     pymx = sjtopy(expr)
     pyspec = []
-    for dspec in margs(mx)[2:end]    # Following is more than neccessary. Also, maybe we could use tuples instead of lists
+    for dspec in margs(mx)[2:end]    # Following is more than necessary. Also, maybe we could use tuples instead of lists
         if isa(dspec,ListT)
             for xdspec in margs(dspec)
                 push!(pyspec,sjtopy(xdspec))

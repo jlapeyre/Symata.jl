@@ -29,7 +29,7 @@ LevelSpecAll() = LevelSpecAll(false)
 ## In Mma, a negative index counts up from each leaf.
 ## TODO: or FIXME
 ## 1. Implement both depth-first and breadth-first traversal. Only
-## breadth-first is implmented now.
+## breadth-first is implemented now.
 ## 2. For negative indicies. Traverse the whole tree and build a flat
 ## Array of of the depth of each leaf. Then count negative levels from
 ## each leaf.
@@ -47,7 +47,7 @@ end
 
 # Form Infinity or else error. levels 1 through Infinity
 function make_level_specification(expr,x)
-    if x == Infinity     # could use singlton type
+    if x == Infinity     # could use singleton type
         return LevelSpecRange(1,depth(expr))
 #        return LevelSpecAll(false)
     end

@@ -49,7 +49,7 @@ function localize_module!(mx::Mxpr{:Module})
     for setline in setlines
         pushfirst!(margs(body), setline)  # These lines will set the initial values
     end
-    pushfirst!(margs(body), mxpr(:Clear,collect(values(lvtab))...)) # first thing is clear existing local vars. Not neccessary ?
+    pushfirst!(margs(body), mxpr(:Clear,collect(values(lvtab))...)) # first thing is clear existing local vars. Not necessary ?
     return mxpr(:LModule, body)  # we need this, for the moment, to remove the temporary variables. Better to mark them
 end
 

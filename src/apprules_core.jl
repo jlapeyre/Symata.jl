@@ -53,7 +53,7 @@ end
 
 """
  get_arg_dict(args)
-constructs a Dict from the macro aguments.
+constructs a Dict from the macro arguments.
 """
 function get_arg_dict(args)
     d = Dict{Symbol,Any}()
