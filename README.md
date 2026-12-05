@@ -32,6 +32,7 @@ Out(5) = (1/6)*Pi^2
 * [Installing](#installing)
 * [Running Symata](#running-symata)
 * [Documentation and examples](#documentation-and-examples)
+* [Faster first use with a system image](#faster-first-use-with-a-system-image)
 * [Tests](#tests)
 
 ## Installing
@@ -73,7 +74,7 @@ Symata runs in the Julia REPL, in Jupyter, and in a dumb terminal.
 to enter it, and backspace at the start of a line to return to Julia. In Symata mode,
 `TAB` completes the names of Symata functions and symbols.
 
-If Symata is loaded from a startup file, the mode may not be added.
+If Symata is loaded from a startup file or a system image, the mode may not be added.
 In that case, call `run_repl()` from Julia, and then type `=`.
 
 The shell script [`scripts/symata`](scripts/symata) starts Julia, loads Symata, and
@@ -138,6 +139,25 @@ From Julia, `isympy()` starts the SymPy shell.
 For questions, requests, and contributions, please
 [open an issue](https://github.com/jlapeyre/Symata.jl/issues).
 
+## Faster first use with a system image
+
+Julia caches compiled package code, so `using Symata` takes about a second. But the first
+evaluations still compile code: in one test, the first `Expand` took about 5 seconds. A Julia
+system image with Symata compiled in, built with
+[PackageCompiler.jl](https://github.com/JuliaLang/PackageCompiler.jl), removes most of this
+delay. The script [`scripts/gen_compile_symata.sh`](scripts/gen_compile_symata.sh) builds one,
+and [`scripts/symatap`](scripts/symatap) starts Julia with it and enters Symata mode.
+If you can't run shell scripts, the commands in these files show what to do.
+
+To use the image in Jupyter, install a kernel for it. There must be no space between
+`-J` and the path.
+
+```julia
+julia> using IJulia
+
+julia> installkernel("Symata", "-J/path/to/symataimage.so")
+```
+
 ## Tests
 
 `Pkg.test("Symata")` runs the Julia unit tests and the Symata-language tests in
@@ -146,7 +166,7 @@ tests.
 
 <!--
 LocalWords: Symata SymPy PyCall REPL Conda mpmath IJulia Jupyter isymata isympy jl
-LocalWords: symata Shifrin sj symsrc
+LocalWords: symata Shifrin sj symsrc PackageCompiler symatap symataimage
 
 Local Variables:
 comment-start: nil
