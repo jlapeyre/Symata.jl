@@ -95,7 +95,9 @@ T MellinTransform(Exp(-x),x,s) == [Gamma(s),[0,Infinity],True]
 
 T InverseMellinTransform(Gamma(s),s,x, [0,Infinity]) == Exp(-x)
  f = 1/(s^2 - 1)
-T InverseMellinTransform(f,s,x,[-Infinity,-1]) == HeavisideTheta(-1 + x) * (-1/2 * (x ^ (-1)) + 1/2 * x)
+res = InverseMellinTransform(f,s,x,[-Infinity,-1])
+T (res == HeavisideTheta(-1 + x) * (-1/2 * (x ^ (-1)) + 1/2 * x)) || (res == (1/2)*(1 - x^(-2))*x*HeavisideTheta(-1 + x)) # For different versions of sympy
+ClearAll(res)
  ClearAll(f,s,x)
 
 ### LaplaceTransform
@@ -112,7 +114,11 @@ T LaplaceTransform(Exp(3*t),t,s) == (-3 + s) ^ -1
 ### InverseLaplaceTransform
 
 T InverseLaplaceTransform(1/s,s,t) == HeavisideTheta(t)
-T InverseLaplaceTransform(Exp(-a*s)/s, s, t) == HeavisideTheta(t + -a)
+# Newer SymPy requires that the shift be positive. We use a fresh symbol,
+# because ClearAll does not remove the SymPy assumption.
+Assume(ashift,Positive)
+T InverseLaplaceTransform(Exp(-ashift*s)/s, s, t) == HeavisideTheta(t + -ashift)
+ClearAll(ashift)
 
 # This uses the 'old' SymPy assumptions system
 Assume(ta,Real)

@@ -36,7 +36,10 @@ T  Solve(x^3-1,x) == [[x => 1],[x => (-1/2 + (I * -1/2)*(3^(1/2)))],[x => (-1/2 
 ## Roots
 
    q = x^2 - 8x + 8
-T  Roots(q) == [[4 + -2 * (2 ^ (1//2)),1],[4 + 2 * (2 ^ (1//2)),1]]
+# The order of the roots depends on the SymPy version
+rq = Roots(q)
+T  (rq == [[4 + -2 * (2 ^ (1//2)),1],[4 + 2 * (2 ^ (1//2)),1]]) || (rq == [[4 + 2 * (2 ^ (1//2)),1],[4 + -2 * (2 ^ (1//2)),1]])
+ClearAll(rq)
 
  ClearAll(a,b,x,y,z,p,q,rex,f)
 

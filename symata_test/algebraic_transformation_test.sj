@@ -30,7 +30,9 @@ T Collect( a*D(f(x),x) + b*D(f(x),x), D(f(x),x))  == (D(f(x),x))*(a + b)
 
 T Cse(Sqrt(Sin(x)+5)*Sqrt(Sin(x)+4)) == [[((4 + x0)^(1/2))*((5 + x0)^(1/2))],[x0 => Sin(x)]]
 T Cse(Sqrt(Sin(x+1) + 5 + Cos(y))*Sqrt(Sin(x+1) + 4 + Cos(y)))  == [[((4 + x0)^(1/2))*((5 + x0)^(1/2))],[x0 => (Cos(y) + Sin(1 + x))]]
-T Cse((x-y)*(z-y) + Sqrt((x-y)*(z-y))) == [[x1 + x1^(1/2)],[x1 => ((x + x0)*(x0 + z)),x0 => (-y)]]
+res = Cse((x-y)*(z-y) + Sqrt((x-y)*(z-y)))
+T (res == [[x1 + x1^(1/2)],[x1 => ((x + x0)*(x0 + z)),x0 => (-y)]]) || (res == [[x0 + x0^(1/2)],[x0 => ((x - y)*(-y + z))]]) # For different versions of sympy
+ClearAll(res)
 
 foldcse1(ex_) := Fold(ReplaceAll, Splat(Cse(ex)))[1]
 
