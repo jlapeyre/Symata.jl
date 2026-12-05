@@ -38,8 +38,8 @@ sympy_erf(x,y) = sympy.erf2(x,y)
 
 ### sjerf
 
-sjerf(x::T) where {T<:AbstractFloat} = erf(x)
-sjerf(x::Complex{T}) where {T<:AbstractFloat} = erf(x)
+sjerf(x::T) where {T<:AbstractFloat} = SpecialFunctions.erf(x)
+sjerf(x::Complex{T}) where {T<:AbstractFloat} = SpecialFunctions.erf(x)
 sjerf(a) = a |> sjtopy |> sympy_erf |> pytosj
 sjerf(a,z) = sympy_erf(sjtopy(a),sjtopy(z)) |> pytosj
 
