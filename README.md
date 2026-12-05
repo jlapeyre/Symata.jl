@@ -70,7 +70,8 @@ instead use a Python that you manage:
   ```
 
   On Windows, use `python -m venv %USERPROFILE%\venvs\symata`. The Python is then
-  `%USERPROFILE%\venvs\symata\Scripts\python.exe`. Any Python with SymPy works the same way. Linux distribution packages of SymPy may be too old.
+  `%USERPROFILE%\venvs\symata\Scripts\python.exe`. Any Python with SymPy works the same
+  way. Linux distribution packages of SymPy may be too old.
 
   Alternatively, `ENV["JULIA_PYTHONCALL_EXE"] = "@venv"` uses a virtual environment in
   `.venv` in the active Julia project.
