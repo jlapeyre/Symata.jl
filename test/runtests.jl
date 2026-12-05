@@ -18,3 +18,11 @@ function runtests()
     eval(Meta.parse("@sym Tests()"))
 end
 @test (runtests() ; true)
+
+# The Symata-language tests record their results rather than throwing.
+# Fail here if any of them failed.
+@testset "Symata language tests" begin
+    t = Symata.symatatest
+    @test t.total > 0
+    @test t.pass == t.total
+end
