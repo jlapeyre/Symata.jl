@@ -42,8 +42,9 @@ function Base.iterate(ls::MyLaTeXString, n::Int)
 end
 
 function show(io::IO, s::MyLaTeXString)
-    print(io, "L")
-    Base.print_quoted_literal(io, s.s)
+    print(io, "L\"")
+    Base.escape_raw_string(io, s.s)
+    print(io, '"')
 end
 
 Base.string(s::MyLaTeXString) = string(s.s)
