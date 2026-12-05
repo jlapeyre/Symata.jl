@@ -1,9 +1,7 @@
-## Do not precompile. The pointer to gmp functions needs to be found at run time.
-
 #module PolynomialSequences
 
-using Polynomials
-using Memoize
+import Polynomials
+using Memoize: @memoize
 
 export fibpoly, lucaspoly
 
