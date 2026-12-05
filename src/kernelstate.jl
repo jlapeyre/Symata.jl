@@ -506,7 +506,7 @@ If `fmt` is `Full` or `""`, then default output format is used.
 
 If `fmt` is `Short` or `"%.6g"`, then fewer digits are printed.
 
-If `fmt` is `n` or `"%.ng"`, then `n` digits after the decimal are printed.
+If `fmt` is `n` or `"%.ng"`, then `n` significant digits are printed.
 """
 @mkapprule FloatFormat
 @doap FloatFormat() = getkerneloptions(:float_format)

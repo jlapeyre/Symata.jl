@@ -73,3 +73,13 @@ T ToString(FullForm(1/2 + 2*I)) == "Complex(Rational(1, 2), Rational(2, 1))"
 CompactOutput(savestate)
 
 ClearAll(a,b,x,savestate,f,x,ex,n)
+
+# FloatFormat uses Format.cfmt
+FloatFormat(5)
+T ToString(N(Pi)) == "3.1416"
+T ToString(1.0) == "1."
+FloatFormat(Full)
+T ToString(N(Pi)) == "3.141592653589793"
+BigFloatFormat(20)
+T ToString(N(Pi,40)) == "3.1415926535897932385"
+BigFloatFormat(Full)

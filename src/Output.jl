@@ -188,7 +188,7 @@ function _show_float(io,x,fmt)
     if fmt == ""
         Base.show(io,x)
     else
-        s = FormatJL.sprintf1(fmt,x)   # always print a `.` for floating point numbers
+        s = FormatJL.cfmt(fmt,x)   # always print a `.` for floating point numbers
         s = occursin(r"\.",s) ? s : s * "."
         print(io,s)
     end
