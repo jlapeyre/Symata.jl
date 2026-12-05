@@ -41,9 +41,11 @@ function symata_respond(f, repl, main; pass_empty = false)
     end
 end
 
-# This code only works in a dumb terminal. Also maybe when running tests ?
-function symata_print_response(repl::REPL.AbstractREPL, val::Any, args...)
-    REPL.print_response(repl, wrapout(val), args...)
+# Used by the BasicREPL (dumb terminal) frontend.
+# `iserr` is true if `val` is an exception stack rather than a result.
+function symata_print_response(repl::REPL.AbstractREPL, val::Any, iserr::Bool)
+    response = iserr ? (val, true) : (wrapout(val), false)
+    REPL.print_response(repl, response, true, Base.have_color)
 end
 
 function iscomment(s)
@@ -51,9 +53,25 @@ function iscomment(s)
     return m == nothing ? false : true
 end
 
+const _symfull_ref = Expr(:., :Symata, QuoteNode(Symbol("@symfull")))
+
+# Refer to the macro @symfull by module rather than by the name `Symata` in Main.
+# In a dumb terminal, the Symata prompt starts while `using Symata` is still running,
+# before the name `Symata` is defined in Main.
+function _resolve_symfull!(ex)
+    if ex isa Expr
+        if ex.head == :macrocall && ex.args[1] == _symfull_ref
+            ex.args[1] = GlobalRef(Symata, Symbol("@symfull"))
+        end
+        foreach(_resolve_symfull!, ex.args)
+    end
+    return ex
+end
+
 function Symata_parse_REPL_line(linein)
     iscomment(linein) && return nothing
-    Base.parse_input_line("@Symata.symfull " * sjpreprocess_interactive(linein))
+    ex = Base.parse_input_line("@Symata.symfull " * sjpreprocess_interactive(linein))
+    return _resolve_symfull!(ex)
 end
 
 # Julia >= 1.12 passes the keyword `hint` (true when computing an inline hint). We ignore it.
@@ -282,7 +300,7 @@ function symata_run_frontend(repl::REPL.BasicREPL, backend::REPL.REPLBackendRef)
             put!(repl_channel, (ast, 1))
             val, bt = take!(response_channel)
             if ! REPL.ends_with_semicolon(line)
-                symata_print_response(repl, val, bt, true, false)
+                symata_print_response(repl, val, bt)
             end
         end
         write(repl.terminal, '\n')
@@ -317,7 +335,7 @@ function symata_run_frontend(repl::REPL.StreamREPL, backend::REPL.REPLBackendRef
             put!(repl_channel, (ast, 1))
             val, bt = take!(response_channel)
             if ! REPL.ends_with_semicolon(line)
-                symata_print_response(repl, val, bt, true, have_color)
+                symata_print_response(repl, val, bt)
             end
         end
     end
