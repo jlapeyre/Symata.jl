@@ -247,10 +247,13 @@ end
 
 ### Convert SymPy to Mxpr
 #  Note: To convert, say a hypergeometric function to a float, do this:  f1[:evalf]()
+# If this is Dict{Any,Any}, then nothing is translated until the
+# catchall branch at the end of sympyt2mxpr. Why ?
+# This is filled at run time by populate_py_to_mx_dict, because the keys are Python objects.
+const py_to_mx_dict = Dict{PyCall.PyObject,Symbol}()
+
 function populate_py_to_mx_dict()
-    # If this is Dict{Any,Any}, then nothing is translated until the
-    # catchall branch at the end of sympyt2mxpr. Why ?
-    eval(Meta.parse("const py_to_mx_dict = Dict{PyCall.PyObject,Symbol}()"))
+    empty!(py_to_mx_dict)
     for onepair in (
                     (sympy.Add, :Plus),
                     (sympy.Mul, :Times),
