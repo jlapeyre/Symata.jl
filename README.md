@@ -118,16 +118,16 @@ with their output.
 
 | Notebook | Contents |
 |:---------|:---------|
-| [Introduction To Symata](TutorialNotebooks/Introduction%20To%20Symata.ipynb) | Expressions, assignment, patterns, replacement, compiling |
-| [Functions](TutorialNotebooks/Functions.ipynb) | Defining functions with rules, with Julia, and as pure functions |
-| [Difference from Wolfram Mathematica](TutorialNotebooks/Difference%20from%20Wolfram%20Mathematica.ipynb) | Syntax differences, for Mathematica users |
-| [Symata Programming - Introduction](TutorialNotebooks/Symata%20Programming%20-%20Introduction.ipynb) | Expressions, patterns, and evaluation. A translation of the introduction to Leonid Shifrin's *Mathematica programming* |
-| [Interacting With Symata](TutorialNotebooks/Interacting%20With%20Symata.ipynb) | Output styles, number formats, Unicode input, completion |
-| [Algebraic Transformation](TutorialNotebooks/AlgebraicTransformation.ipynb) | `Cse`, `Together`, `Apart`, `Collect` |
-| [Numeric](TutorialNotebooks/Numeric.ipynb) | Numerical integration with compiled integrands |
-| [Interface with Julia](TutorialNotebooks/Interface%20with%20Julia.ipynb) | Calling Julia from Symata and Symata from Julia |
-| [Unique To Symata](TutorialNotebooks/Unique%20To%20Symata.ipynb) | Help search, big integers, passing data to Julia, SymPy commands |
-| [StackExchange Examples](TutorialNotebooks/StackExchange%20Examples.ipynb) | Examples from Mathematica Stack Exchange |
+| [Introduction](TutorialNotebooks/01-Introduction.ipynb) | Expressions, assignment, patterns, replacement, compiling |
+| [Functions](TutorialNotebooks/02-Functions.ipynb) | Defining functions with rules, with Julia, and as pure functions |
+| [Differences from Mathematica](TutorialNotebooks/03-Differences-from-Mathematica.ipynb) | Syntax differences, for Mathematica users |
+| [Programming: an introduction](TutorialNotebooks/04-Programming-Introduction.ipynb) | Expressions, patterns, and evaluation. A translation of the introduction to Leonid Shifrin's *Mathematica programming* |
+| [Interacting with Symata](TutorialNotebooks/05-Interacting-with-Symata.ipynb) | Output styles, number formats, Unicode input, completion |
+| [Algebraic manipulation](TutorialNotebooks/06-Algebraic-Manipulation.ipynb) | `Cse`, `Together`, `Apart`, `Collect` |
+| [Numerical integration](TutorialNotebooks/07-Numerical-Integration.ipynb) | `NIntegrate` with Symata expressions and compiled integrands |
+| [Interface with Julia](TutorialNotebooks/08-Interface-with-Julia.ipynb) | Calling Julia from Symata and Symata from Julia |
+| [Unique to Symata](TutorialNotebooks/09-Unique-to-Symata.ipynb) | Help search, big integers, passing data to Julia, SymPy commands |
+| [StackExchange examples](TutorialNotebooks/10-StackExchange-Examples.ipynb) | Examples from Mathematica Stack Exchange |
 
 More examples:
 
