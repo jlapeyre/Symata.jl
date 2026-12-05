@@ -6,6 +6,7 @@
 #    `Symata.Jupyter.run_symata_cell()` instead. That function evaluates the stored
 #    code as Symata and returns the formatted result.
 #  * complete_request: completions come from Symata's completer.
+#  * inspect_request (Shift-TAB): shows Symata's documentation for Symata symbols.
 # In Julia mode, IJulia's own handlers run unchanged.
 #
 # This uses a few IJulia names that are not part of its documented API: the
@@ -40,9 +41,11 @@ function install_handlers()
     if isempty(_orig_handlers)
         _orig_handlers["execute_request"] = handlers["execute_request"]
         _orig_handlers["complete_request"] = handlers["complete_request"]
+        _orig_handlers["inspect_request"] = handlers["inspect_request"]
     end
     handlers["execute_request"] = symata_execute_request
     handlers["complete_request"] = symata_complete_request
+    handlers["inspect_request"] = symata_inspect_request
     return nothing
 end
 
@@ -136,5 +139,26 @@ function symata_complete_request(socket, kernel, msg)
                                       "metadata" => Dict(),
                                       "cursor_start" => cursor_start,
                                       "cursor_end" => cursor_end)))
+    return nothing
+end
+
+# Shift-TAB. Show Symata's documentation if the symbol under the cursor has it.
+# Otherwise use IJulia's handler, which shows Julia's documentation.
+function symata_inspect_request(socket, kernel, msg)
+    orig = _orig_handlers["inspect_request"]
+    _symata_mode[] || return orig(socket, kernel, msg)
+    IJ = ijulia()
+    doc = try
+        code = msg.content["code"]
+        token = IJ.get_token(code, IJ.chr2ind(msg, code, msg.content["cursor_pos"]))
+        sym = Symbol(token)
+        isempty(token) ? nothing : (Symata.check_autoload(sym); get(Symata.SJDOCS, sym, nothing))
+    catch
+        nothing
+    end
+    doc === nothing && return orig(socket, kernel, msg)
+    content = Dict("status" => "ok", "found" => true,
+                   "data" => IJ.display_dict(doc), "metadata" => Dict())
+    IJ.send_ipython(kernel.requests[], kernel, IJ.msg_reply(msg, "inspect_reply", content))
     return nothing
 end
