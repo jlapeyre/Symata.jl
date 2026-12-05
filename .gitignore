@@ -2,6 +2,7 @@
 docs/
 trash/
 pysrc/isympy.pyc
+pysrc/__pycache__/
 devdocs/
 devtest/Speedresults.txt
 dev/testsrc/
