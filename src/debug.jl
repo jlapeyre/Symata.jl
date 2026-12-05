@@ -17,7 +17,8 @@ const SJDEBUGLEVEL = -1
 
 macro mdebug(level, a...)
     if level <= MXDEBUGLEVEL
-        esc(:((println($(a...)));println()))
+        esca = [esc(x) for x in a]
+        :((println($(esca...)));println())
     else
         nothing
     end

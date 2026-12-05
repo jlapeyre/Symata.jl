@@ -15,6 +15,15 @@ const sympysyms2 = [:True,:False]
 const sympy  = PyCall.PyNULL()
 const mpmath = PyCall.PyNULL()
 
+"""
+    SYMPY_VERSION::RefValue{VersionNumber}
+
+The version of SymPy being used. This is read when Symata is initialized.
+
+Retrieve the value with `SYMPY_VERSION[]`.
+"""
+const SYMPY_VERSION = Ref(VersionNumber("0"))
+
 for s in (sympysyms1..., sympysyms2...)
     @eval const $(Symbol("sympy_", s)) = PyCall.PyNULL()
 end
@@ -45,7 +54,8 @@ end
 # PYDEBUGLEVEL and SJDEBUGLEVEL defined in debug.jl
 macro pydebug(level, a...)
     if level <= PYDEBUGLEVEL
-        :((println("pydeb: ", $(a...));println()))
+        esca = [esc(x) for x in a]
+        :((println("pydeb: ", $(esca...));println()))
     else
         nothing
     end
@@ -53,7 +63,8 @@ end
 
 macro sjdebug(level, a...)
     if level <= SJDEBUGLEVEL
-        :((symprintln("sjdeb: ", $(a...));println()))
+        esca = [esc(x) for x in a]
+        :((symprintln("sjdeb: ", $(esca...));println()))
     else
         nothing
     end
@@ -716,7 +727,7 @@ end
 #### Tuple
 
 function _sjtopy(t::Tuple)
-    @sjdebug(3,"Tuple ", mx)
+    @sjdebug(3,"Tuple ", t)
     (map(_sjtopy,t)...,)
 end
 
@@ -847,6 +858,7 @@ in the Symata module ` __init__` function.
 """
 function init_sympy()
     import_sympy()
+    SYMPY_VERSION[] = VersionNumber(sympy.__version__)
     eval(Meta.parse("const dummy_arg = sympy.Symbol(\"DUMMY\")"))
     eval(Meta.parse("const SymPyMinusInfinity = sympy.Mul.(-1 , sympy.oo)"))
     make_sympy_to_symata()
