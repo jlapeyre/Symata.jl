@@ -54,14 +54,26 @@ By default, [CondaPkg](https://github.com/JuliaPy/CondaPkg.jl) installs a privat
 with SymPy and mpmath the first time Symata is loaded. Nothing else is needed. You can
 instead use a Python that you manage:
 
-* **Your own Python.** Install SymPy (`pip install sympy`, which also installs `mpmath`),
-  and before loading Symata set
+* **Your own Python.** Many systems no longer allow installing Python packages for the
+  system Python or for a single user. A virtual environment avoids this. On Linux and
+  macOS:
 
-  ```julia
-  julia> ENV["JULIA_PYTHONCALL_EXE"] = "/path/to/python"
+  ```sh
+  python3 -m venv ~/venvs/symata
+  ~/venvs/symata/bin/pip install sympy    # also installs mpmath
   ```
 
-  Linux distribution packages of SymPy may be too old.
+  Then, before loading Symata:
+
+  ```julia
+  julia> ENV["JULIA_PYTHONCALL_EXE"] = expanduser("~/venvs/symata/bin/python")
+  ```
+
+  On Windows, use `python -m venv %USERPROFILE%\venvs\symata`. The Python is then
+  `%USERPROFILE%\venvs\symata\Scripts\python.exe`. Any Python with SymPy works the same way. Linux distribution packages of SymPy may be too old.
+
+  Alternatively, `ENV["JULIA_PYTHONCALL_EXE"] = "@venv"` uses a virtual environment in
+  `.venv` in the active Julia project.
 
 * **PyCall's Python.** If you also use PyCall, set `ENV["JULIA_PYTHONCALL_EXE"] = "@PyCall"`
   to share its Python. That Python must have SymPy installed.
