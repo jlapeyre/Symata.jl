@@ -117,8 +117,7 @@ include("debug.jl") # must use include here, because @inc is defined in debug.jl
 import .Jupyter
 import .Jupyter: isymata
 import .Jupyter: is_isymata_mode
-# These are for IJulia. We could probably import insymata in the interface code instead.
-export isymata, insymata
+export isymata
 
 function __init__()
     do_init()
@@ -138,7 +137,7 @@ function do_init()
     init_sympy()
     sjimportall(:System, :Main) # These are Symata "contexts"
     set_current_context(:Main)
-    if is_loaded_IJulia() # Use the Jupyter interface
+    if Jupyter.in_jupyter_kernel() # Use the Jupyter interface
         Jupyter.isymata()
     elseif isinteractive() # Started perhaps from the Julia REPL
         run_repl()

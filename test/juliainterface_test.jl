@@ -46,3 +46,9 @@ let res = @test_logs (:warn, r"^Inverse: SymPy error: NonInvertibleMatrixError")
     @test res[2] == 2
 end
 @test Symata.is_python_error(symparseeval("SymPyError()"))
+
+## Jupyter cells: several lines, comment lines skipped, last value returned.
+## (Running a real Jupyter kernel is not part of the test suite.)
+@test Symata.Jupyter.eval_symata_string("# a comment\njupx = 3\njupx + 1") == 4
+@test Symata.Jupyter.eval_symata_string("# only a comment") === nothing
+@sym ClearAll(jupx)
