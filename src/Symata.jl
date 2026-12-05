@@ -114,6 +114,8 @@ include("debug.jl") # must use include here, because @inc is defined in debug.jl
 @inc("docautoloaded.jl")
 @inc("function.jl")
 
+@inc("precompile.jl")
+
 import .Jupyter
 import .Jupyter: isymata
 import .Jupyter: is_isymata_mode

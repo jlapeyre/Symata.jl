@@ -27,6 +27,9 @@ Retrieve the value with `SYMPY_VERSION[]`.
 const SYMPY_VERSION = Ref(VersionNumber("0"))
 
 const mpmath_mpf = pynew()
+# Set in init_sympy. Defining globals at run time would invalidate compiled code.
+const dummy_arg = pynew()
+const SymPyMinusInfinity = pynew()
 const mpmath_mpc = pynew()
 
 for s in (sympysyms1..., sympysyms2...)
@@ -62,10 +65,14 @@ function pyany(x::Py)
     pyisinstance(x, pybuiltins.float) && return pyconvert(Float64, x)
     pyisinstance(x, pybuiltins.complex) && return pyconvert(ComplexF64, x)
     pyisinstance(x, pybuiltins.str) && return pyconvert(String, x)
-    pyisinstance(x, pybuiltins.tuple) && return Tuple(pyany(e) for e in x)
-    pyisinstance(x, pybuiltins.list) && return Any[pyany(e) for e in x]
+    pyisinstance(x, pybuiltins.tuple) && return Tuple(_pyany_vector(x))
+    pyisinstance(x, pybuiltins.list) && return _pyany_vector(x)
     if pyisinstance(x, pybuiltins.dict)
-        return Dict{Any,Any}(pyany(k) => pyany(x[k]) for k in x)
+        d = Dict{Any,Any}()
+        for k in x
+            d[pyany(k)] = pyany(x[k])
+        end
+        return d
     end
     pyisinstance(x, mpmath_mpf) && return parse(BigFloat, pyconvert(String, pybuiltins.str(x)))
     if pyisinstance(x, mpmath_mpc)
@@ -74,6 +81,14 @@ function pyany(x::Py)
     return x
 end
 pyany(x) = x
+
+function _pyany_vector(x::Py)
+    v = Any[]
+    for e in x
+        push!(v, pyany(e))
+    end
+    return v
+end
 
 """
     topy(x)
@@ -968,8 +983,8 @@ in the Symata module ` __init__` function.
 function init_sympy()
     import_sympy()
     SYMPY_VERSION[] = VersionNumber(pystring(sympy.__version__))
-    eval(Meta.parse("const dummy_arg = sympy.Symbol(\"DUMMY\")"))
-    eval(Meta.parse("const SymPyMinusInfinity = sympy.Mul(-1 , sympy.oo)"))
+    pycopy!(dummy_arg, sympy.Symbol("DUMMY"))
+    pycopy!(SymPyMinusInfinity, sympy.Mul(-1, sympy.oo))
     make_sympy_to_symata()
     populate_py_to_mx_dict()
     mk_py_to_mx_funcs()

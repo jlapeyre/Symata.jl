@@ -22,7 +22,8 @@
 # slowly but adds them much more quickly.
 
 # Flatten one level only
-function flatten(mx::T) where T
+function flatten(@nospecialize(mx))
+    T = typeof(mx)
     needsflat::Bool = false
     for x in margs(mx)
         if isa(x,T)

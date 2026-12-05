@@ -370,7 +370,7 @@ global const exitcounts = Int[0,0,0,0]
 Apply the evaluation `meval` to `mxin` repeatedly to either a fixed point,
 or the recursion limit.
 """
-function infseval(mxin::Mxpr)
+function infseval(@nospecialize(mxin::Mxpr))
     if is_throw()
         println("Caught throw at toplevel infseval() for Mxpr")
         return mxin  # TODO check where this test is actually used. We have it in three places
@@ -449,7 +449,7 @@ function meval(qs::Qsym)
     res
 end
 
-function meval(mx::Mxpr)
+function meval(@nospecialize(mx::Mxpr))
     increment_meval_count()
     if get_meval_count() > recursion_limit()
         res = mxprcf(:Hold,mx)
@@ -479,7 +479,7 @@ end
 # Apply the builtin rules. A builtin that calls SymPy may raise a Python
 # exception. Report it and leave this call unevaluated rather than aborting
 # the evaluation of the entire input.
-function apprules_catch_python(mx)
+function apprules_catch_python(@nospecialize(mx))
     try
         return apprules(mx)
     catch e
@@ -491,11 +491,11 @@ function apprules_catch_python(mx)
 end
 
 # ?? why the first test  ! is_canon(nmx). This must apparently always be satisfied.
-function meval_apply_all_rules(nmx::Mxpr)
+function meval_apply_all_rules(@nospecialize(nmx::Mxpr))
     if  ! is_canon(nmx)
         if isFlat(nmx) nmx = flatten(nmx) end
         if isListable(nmx) nmx = threadlistable(nmx) end
-        res = canonexpr!(nmx)
+        res = canonexpr_mxpr!(nmx)
     end
     @mdebug(2, "meval_apply_all_rules: entering apprules: ", res)
     res = apprules_catch_python(res)  # apply "builtin" rules
@@ -524,7 +524,7 @@ end
 end
 
 # Evaluate arguments of mx, construct and return new Mxpr
-function meval_arguments(mx::Mxpr)
+function meval_arguments(@nospecialize(mx::Mxpr))
     nhead = doeval(mhead(mx))
     local nargs::MxprArgs
     mxargs::MxprArgs = margs(mx)
@@ -609,7 +609,7 @@ end
 # evaluate to an expression with other symbols.
 #
 # move this to mxpr_type ??
-function revisesyms(mx::Mxpr)
+function revisesyms(@nospecialize(mx::Mxpr))
     s::FreeSyms = getfreesyms(mx)
     mxage::UInt64 = getage(mx)
     nochange::Bool = true      # Don't create a new symbol list if nothing changed
@@ -680,14 +680,15 @@ end
 # threadlistable is called early in the evaluation sequence, as per
 # Mma. So we can't add lists of numbers at that point.
 
-function threadlistable(mx::Mxpr)
+function threadlistable(@nospecialize(mx::Mxpr))
     pos = Array{Int}(undef, 0)      # FIXME should avoid this
-    lenmx = length(mx)
+    args = margs(mx)
+    lenmx = length(args)
     lenlist::Int = -1
     h = mhead(mx)
     @inbounds for i in 1:lenmx
-        if is_Mxpr(mx[i],:List)
-            nlen = length(mx[i])
+        if is_Mxpr(args[i],:List)
+            nlen = length(args[i])
             if lenlist >= 0 && nlen != lenlist
                 error("Can't thread over lists of different lengths.")
             end
@@ -703,10 +704,10 @@ function threadlistable(mx::Mxpr)
         p = 1
         @inbounds for j in 1:lenmx
             if p <= lenp && pos[p] == j
-                nargs[j] = mx[j][i]
+                nargs[j] = args[j][i]
                 p += 1
             else
-                nargs[j] = mx[j]
+                nargs[j] = args[j]
             end
         end
         largs[i] = mxpr(h,nargs)
