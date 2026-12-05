@@ -187,11 +187,17 @@ function jslexless(x::Qsym, y::T) where T
     false
 end
 
-const istrcmp =  @static Sys.iswindows() ? :_strnicmp : :strcasecmp
+# Case-insensitive comparison of C strings. The function name in ccall must be
+# a literal (Julia >= 1.13 rejects a const variable holding the name).
+@static if Sys.iswindows()
+    _strcasecmp(a::Symbol, b::Symbol) = ccall(:_stricmp, Int32, (Ptr{UInt8}, Ptr{UInt8}), a, b)
+else
+    _strcasecmp(a::Symbol, b::Symbol) = ccall(:strcasecmp, Int32, (Ptr{UInt8}, Ptr{UInt8}), a, b)
+end
 
 # cmp(a::Symbol, b::Symbol) is in base/string.jl
 # Mma does case insensitive ordering of symbols, we do too
-casecmp(a::Symbol, b::Symbol) = round(Int,sign(ccall(istrcmp, Int32, (Ptr{UInt8}, Ptr{UInt8}), a, b)))
+casecmp(a::Symbol, b::Symbol) = round(Int,sign(_strcasecmp(a, b)))
 # Same as isless(a,b) for symbols, but we do case insensitive comparison first
 # *and* we invert order of upper to lower case.  we want  a < A.
 jsisless(a::Symbol, b::Symbol) = (r = casecmp(a,b); r == 0 ? cmp(a,b) > 0 : r < 0)
