@@ -12,6 +12,11 @@ T ToString(a + -3 * b) == "a - 3b"
 
 T ToString(3 * 3^(1/3)) == "3*3^(1/3)"
 
+# Times with a negative numeric coefficient inside Plus keeps the "*" before a power
+T ToString(4 - 2*Sqrt(2)) == "4 - 2*2^(1/2)"
+T ToString(a - 3*b^2) == "a - 3*b^2"
+T ToExpression(ToString(4 - 2*Sqrt(2))) == 4 - 2*Sqrt(2)
+
 T ToString((I+1)* a) == "(1 + I)*a"
 
 T ToExpression(ToString(Expand((a-b)^5))) == Expand((a-b)^5)

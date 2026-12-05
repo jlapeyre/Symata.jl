@@ -495,9 +495,10 @@ function show_infix(io::IO, mx::Mxpr, spaceminus::Bool)
                 print(io, " - ", - a1)
             else
                 print(io, a1)
-                if length(args) > 1 && isa(args[2],Union{Number,PowerT})
-                    print(io, spc, sepsym, spc)
-                end
+            end
+            # Juxtaposition only for symbols: 2x, but 2*3^(1/2)
+            if length(args) > 1 && isa(args[2],Union{Number,PowerT})
+                print(io, spc, sepsym, spc)
             end
             startind = 2
         end
