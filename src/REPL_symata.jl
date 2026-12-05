@@ -5,10 +5,17 @@ mutable struct SymataCompletionProvider <: REPL.CompletionProvider
     r::REPL.LineEditREPL
 end
 
+# REPL.eval_with_backend was renamed eval_on_backend in Julia 1.11
+@static if isdefined(REPL, :eval_on_backend)
+    const repl_eval_on_backend = REPL.eval_on_backend
+else
+    const repl_eval_on_backend = REPL.eval_with_backend
+end
+
 function symata_respond(f, repl, main; pass_empty = false)
     return function do_respond(s, buf, ok)
         if !ok
-            return transition(s, :abort)
+            return LineEdit.transition(s, :abort)
         end
         line = String(take!(buf))
         if !isempty(line) || pass_empty
@@ -16,10 +23,10 @@ function symata_respond(f, repl, main; pass_empty = false)
             local response
             try
                 ast = Base.invokelatest(f, line)
-                response0 = REPL.eval_with_backend(ast, REPL.backend(repl))
+                response0 = repl_eval_on_backend(ast, REPL.backend(repl))
                 response = (wrapout(response0[1]), response0[2])
             catch
-                response = (catch_stack(), true)
+                response = (Base.current_exceptions(), true)
             end
             REPL.print_response(repl, response, !REPL.ends_with_semicolon(line), Base.have_color)
             # The following works more-or-less for ascii-art math. But, the LaTeX needs tweaking for this.
@@ -204,10 +211,15 @@ function RunSymataREPL(repl::REPL.LineEditREPL)
     end
     )
 
-    search_prompt, skeymap = LineEdit.setup_search_keymap(hp)
     mk = REPL.mode_keymap(main_mode)
 
-    b = Dict{Any,Any}[skeymap, mk, LineEdit.history_keymap, LineEdit.default_keymap, LineEdit.escape_defaults]
+    b = Dict{Any,Any}[mk, LineEdit.history_keymap, LineEdit.default_keymap, LineEdit.escape_defaults]
+    # Julia < 1.13 needs a separate keymap for history search (^R, ^S).
+    # In Julia >= 1.13, history search is in LineEdit.history_keymap and setup_search_keymap is gone.
+    @static if isdefined(LineEdit, :setup_search_keymap)
+        search_prompt, skeymap = LineEdit.setup_search_keymap(hp)
+        pushfirst!(b, skeymap)
+    end
     symata_REPL_mode.keymap_dict = LineEdit.keymap(b)
 
     main_mode.keymap_dict = LineEdit.keymap_merge(main_mode.keymap_dict, symata_keymap);
