@@ -34,7 +34,7 @@ function Base.convert(::Type{AbstractFloat}, mx::Mxpr{:DirectedInfinity})
     symerror("Can't convert ", wrapout(mx), " to float.") # symerror already does wrapout
 end
 
-function AbstractFloat(mx::Mxpr{:DirectedInfinity})
+function Base.AbstractFloat(mx::Mxpr{:DirectedInfinity})
     if length(mx) == 1
         margs(mx)[1] == 1 && return Inf
         margs(mx)[1] == -1 && return -Inf
