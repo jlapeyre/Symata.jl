@@ -334,6 +334,24 @@ function make_math()
     end
 end
 
+# Julia functions named in the tables above that were renamed or removed.
+const RENAMED_JULIA_FUNCTIONS = Dict(:lgamma => :loggamma, :lfact => :_logfactorial,
+                                     :lbeta => :logbeta, :atan2 => :atan,
+                                     :nextpow2 => :_nextpow2, :prevpow2 => :_prevpow2)
+_logfactorial(x) = SpecialFunctions.loggamma(x + 1)  # logfactorial accepts only integers
+_nextpow2(x) = nextpow(2, x)
+_prevpow2(x) = prevpow(2, x)
+
+# The name, as a string, by which Symata calls the Julia function `jf`.
+# Functions from SpecialFunctions are qualified, because Symata only imports the package.
+function julia_function_name(jf::Symbol)
+    jf = get(RENAMED_JULIA_FUNCTIONS, jf, jf)
+    isdefined(Symata, jf) && return string(jf)
+    isdefined(SpecialFunctions, jf) && return "SpecialFunctions." * string(jf)
+    error("Julia function $jf not found")
+end
+julia_function_name(jf) = string(jf)
+
 Typei(i::Int)  =  "T" *string(i)
 complex_type(t::AbstractString) = "Complex{" * t * "}"
 function write_julia_numeric_rule(jf, sjf, types...)
@@ -344,7 +362,7 @@ function write_julia_numeric_rule(jf, sjf, types...)
                                     for i in 1:length(types)], ", ")
     callargs = join(AbstractString[ "x" * string(i) for i in 1:length(types)], ", ")
 #    appstr = "do_$sjf{$annot}(mx::Mxpr{:$sjf},$protargs) = $jf($callargs)"
-    appstr = "do_$sjf(mx::Mxpr{:$sjf},$protargs) where {$annot} = $jf($callargs)"
+    appstr = "do_$sjf(mx::Mxpr{:$sjf},$protargs) where {$annot} = $(julia_function_name(jf))($callargs)"
     eval(Meta.parse(appstr))
 end
 
@@ -501,7 +519,7 @@ set_sjtopy(:Erf, :sympy_erf)
 
 @mkapprule InverseErf :nargs => 1:2
 
-@doap InverseErf(x::T) where {T<:AbstractFloat} = x < 1 && x > -1 ? erfinv(x) : mx
+@doap InverseErf(x::T) where {T<:AbstractFloat} = x < 1 && x > -1 ? SpecialFunctions.erfinv(x) : mx
 @doap InverseErf(x) = pytosj(sympy.erfinv(sjtopy(x)))
 @doap InverseErf(x,y) = pytosj(sympy.erf2inv(sjtopy(x),sjtopy(y)))
 
@@ -1452,12 +1470,12 @@ convert `n` a maximum precision representation, typically
 apprules(mx::Mxpr{:BI}) = dobigint(mx,mx[1])
 dobigint(mx,x) = mx
 dobigint(mx,x::T) where {T<:Number} = BigInt(x)
-dobigint(mx,x::T) where {T<:AbstractString} = Meta.parse(BigInt,x)
+dobigint(mx,x::T) where {T<:AbstractString} = parse(BigInt,x)
 
 apprules(mx::Mxpr{:BF}) = dobigfloat(mx,mx[1])
 dobigfloat(mx,x) = mx
 dobigfloat(mx,x::T) where {T<:Number} = BigFloat(x)
-dobigfloat(mx,x::T) where {T<:AbstractString} = Meta.parse(BigFloat,x)
+dobigfloat(mx,x::T) where {T<:AbstractString} = parse(BigFloat,x)
 
 ### Big
 
