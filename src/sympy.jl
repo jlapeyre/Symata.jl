@@ -45,7 +45,8 @@ end
 # PYDEBUGLEVEL and SJDEBUGLEVEL defined in debug.jl
 macro pydebug(level, a...)
     if level <= PYDEBUGLEVEL
-        :((println("pydeb: ", $(a...));println()))
+        esca = [esc(x) for x in a]
+        :((println("pydeb: ", $(esca...));println()))
     else
         nothing
     end
@@ -53,7 +54,8 @@ end
 
 macro sjdebug(level, a...)
     if level <= SJDEBUGLEVEL
-        :((symprintln("sjdeb: ", $(a...));println()))
+        esca = [esc(x) for x in a]
+        :((symprintln("sjdeb: ", $(esca...));println()))
     else
         nothing
     end
