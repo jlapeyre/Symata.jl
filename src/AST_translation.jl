@@ -404,7 +404,9 @@ rewrite_comparison(ex::Expr) = ex
 Preprocess `ex` to prepare for conversion to type `Mxpr`.
 """
 function rewrite_expr(inex::Expr)
-    if inex.head == :block  # changed in Julia v0.7, need to rmlines
+    # Remove LineNumberNodes. Julia v0.7 added them to blocks; Julia v1.14 also
+    # puts them in :toplevel, which the parser returns for input ending in `;`.
+    if inex.head == :block || inex.head == :toplevel
         ex = MacroTools.rmlines(inex)
     else
         ex = inex
