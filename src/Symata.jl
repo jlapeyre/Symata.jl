@@ -9,7 +9,7 @@ import InteractiveUtils
 import Base: setindex!, getindex, replace
 import Dates
 import Statistics
-import Formatting
+import Format as FormatJL  # Successor to Formatting.jl. Renamed to avoid a clash with the Symata function Format
 
 export @symExpr, @extomx
 export Mxpr, getsymata, isympy, margs, mhead, mxpr, mxpra, newargs, pytosj, run_repl,
