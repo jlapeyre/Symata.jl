@@ -59,3 +59,14 @@ The ten notebooks in `TutorialNotebooks/` show what worked when they were writte
   more Shifrin examples (notebooks 04 and 10 already use some).
 - Choose examples that show what Symata does and present them economically. Stay with the kind
   of topics already there; no application case studies (inventory, business, etc.).
+
+## README: Features section
+
+A short section listing what Symata supports, kept up to date. Candidates: pattern matching
+(blanks and sequences, Orderless/Flat matching with backtracking, conditions, rule ordering by
+specificity; say how close to Mathematica it is in function, not speed), scoping constructs and
+how they bind (after E), flow control, exact arithmetic that promotes to `BigInt`, calling Julia
+and compiling to Julia. Each claim checked against tests before it goes in.
+Write it with the next registered release: the README on GitHub is read by people who install
+the registered version, so it should not advertise what only master has.
+
