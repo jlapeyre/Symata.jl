@@ -542,7 +542,7 @@ function meval_apply_all_rules(@nospecialize(nmx::Mxpr), complete::Bool = false)
         # same length, it only sorted (see canonexpr_orderless!).
         len = length(nmx)
         res = canonexpr_mxpr!(nmx)
-        unchanged &= res === nmx && length(res) == len
+        unchanged &= res === nmx && length(nmx.args) == len
         if ! is_Mxpr(res)
             MEVAL.rule_fired = false
             return res
