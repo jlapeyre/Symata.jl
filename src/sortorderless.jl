@@ -646,14 +646,14 @@ end
 function _matchterms(a,b)
     (na,a1) = numeric_coefficient_and_factor(a)
     (nb,b1) = numeric_coefficient_and_factor(b)
-    return a1 == b1 ? (true,na+nb,a1) : (false,0,a1)
+    return a1 == b1 ? (true,mplus(na,nb),a1) : (false,0,a1)
 end
 
 # Same as above, but for products
 function _matchfacs(a,b)
     (na,a1) = numeric_expt_and_base(a)
     (nb,b1) = numeric_expt_and_base(b)
-    return a1 == b1 ? (true,na+nb,a1) : (false,0,a1)
+    return a1 == b1 ? (true,mplus(na,nb),a1) : (false,0,a1)
 end
 
 ## Step 4.
@@ -686,7 +686,7 @@ for (op,name,matchf) in  ((:mplus,:collectmplus!, :_matchterms),
                         #                        if a[i] == a[i+1]
                         if success1
                             count += 1
-                            coeffcount += coeffsum1 - 1
+                            coeffcount = mplus(coeffcount, mplus(coeffsum1, -1))
                         else
                             break
                         end

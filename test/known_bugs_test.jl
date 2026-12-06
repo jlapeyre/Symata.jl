@@ -24,10 +24,6 @@ sjtry(f, s) = try f(symparseeval(s)) catch; false end
     # reporting the parse error, or evaluating both.
     @test_broken try symparseeval("1; 2"); true catch e; !(e isa UndefVarError) end
 
-    # Integer arithmetic overflows silently unless BigIntInput(True). Mma promotes to bignums.
-    @test_broken sjtry(==(big(2)^100), "2^100")
-    @test_broken sjtry(==(big(10)^19), "10^18 * 10")
-
     ## Rule order (dev/core.md, stage C.3). Not fixed by the reduced C.3.
 
     # Plus combines terms before user rules run, so a rule for Plus(u, u) never fires.

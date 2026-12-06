@@ -322,7 +322,12 @@ before builtin rules:
    exponent (`collectordered!`).
 
 `mmul`, `mplus`, `mpow` do exact arithmetic (`12/6 -> 2`, `13/6 -> 13//6`, integer factors out of
-roots).
+roots). Exact results do not overflow: a result too large for `Int` is a `BigInt`, and a `BigInt`
+result that fits is an `Int` again (not with `BigIntInput(True)`). No exceptions: `Int` and
+`Rational{Int}` use `Base.add_with_overflow`/`mul_with_overflow` and fall back to `Int128` or
+`BigInt`; `Complex{Int}` with parts below 2^31 and integer powers with a small enough bit bound
+are computed directly. An integer literal too large for `Int` is read as `BigInt` (Julia's parser
+gives `Int128`, which wraps).
 
 **State.** Works and is tested heavily through the test suite. It is special-cased code rather
 than rules, which is also how Mma does it. It is a candidate for later performance work, not
@@ -510,7 +515,8 @@ Depends on C (how the cache treats symbol changes).
 ### Order
 
 A first, as a cleanup release. Then B, since it fixes visible wrong answers and does not depend on
-the others. A, B, C.1, C.2, C.4 and C.3 are done (2026-12-06). C.3, C.4 and D
+the others. A, B, C.1, C.2, C.4 and C.3 are done (2026-12-06), then `With` and integer
+overflow. C.3, C.4 and D
 touch the same code. Order: C.4, C.3 (reduced), then `With` and integer overflow (below), then
 D, which should change no behavior.
 E last. (C.3 was first in the earlier plan because C.4 unwraps `Return` where a user rule
@@ -519,11 +525,19 @@ with `--no-ff`, so that it can be reverted as a unit.
 
 ### Other known problems
 
-Found in a review on 2026-12-05; recorded in `test/known_bugs_test.jl`.
+Found in a review on 2026-12-05.
 
-- Integers overflow silently (`2^100` is `0`) unless `BigIntInput(True)`. An old design
-  choice (Julia `Int` semantics). Mma promotes to bignums. Fix: overflow-checked arithmetic in
-  `arithmetic.jl` and `sortorderless.jl` that promotes to `BigInt`.
+- Integers overflowed silently (`2^100` was `0`) unless `BigIntInput(True)`, and
+  `Rational{Int}` arithmetic threw `OverflowError` (`1/3 + 2^62`, `(2/3)^50`). Done (branch
+  `int-overflow`), see section 7. Fixed on the way: `2^(-70)` gave `ComplexInfinity`;
+  `(1/2 + I/2) * 2` gave `Complex{Rational}` `1//1 + 1//1*im`; `n2 * n1` and `n1 * n2` gave
+  different types for `n1 = 1/(2+2I)`, `n2 = 2+2I`. Not covered: `Abs(-2^63)`, `mabs` of a large
+  `Complex{Int}`, `mdiv` with `typemin(Int)`, and integer arithmetic outside `mplus`, `mmul`,
+  `mpow`, `mminus` (builtins that call Julia's `+`, `*` directly).
+  Cost (Julia 1.13, `mplus` etc. called directly, dynamic dispatch): `Int` op `Int` 17 -> 19 ns,
+  `Complex{Int}` 17 -> 23 ns, `Int^n` 22 -> 30 ns, `Complex{Int}^n` 29 -> 41 ns, `Rational^n`
+  85 -> 35 ns, `Rational` op `Rational` unchanged. `scripts/bench_core.jl` and `bench_flow.jl`
+  unchanged within noise (about 5%).
 - `With` was not implemented: `With([b = 2], b + 1)` assigned `b` globally. Done (branch
   `with`): it evaluates the values and substitutes them into the held body with the hygienic
   `substcopy` used for rule right-hand sides (section 8). `Block` is part of stage E.

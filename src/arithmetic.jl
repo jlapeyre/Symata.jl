@@ -26,50 +26,140 @@ arithmetic functions for Symata. These are similar to `*`, `^`, `+`, etc. in Jul
 @doc (@doc arithmetic) mdiv
 @doc (@doc arithmetic) mminus
 
-## FIXME: Int or Integer ?
-mmul(x::Int, y::Rational{T}) where {T<:Integer} = (res = x * y; return res.den == 1 ? res.num : res )
+## Exact arithmetic does not overflow: a result too large for `Int` is a `BigInt`, as in Mma.
+## A `BigInt` result that fits in `Int` becomes an `Int`, unless `BigIntInput(True)`.
+## No exceptions are used: `Int` and `Rational{Int}` operations use the overflow-reporting
+## intrinsics, and fall back to `Int128`, where a sum or product of two of them cannot overflow.
 
-mmul(x::Complex{V}, y::Rational{T}) where {T<:Integer,V<:Integer} = (res = x * y; return (res.im.den == 1 && res.re.den == 1) ? Complex(res.re.num,res.im.num) : res )
-mmul(x::Rational{V}, y::Complex{T}) where {T<:Integer,V<:Integer} = (res = x * y; return (res.im.den == 1 && res.re.den == 1) ? Complex(res.re.num,res.im.num) : res )
+const SmallExact = Union{Int, Rational{Int}, Complex{Int}}
+const ExactNumber = Union{Integer, Rational, Complex{<:Integer}, Complex{<:Rational}}
 
-## ???
-## mmul{T<:Integer,U<:Rational}(x::Complex{T}, y::Complex{U}) = mmul(y,x)
+_fitsint(x::Integer) = typemin(Int) <= x <= typemax(Int)
 
-function mmul(x::Complex{U}, y::Complex{T}) where {T<:Integer,U<:Rational}
-    res = x * y
-    isa(res,Complex) && return res
-    res.den == 1 && return res.num
-    res
-end
-
-## Julia returns different types depending on the order of x and y
-function mmul(x::Complex{T}, y::Complex{U}) where {T<:Integer,U<:Rational}
-    res = x * y
-    if isa(res,Complex)
-        imag(res).num != 0 && return res
-        real(res).den == 1 && return real(res).num
+# Return the narrowest of Int, Rational{Int}, Complex{Int}, ... that holds `x`.
+# An Int128 that does not fit becomes a BigInt.
+_narrow(x) = x
+_narrow(x::BigInt) = _fitsint(x) ? Int(x) : x
+_narrow(x::Int128) = _fitsint(x) ? Int(x) : BigInt(x)
+_narrow(x::Rational{BigInt}) = (_fitsint(x.num) && _fitsint(x.den)) ? Rational{Int}(x) : x
+_narrow(x::Rational{Int128}) = (_fitsint(x.num) && _fitsint(x.den)) ? Rational{Int}(x) : Rational{BigInt}(x)
+function _narrow(x::Complex{<:Union{BigInt,Int128,Rational{BigInt},Rational{Int128}}})
+    r, i = _narrow(real(x)), _narrow(imag(x))
+    if r isa Union{Int,Rational{Int}} && i isa Union{Int,Rational{Int}}
+        return typeof(r) === typeof(i) ? Complex(r, i) : Complex{Rational{Int}}(r, i)
     end
-    res
+    Complex(_tobig(r), _tobig(i))
+end
+_narrowbig(x) = bigintinput() ? x : _narrow(x)
+
+# A rational with denominator 1 is an integer.
+_ratsimp(x) = x
+_ratsimp(r::Rational) = r.den == 1 ? r.num : r
+function _ratsimp(z::Complex{<:Rational})
+    (z.re.den == 1 && z.im.den == 1) ? Complex(z.re.num, z.im.num) : z
 end
 
-mmul(x::Rational{T}, y::Int) where {T<:Integer} = (res = x * y; return res.den == 1 ? res.num : res )
+_toint128(x::Int) = Int128(x)
+_toint128(x::Rational{Int}) = Rational{Int128}(x)
+
+_tobig(x::Integer) = BigInt(x)
+_tobig(x::Rational) = Rational{BigInt}(x)
+_tobig(x::Complex{<:Integer}) = Complex{BigInt}(x)
+_tobig(x::Complex{<:Rational}) = Complex{Rational{BigInt}}(x)
+_tobig(x) = x
+
+_isbig(x) = false
+_isbig(x::Union{BigInt, Rational{BigInt}, Complex{BigInt}, Complex{Rational{BigInt}}}) = true
+
+# |parts| < 2^31: a sum or product of two Complex{Int} cannot overflow.
+_small31(x::Int) = -(1 << 31) < x < (1 << 31)
+_small31(z::Complex{Int}) = _small31(z.re) && _small31(z.im)
+_small31(x) = false
+
+# At least one Complex{Int} (the method for SmallReal is below). Large ones are computed in
+# BigInt: in Int128, (a + b*im)^2 with a = b = typemin(Int) overflows.
+function _exactop(op, x::SmallExact, y::SmallExact)
+    (_small31(x) && _small31(y)) && return op(x, y)
+    _ratsimp(_narrow(op(_tobig(x), _tobig(y))))
+end
+
+# Rational{Int} sums and products in Int, as in Base, but returning `nothing` on overflow
+# (Base throws). Int128 is the fallback: its gcd is several times slower.
+function _ratop(::typeof(+), x::Rational{Int}, y::Rational{Int})
+    xd, yd = Base.divgcd(x.den, y.den)
+    n1, o1 = Base.mul_with_overflow(x.num, yd)
+    n2, o2 = Base.mul_with_overflow(y.num, xd)
+    n, o3 = Base.add_with_overflow(n1, n2)
+    d, o4 = Base.mul_with_overflow(x.den, yd)
+    (o1 | o2 | o3 | o4) && return nothing
+    n // d
+end
+function _ratop(::typeof(*), x::Rational{Int}, y::Rational{Int})
+    xn, yd = Base.divgcd(x.num, y.den)
+    xd, yn = Base.divgcd(x.den, y.num)
+    n, o1 = Base.mul_with_overflow(xn, yn)
+    d, o2 = Base.mul_with_overflow(xd, yd)
+    (o1 | o2) && return nothing
+    Base.unsafe_rational(n, d)        # coprime, d > 0
+end
+function _ratop(::typeof(+), x::Int, y::Rational{Int})
+    n1, o1 = Base.mul_with_overflow(x, y.den)
+    n, o2 = Base.add_with_overflow(n1, y.num)
+    (o1 | o2) && return nothing
+    Base.unsafe_rational(n, y.den)   # gcd(x * d + n, d) = gcd(n, d) = 1
+end
+_ratop(::typeof(+), x::Rational{Int}, y::Int) = _ratop(+, y, x)
+function _ratop(::typeof(*), x::Int, y::Rational{Int})
+    xn, yd = Base.divgcd(x, y.den)
+    n, o = Base.mul_with_overflow(xn, y.num)
+    o && return nothing
+    Base.unsafe_rational(n, yd)
+end
+_ratop(::typeof(*), x::Rational{Int}, y::Int) = _ratop(*, y, x)
+_ratop(op, x, y) = nothing
+
+const SmallReal = Union{Int, Rational{Int}}
+function _exactop(op, x::SmallReal, y::SmallReal)
+    r = (x isa Int || y isa Int) ? _ratop(op, x, y) : _ratop(op, Rational{Int}(x), Rational{Int}(y))
+    r === nothing || return _ratsimp(r)
+    _ratsimp(_narrow(op(_toint128(x), _toint128(y))))
+end
+function _exactop(op, x::ExactNumber, y::ExactNumber)
+    # Complex{Rational{Int}} is computed in BigInt. Integer types other than Int and BigInt
+    # (Bool, Int32, ...) come from Julia code; leave them to Julia.
+    if _isbig(x) || _isbig(y)
+        return _ratsimp(_narrowbig(op(x, y)))
+    elseif x isa Complex{<:Rational} || y isa Complex{<:Rational}
+        return _ratsimp(_narrowbig(op(_tobig(x), _tobig(y))))
+    end
+    _ratsimp(op(x, y))
+end
+
+function mplus(x::Int, y::Int)
+    r, o = Base.add_with_overflow(x, y)
+    o ? big(x) + big(y) : r
+end
+function mmul(x::Int, y::Int)
+    r, o = Base.mul_with_overflow(x, y)
+    o ? big(x) * big(y) : r
+end
+mplus(x::ExactNumber, y::ExactNumber) = _exactop(+, x, y)
+mmul(x::ExactNumber, y::ExactNumber) = _exactop(*, x, y)
 
 # Oct 2016. Added generic mxpr(:Times,x,y). Does not break tests.
 # Why ? This allows Compiled (ie. Julia) functions to take far more arguments.
 # FIXME. Use mmul in Symata code instead of *. We want to remove undesired methods for *
-mmul(x::T,y::V) where {T<:Number, V<:Number} = x * y
+mmul(x::Number, y::Number) = x * y
 mmul(x,y) = mxpr(:Times, x, y)
 
-mplus(x::Rational{T}, y::Rational{V}) where {T<:Integer,V<:Integer} = rat_to_int(x+y)
-
-mplus(x::T,y::V) where {T<:Number, V<:Number} = x + y
+mplus(x::Number, y::Number) = x + y
 mplus(x,y) = mxpr(:Plus, x, y)
 
 mminus(x) = mxpr(:Times,-1,x)
-mminus(x::Number) = -x
+mminus(x::Number) = mmul(-1, x)
 
 mminus(x,y) = mxpr(:Plus, x, mxpr(:Times,-1,y))
-mminus(x::Number,y::Number) = x-y
+mminus(x::Number,y::Number) = mplus(x, mmul(-1, y))
 
 # mdiv is apparently used in do_Rational, which seems to be the only entry point to mdiv.
 mdiv(x::Integer, y::Integer) =  y == 0 ? ComplexInfinity : rem(x,y) == 0 ? div(x,y) : x // y
@@ -95,13 +185,27 @@ function _mpow(x::Number, y::Number)
         rethrow(e)
     end
 end
+# x^n for Int x and n >= 0, a BigInt if it does not fit in Int.
+function _ipow(x::Int, n::Int)
+    -1 <= x <= 1 && return x^n
+    b = 64 - leading_zeros(Base.uabs(x))    # |x| < 2^b, so |x^n| < 2^(b*n)
+    (n <= 63 && b * n <= 63) && return x^n
+    _narrow(big(x)^n)
+end
+
 function _mpow(x::Rational,y::Integer)
-    if x > 0 && y < 0
-        my = -y
-        (denominator(x)^(my))//(numerator(x)^(my))
-    else
-        x^y  # will fail
+    y == 0 && return 1
+    x == 0 && return y > 0 ? 0 : ComplexInfinity
+    if y < 0
+        x = inv(x)
+        y = -y
     end
+    if x isa Rational{Int} && y isa Int
+        n, d = _ipow(x.num, y), _ipow(x.den, y)
+        (n isa Int && d isa Int) && return _ratsimp(Base.unsafe_rational(n, d))   # coprime
+        return _ratsimp(_narrow(Base.unsafe_rational(big(n), big(d))))
+    end
+    _ratsimp(_narrowbig(x^y))
 end
 function _mpow(x::Irrational, n::Number)
     n >= 0 && return x^n
@@ -119,7 +223,13 @@ function _mpow(x::Integer, y::V) where V<:AbstractFloat
 end
 
 _mpow(x::Complex{T},y::V) where {T<:Integer,V<:AbstractFloat} = convert(Complex{V},x)^y
-_mpow(x::Integer, y::Integer) = y >= 0 ? x^y : x == 0 ? ComplexInfinity : 1//(x^(-y))
+_mpow(x::Integer, y::Integer) = y >= 0 ? _narrowbig(x^y) : x == 0 ? ComplexInfinity : _ratsimp(_narrowbig(1//(x^(-y))))
+function _mpow(x::Int, y::Int)
+    y >= 0 && return _ipow(x, y)
+    x == 0 && return ComplexInfinity
+    p = _ipow(x, -y)
+    (p isa Int && p != typemin(Int)) ? _ratsimp(1//p) : _ratsimp(_narrow(1//big(p)))
+end
 _mpow(x::AbstractFloat, y::Integer) = y >= 0 ? x^y : x == 0 ? ComplexInfinity : x^y
 _mpow(x::Symata.Mxpr{:DirectedInfinity}, y::T) where {T<:Real} = y > 0 ? x : 0
 _mpow(x::Symata.Mxpr{:DirectedInfinity}, y::Complex{T}) where {T<:Real} = y.re > 0 ? x : 0
@@ -207,7 +317,8 @@ _divide_pow(x::T,y::T) where {T<:Integer} = x//y
 _divide_pow(x::Complex{T},y::T) where {T<:Integer} = x//y
 _divide_pow(x::Complex{Rational{T}},y::Rational{T}) where {T<:Integer} = x//y
 
-function _mpow(base::Complex{T}, expt::V) where {T<:Real,V<:Union{AbstractFloat, Integer}}
+_mpow(base::Complex{T}, expt::V) where {T<:Real,V<:Union{AbstractFloat, Integer}} = _cpow(base, expt)
+function _cpow(base::Complex{T}, expt::V) where {T<:Real,V<:Union{AbstractFloat, Integer}}
     expt >= 0 && return base^expt
     if expt == -one(expt)
         if base == complex(zero(real(base)),one(real(base)))
@@ -224,6 +335,18 @@ function _mpow(base::Complex{T}, expt::V) where {T<:Real,V<:Union{AbstractFloat,
         end
     end
 end
+
+# Complex{Int}^Int that may overflow is computed in BigInt. |z| <= |re| + |im| < 2^b, so the
+# parts of z^n are less than 2^(b*n). A negative power also computes abs2(z)^|n| < 2^(2*b*|n|).
+function _mpow(z::Complex{Int}, n::Int)
+    b = 64 - leading_zeros(Base.uabs(z.re) + Base.uabs(z.im))
+    an = Base.uabs(n)
+    (an <= 62 && (n < 0 ? 2 : 1) * b * an <= 62) && return _cpow(z, n)
+    _narrow(_cpow(Complex{BigInt}(z), n))
+end
+
+# Complex{Rational{Int}} powers overflow easily and are rare: compute them in BigInt.
+_mpow(z::Complex{Rational{Int}}, n::Int) = _ratsimp(_narrow(_cpow(Complex{Rational{BigInt}}(z), n)))
 
 #### mabs
 

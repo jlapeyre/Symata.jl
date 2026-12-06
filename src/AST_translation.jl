@@ -531,9 +531,11 @@ end
     extomx(x::Integer)
 
 Return `x` or convert `x` to `BigInt` if automatic
-conversion is enabled with `BigIntInput(True)`.
+conversion is enabled with `BigIntInput(True)`. The parser reads a literal too large for
+`Int` as `Int128` or `BigInt`; it is always a `BigInt`, since arithmetic on `Int128` wraps.
 """
 extomx(x::Integer) = getkerneloptions(:bigint_input) ? BigInt(x) : x
+extomx(x::Int128) = BigInt(x)
 """
     extomx(x::AbstractFloat)
 
