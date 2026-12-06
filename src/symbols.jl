@@ -14,6 +14,9 @@ macro checkunbound(mx,x,sv)
     end)
 end
 
+# The symbol that a definition with head `h` is stored with: the innermost head.
+rule_symbol(h) = isa(h, Mxpr) ? rule_symbol(mhead(h)) : h
+
 protectstr(s) = "Symbol '" * string(s) * "' is protected. Did you mean `==` ?"
 
 function checkprotect(s::Qsym)
@@ -317,7 +320,7 @@ end
 @headdispatch function setdelayed(mx,lhs::Mxpr, rhs)
     checkprotect(lhs)
     rule = mxpr(:RuleDelayed,mxpr(:HoldPattern,lhs),rhs)
-    h = mhead(lhs)
+    h = rule_symbol(mhead(lhs))   # f(a)(b) := ... is stored with f (Mma's SubValues)
     set_downvalue(mx,h,rule) # push DownValue
     if isa(h,Symbol) add_completion_symbols(string(h)) end
     rule
@@ -605,7 +608,7 @@ end
     newlhs = mxpra(doeval(mhead(lhs)), nargs)
     is_unwinding() && return mx   # a Throw in the lhs: store nothing
     rule = mxpr(:RuleDelayed, mxpr(:HoldPattern, newlhs), rhs)
-    set_downvalue(mx, mhead(newlhs), rule) # push DownValue
+    set_downvalue(mx, rule_symbol(mhead(newlhs)), rule) # push DownValue
     return rhs # Set always returns the rhs. This is checked
 end
 

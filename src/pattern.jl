@@ -22,7 +22,7 @@ trysymbolrule(mx::Mxpr, rd::Mxpr) = match_and_replace(mx, rd)
 #### DownValues
 
 function trydownvalues(mx::Mxpr)
-    s = getssym(mhead(mx))
+    s = getssym(rule_symbol(mhead(mx)))   # f(a)(b): rules for it are stored with f
     if ! isempty(s.ldvindex)   # a rule whose lhs has no patterns is found by lookup
         i = get(s.ldvindex, LitKey(mx), 0)
         if i > 0
