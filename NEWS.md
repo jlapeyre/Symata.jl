@@ -92,6 +92,7 @@ Mostly a rework of the core: pattern matching, evaluation, and flow control.
 - `Level`, `Cases`, and `Count` give the parts of an expression before the expression itself, as in Mathematica: `Level(f(g(a), b), Infinity)` is `[a, g(a), b]` (was `[g(a), a, b]`). `Level`, `Cases`, `Count`, and `MemberQ` include level 0 when the specification does, and accept `All`.
 - `Sqrt(0)` and `0^(1/3)` stayed unevaluated (`0^(1/2)`); they are `0`. `0^(-1/2)` is `ComplexInfinity`.
 - `FixedPoint(f, expr, n)` applied `f` `n + 1` times.
+- `SameQ` treats machine floats that differ in at most their last seven binary digits as the same, as Mathematica does. So `FixedPoint` stops on iterations that alternate between two neighboring floats; before, they ran forever.
 
 ### New
 
