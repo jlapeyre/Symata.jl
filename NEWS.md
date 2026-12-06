@@ -24,6 +24,7 @@ Mostly a rework of the core: pattern matching, evaluation, and flow control.
 
 - A test on a blank with a head makes a rule more specific: `f(x_Integer`EvenQ`)` is tried before `f(x_Integer)`, as in Mathematica 6 and later.
 - A definition whose left-hand side differs from an existing one only in the names of pattern variables replaces it (`f(y_) := ...` replaces `f(x_) := ...`).
+- A rule whose right-hand side is `False` was never applied: `f(x_) := False` left `f(1)` unevaluated, and `p ./ (p => False)` gave `p`.
 - A `Condition` on the right-hand side counts as part of the left-hand side: `f(x_) := Condition(x^2, x > 0)` and `f(x_) := 0` are two definitions (the second replaced the first).
 
 ### Evaluation and flow control
@@ -36,6 +37,10 @@ Mostly a rework of the core: pattern matching, evaluation, and flow control.
 - Rule chains may be up to 4096 steps long (was 10; `f(11)` failed for a recursive `f`).
 - `Do` over a symbolic range ran one iteration too few.
 - `x -> (a; b)` kept only `a`.
+- The arguments of a pure function are evaluated before it is applied, as in Mathematica (they
+  were held). Calling it with fewer arguments than parameters warns and is left unevaluated.
+- In `Function([x, y], Function(t, g(t, y))(x))`, `y` in the inner function was not replaced.
+- A `Function` with other than two arguments in the right-hand side of a rule overflowed the stack.
 - Adjacent `Sequence` arguments are spliced correctly. `h(Sequence(), Sequence(), a)` applied a
   2-argument rule.
 - `FixedQ` of a freshly evaluated expression is `True`.
@@ -74,12 +79,15 @@ Mostly a rework of the core: pattern matching, evaluation, and flow control.
 - `Reap`, `Sow`, `Outer`.
 - `x |> f` means `f(x)`, like Mathematica's `x // f`.
 - `Cases(expr, pattern, levelspec, n)` returns at most `n` results; `DeleteCases` takes a level specification.
+- `Function(params, body, attrs)`: a pure function with attributes, such as `HoldFirst` or `Listable`.
+- `Function(body)` with `Slot(n)` and `SlotSequence(n)` (Mathematica's `#n` and `##n`); with no slots, a constant function (`body &`).
+- `Options`, `SetOptions`, `OptionQ`. `ClearAll(f)` removes the options of `f`.
 - `Attributes(f) = [a, b]` sets the attributes of `f`. `SetAttributes` and `ClearAttributes` accept lists of symbols and of attributes.
 
 ### Performance
 
 - Rule application and pattern matching are 2-25x faster than in 0.5.0, other benchmark cases
-  mostly 1.5-3x. Applying an anonymous function (`Map(x -> x + 1, ...)`) is about 25% faster.
+  mostly 1.5-3x. Applying an anonymous function (`Map(x -> x + 1, ...)`) is more than twice as fast.
   See `dev/bench_log_rel.md`.
 
 ## 0.5.0 (2026-12-05)
