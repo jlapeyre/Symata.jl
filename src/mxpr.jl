@@ -659,22 +659,21 @@ function jlistdownvaluedefs(sym::SJSymbol)
 end
 
 # FIXME: storing and printing definition is partly broken here.
-# FIXME: storing and printing definition is partly broken here.
+# Upvalues are ordered by `rule_rank`, like pattern downvalues.
 function set_upvalue(mx, ins::SJSym,val)
     s = getssym(ins)
     uv = s.upvalues
-    isnewrule = true
-    @inbounds for i in 1:length(uv)
-        if val[1] == uv[i][1] # need more sophistication than '=='
-            uv[i] = val
-            isnewrule = false
-            break
-        end
+    crule = compile_rule(val)
+    i = findfirst(r -> downvalue_lhs_equal(val[1], r[1]), uv)
+    if i !== nothing
+        uv[i] = val
+        s.cupvalues[i] = crule
+    else
+        i = something(findfirst(r -> isless_rules(crule, r), s.cupvalues), length(uv) + 1)
+        insert!(uv, i, val)
+        insert!(s.cupvalues, i, crule)
     end
-    isnewrule && push!(s.upvalues,val)
     set_upvalue_def(val[1], mx)
-    # How to sort upvalues ?
-    s.cupvalues = map(compile_rule, s.upvalues)
     s.age = increvalage()
 end
 
