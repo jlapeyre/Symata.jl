@@ -5,7 +5,7 @@ types, the evaluation loop, builtin dispatch, rules and pattern matching, canoni
 scoping. It says how each part works, how it differs from Mathematica (Mma), and what state it is
 in. The last section lists candidate redesigns.
 
-Written 2026-12-05 against master `aabbe3e`; updated through stage C.2 (section 9). Timings are from Julia 1.13 on one machine; use
+Written 2026-12-05 against master `aabbe3e`; updated through stage C.4 (section 9). Timings are from Julia 1.13 on one machine; use
 them to compare, not as absolutes. Line numbers will drift; function names will not.
 
 ## 1. The pipeline
@@ -423,7 +423,13 @@ Timings (`scripts/bench_core.jl`, Julia 1.13, master -> new matcher):
    Length(z) := 99` leaves `Length(z)` as 0); only the first free symbol with upvalues is tried
    (`p(a) ^:= 1; q(z, x_) ^:= 2` leaves `q(z, a)` unevaluated); `q(z, x_) ^:= 2` also stores a
    rule in the upvalues of `Pattern`; `Plus(u, u) ^:= v` never fires because `u + u` is combined
-   to `2u` first. Plan, in `meval_apply_all_rules`:
+   to `2u` first. Since C.4, `meval_apply_all_rules` also sets `MEVAL.rule_fired` (true only
+   if a user rule changed the expression; `infseval` uses it to unwrap `Return`) and returns
+   early if `is_unwinding()` after the builtin. Keep both when reordering: set `rule_fired` on
+   every return path, and check `is_unwinding()` after any step that can evaluate. Benchmark
+   with `scripts/bench_core.jl` and `scripts/bench_flow.jl` against a detached worktree of
+   master (`git worktree add --detach`; a worktree on `master` itself blocks checkout).
+   Plan, in `meval_apply_all_rules`:
    1. `Flat`, `Listable`, sort `Orderless` heads (sorting only).
    2. User upvalues: try each free symbol with upvalues, in sorted order, until one fires.
    3. User downvalues, literal then pattern.
@@ -496,8 +502,9 @@ Depends on C (how the cache treats symbol changes).
 ### Order
 
 A first, as a cleanup release. Then B, since it fixes visible wrong answers and does not depend on
-the others. A, B, C.1 and C.2 are done. C.3, C.4 and D touch the same code. Order: C.4, C.3
-(reduced), then `With` and integer overflow (below), then D, which should change no behavior.
+the others. A, B, C.1, C.2 and C.4 are done (master `0cbc04a`, 2026-12-06). C.3, C.4 and D
+touch the same code. Order: C.4, C.3 (reduced), then `With` and integer overflow (below), then
+D, which should change no behavior.
 E last. (C.3 was first in the earlier plan because C.4 unwraps `Return` where a user rule
 fires; that place exists already and C.3 only moves the builtin around it.) No release is planned for C.3 and C.4; each is tested and merged to master
 with `--no-ff`, so that it can be reverted as a unit.
