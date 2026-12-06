@@ -176,8 +176,38 @@ assigned (its `age` becomes newer than the expression's).
   counterexample). `mxprcf` creates expressions pre-marked fixed and canonical, on trust.
 - It costs a `Dict` per expression, a timestamp increment per expression, a structural `==` after
   each `meval`, and walks over free-symbol sets.
-- Whether it saves more than it costs is not measured. A first experiment: disable it (always
-  dirty, never fixed) and compare the test suite's time and results.
+- Measured in stage C.1 (below): the cache is essential, and its bookkeeping costs 5-20% on
+  freshly built expressions.
+- `Pop!` depends on it: it is not `HoldFirst`, so it mutates the value of its argument, and that is
+  the stored expression only because a cache hit returns the stored object itself.
+- A builtin that leaves its input unchanged is not run again only because of the cache; without
+  it, a failing SymPy call runs (and warns) twice.
+
+### Measurement (stage C.1)
+
+Cache hits turned off (`is_fixed(::Mxpr)` always `false`; bookkeeping still done), Julia 1.13.
+`scripts/bench_cache.jl` times expressions that use stored values:
+
+| Expression | Cache on | Cache off |
+|---|---|---|
+| `lst` (stored 1000-element list) | 3.5 µs | 975 µs |
+| `Length(lst)` | 5.5 µs | 974 µs |
+| `p` (stored 136-term polynomial) | 3.5 µs | 750 µs |
+| `Do(Length(p), [100])` | 0.12 ms | 84 ms |
+| `Map(Head, big)` (500 elements) | 0.43 ms | 30 ms |
+| `Table(Part(lst, i), [i, 1, 100])` | 0.16 ms | 113 ms |
+| `(a = 1; Part(big, 3))` (`big` depends on `a`) | 4.6 ms | 42 ms |
+
+Without the cache, each use of a stored expression re-evaluates all of it. On the
+`scripts/bench_core.jl` expressions, which mostly build new expressions, turning hits off costs
+0-4x (`Count(lst, f(_Integer))` 0.33 -> 1.3 ms, `g(50)` unchanged). The test suite's second run
+takes 7.1 s with the cache and 7.3 s without. With the cache off, 5 tests fail: 4 test `FixedQ`
+itself, and one is `Pop!` (above).
+
+The cost of the bookkeeping, from profiles (inclusive counts in `mergeargs`, `revisesyms`,
+`newsymsdict`, `Dict`): about 15% of `g(50)`, 5-7% of `ReplaceAll(lst, f(x_Integer) => x^2)`,
+15-20% of `Map(x -> x + 1, Range(10000))`. Most of it is the `Dict` allocated for every new
+`Mxpr` and filled by `mergeargs`.
 - `canon` is checked in `meval_apply_all_rules`, but a newly built `Mxpr` always has it false.
 
 ## 6. Rules and pattern matching (match.jl, pattern.jl)
@@ -335,9 +365,9 @@ Timings (`scripts/bench_core.jl`, Julia 1.13, master -> new matcher):
 
 ### C. Evaluation loop
 
-1. Measure the fixed-point cache (section 5). Depending on the result, drop it or replace the
-   per-expression `Dict` with something cheaper (a bitset or a hash of free symbols, computed
-   lazily).
+1. Measure the fixed-point cache (section 5). Done: keep it. Its bookkeeping costs 5-20% on new
+   expressions; the next step is a cheaper free-symbol set (allocated lazily, or a small vector
+   instead of a `Dict`).
 2. Re-evaluate only where something changed: evaluate the result of a rule that fired, instead of
    re-running `meval` on the whole expression and comparing with `==`.
 3. Decide the rule order (user rules before builtins, as in Mma, or not) and document it.
