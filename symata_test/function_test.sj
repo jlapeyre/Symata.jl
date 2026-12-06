@@ -25,3 +25,7 @@ T Map(x -> (If(x > 1, 0); x), [1, 2, 3]) == [1, 2, 3]
 T Function(x, (y = x; y + 1))(2) == 3
 T (x -> (y = x; y + 1))(2) == 3
 ClearAll(y)
+
+# (u, v) -> body is a function of two arguments
+T ((u, v) -> u + v)(1, 2) == 3
+T Fold((u, v) -> 2 * u + v, 0, [1, 0, 1]) == 5

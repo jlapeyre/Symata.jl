@@ -250,7 +250,10 @@ function parse_function(ex::Expr)
     # The body is a block. `x -> (a; b)` gives a block with statements a and b.
     stmts = [extomx(a) for a in ex.args[2].args if ! isa(a, LineNumberNode)]
     body = length(stmts) == 1 ? stmts[1] : mxpr(:CompoundExpression, stmts...)
-    mxpr(:Function, extomx(ex.args[1]), body)
+    params = ex.args[1]
+    # (u, v) -> body is Function([u, v], body)
+    vars = (params isa Expr && params.head == :tuple) ? mxpr(:List, map(extomx, params.args)...) : extomx(params)
+    mxpr(:Function, vars, body)
 end
 
 """
