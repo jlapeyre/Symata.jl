@@ -77,7 +77,7 @@ end
             # do we need deepcopy here ?
             num_iters = doeval(mxpr(:Plus, args[3], mmul(-1, args[2])))
             if isa(num_iters, Number) # args3 - args2  # FIXME: can we use <:  ?
-                return SJIter3(args[1],doeval(args[2]),doeval(args[3]),floor(Int,num_iters)+1)
+                return SJIter3(args[1],doeval(args[2]),doeval(args[3]),max(0, floor(Int,num_iters)+1))
             else
                 itererror(mx)
             end
@@ -93,7 +93,7 @@ end
                 nargs[2] = doeval(args[2])
                 nargs[3] = doeval(args[3])
                 nargs[4] = doeval(args[4])
-                return SJIter4(nargs...,floor(Int,num_iters)+1)
+                return SJIter4(nargs...,max(0, floor(Int,num_iters)+1))
             else
                 itererror(mx)
             end
@@ -140,7 +140,7 @@ end
     if len == 1
         imax = doeval(args[1])
         if isa(imax,Real) # FIXME: can we use <:  ?
-            return SJIterA1(imax,floor(Int,imax))
+            return SJIterA1(imax,max(0, floor(Int,imax)))
         else
             itererrora(args,"imax is not a Real number.")
         end
@@ -159,7 +159,7 @@ end
         tst = mxpr(:Times, mxpr(:Plus,imax, mxpr(:Minus,imin)), mxpr(:Power,di,-1))
         num_iters = doeval(tst)
         if isa(num_iters, Real) # FIXME: can we use <:  ?
-            return SJIterA3(args...,floor(Int,num_iters)+1)
+            return SJIterA3(args...,max(0, floor(Int,num_iters)+1))
         else
             itererrora(args,"(imax-imin)/di = $num_iters is not a Real number, but has type $(typeof(num_iters))")
         end

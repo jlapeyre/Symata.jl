@@ -176,6 +176,10 @@ ClearAll(f,x)
 ### Range
 
 T  Range(0) == []
+T  Range(-2) == []
+T  Range(1, 5, -1) == []
+T  Range(5, 1, 2) == []
+T  Table(i, [i, 1, 5, -1]) == []
 T  Range(1) == [1]
 T  Range(3) == [1,2,3]
 T  Range(2,4) == [2,3,4]
