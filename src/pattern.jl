@@ -12,6 +12,10 @@ once per definition rather than on each attempt to apply the rule.
 """
 compile_rule(r::Mxpr) = isa(r[1], CPattern) ? r : mxpr(mhead(r), compile_pattern(r[1]), r[2])
 
+# Returned when a rule does not match. Not `false`: a rule may give `False`, which is `false`.
+struct NoMatch end
+const NOMATCH = NoMatch()
+
 # Try a compiled downvalue or upvalue
 trysymbolrule(mx::Mxpr, rd::Mxpr) = match_and_replace(mx, rd)
 
@@ -23,7 +27,7 @@ function trydownvalues(mx::Mxpr)
         i = get(s.ldvindex, LitKey(mx), 0)
         if i > 0
             res = trysymbolrule(mx, s.cldownvalues[i])
-            res !== false && return res
+            res !== NOMATCH && return res
         end
     end
     dvs = s.cdownvalues
@@ -31,14 +35,14 @@ function trydownvalues(mx::Mxpr)
         if is_down_trace() println("downvalue ",r) end
         increment_try_downvalue_count()
         res = trysymbolrule(mx,r)
-        res !== false && return res # false can be a legitimate value ?
+        res !== NOMATCH && return res
     end
-    return false
+    return NOMATCH
 end
 
 function applydownvalues(mx::Mxpr)
     res = trydownvalues(mx)
-    res === false ? mx : res
+    res === NOMATCH ? mx : res
 end
 
 applydownvalues(x) = x
@@ -51,21 +55,21 @@ function tryupvalues(mx::Mxpr,m::SJSym)
         if is_up_trace() println("upvalue ",r) end
         increment_try_upvalue_count()
         res = trysymbolrule(mx,r)  # should be the same
-        res !== false && return res
+        res !== NOMATCH && return res
     end
-    return false
+    return NOMATCH
 end
 
 # Maybe need to unsetfixed here, as well
 function applyupvalues(mx::Mxpr,m::Mxpr)
     res = tryupvalues(mx,mhead(m))
-    res === false && return mx
+    res === NOMATCH && return mx
     return res
 end
 
 function applyupvalues(mx::Mxpr,m::SJSym)
     res = tryupvalues(mx,m)
-    res === false && return mx
+    res === NOMATCH && return mx
     unsetfixed(res)
     res
 end
@@ -79,7 +83,7 @@ applyupvalues(x) = x
     match_and_replace(ex, r::Mxpr)
 
 if `ex` matches the lhs of rule `r`, return the rhs with the captures substituted.
-Otherwise return `false`. If the rhs is a `Condition`, the condition must evaluate to `True`;
+Otherwise return `NOMATCH`. If the rhs is a `Condition`, the condition must evaluate to `True`;
 if it does not, matching continues with the next way that `ex` matches the lhs.
 """
 function match_and_replace(ex,r::Mxpr)
@@ -88,10 +92,10 @@ function match_and_replace(ex,r::Mxpr)
     st = MState(cp)
     if is_Mxpr(rhs, :Condition)
         condition = rhs[2]
-        pmatch(cp.root, ex, st, () -> evalcond(condition, st)) || return false
+        pmatch(cp.root, ex, st, () -> evalcond(condition, st)) || return NOMATCH
         rhs = rhs[1]
     else
-        pmatch(cp.root, ex, st, ktrue) || return false
+        pmatch(cp.root, ex, st, ktrue) || return NOMATCH
     end
     return substcopy(rhs, st)
 end
@@ -105,7 +109,7 @@ end
 ## assume r has been compiled by compile_rule
 function replace_ptob(ex, r::Mxpr)
     res = match_and_replace(ex,r)
-    res === false ? (false,ex) : (true,res)
+    res === NOMATCH ? (false,ex) : (true,res)
 end
 
 mutable struct ReplaceData
@@ -120,7 +124,7 @@ end
                          function (data, expr)
                              action.levelind == 0 && return
                              res = match_and_replace(expr,data.rule)
-                             if res !== false
+                             if res !== NOMATCH
                                action.parent[action.subind] = res
                              else
                                nothing
@@ -129,7 +133,7 @@ end
     exnew = deepcopy(ex)  # This is expensive. We need something more efficient.
     if has_level_zero(levelspec)  # Do level zero separately
         res = match_and_replace(exnew, r)
-        if res !== false
+        if res !== NOMATCH
             exnew = res
         end
     end
@@ -147,7 +151,7 @@ end
 @headdispatch function _replaceall(ex,rule::Rules)
     # first try at current level
     res = match_and_replace(ex,rule)
-    res !== false && return res  # return if we had success
+    res !== NOMATCH && return res  # return if we had success
     if is_Mxpr(ex)               # no success so we try at lower levels.
         ex = mxpr(_replaceall(mhead(ex),rule),
                     mapmargs((x)->_replaceall(x,rule),margs(ex))...)
@@ -174,7 +178,7 @@ end
     end
     for r in rules
         res = match_and_replace(ex,r)
-        res !== false && return res
+        res !== NOMATCH && return res
     end
     ex
 end

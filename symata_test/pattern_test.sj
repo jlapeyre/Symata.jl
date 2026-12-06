@@ -767,3 +767,13 @@ T ! FreeQ([a, h(1)], h)
 T FreeQ([a, b], h)
 T ! FreeQ(f(x), f)
 ClearAll(a, b, f, g, h, x)
+
+# A rule whose rhs is False
+ClearAll(f, p)
+f(x_) := False
+T f(1) == False
+T (p ./ (p => False)) == False
+T Replace(p, p => False) == False
+T ([p, p] ./ [p => False]) == [False, False]
+T Cases([1, 2], 1 => False) == [False]
+ClearAll(f, p)
