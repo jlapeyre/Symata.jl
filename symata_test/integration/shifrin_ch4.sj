@@ -348,3 +348,99 @@ T commonSequences(nm1, nm2, 3) == [[1, 2, 3], [3, 5, 6], [4, 3, 5], [5, 4, 3], [
 T commonSequences(nm1, nm2, 4) == [[5, 4, 3, 5], [7, 1, 2, 3]]
 T commonSequences(nm1, nm2, 5) == []
 ClearAll(convertToDecimal, commonSequences, nm1, nm2)
+
+# pg 166, numbers and intervals
+numbers = [18, 6, 12, 19, 7, 11, 8, 7, 17, 18, 11, 6, 13, 10, 16, 19, 13, 3, 6, 3]
+ints = [[5, 7], [2, 7], [13, 20], [10, 15], [14, 24], [17, 21]]
+numsInIntervals(nums_List, ints_List) := Map(z -> MapAt(Sort, z, 2),
+    Reap(Map(Function([x], Sow(x, Select(ints, i -> i[1] <= x <= i[2]))), nums), _, List)[2])
+T numsInIntervals(numbers, ints) == [[[13, 20], [13, 13, 16, 17, 18, 18, 19, 19]], [[14, 24], [16, 17, 18, 18, 19, 19]],
+    [[17, 21], [17, 18, 18, 19, 19]], [[5, 7], [6, 6, 6, 7, 7]], [[2, 7], [3, 3, 6, 6, 6, 7, 7]], [[10, 15], [10, 11, 11, 12, 13, 13]]]
+# pg 167
+intervalsForNums1(nums_List, ints_List) := Map(z -> Map(Union, z), Map(Transpose,
+    Outer((n, iv) -> If(iv[1] <= n <= iv[2], [n, iv], [n, []]), Union(nums), ints, 1))) ./ [[x___, [], y___] :> [x, y], [x_Integer] :> x]
+T intervalsForNums1(numbers, ints) == [[3, [[2, 7]]], [6, [[2, 7], [5, 7]]], [7, [[2, 7], [5, 7]]], [8, []], [10, [[10, 15]]],
+    [11, [[10, 15]]], [12, [[10, 15]]], [13, [[10, 15], [13, 20]]], [16, [[13, 20], [14, 24]]], [17, [[13, 20], [14, 24], [17, 21]]],
+    [18, [[13, 20], [14, 24], [17, 21]]], [19, [[13, 20], [14, 24], [17, 21]]]]
+# The body of Module is in parentheses: in Julia syntax, `;` in a call's arguments starts keyword arguments.
+intervalsForNums2(nums_List, ints_List) := Module([y], (
+    y = Reap(Map(iv -> Sow(iv, Select(nums, Function([x], iv[1] <= x <= iv[2]))), ints), _, List)[2];
+    y = Join(y, Map(z -> [z, []], Complement(nums, Transpose(y)[1])));
+    Sort(y)))
+res = intervalsForNums2(numbers, ints)
+T Take(res, 2) == [[3, [[2, 7], [2, 7]]], [6, [[5, 7], [5, 7], [5, 7], [2, 7], [2, 7], [2, 7]]]]
+T res[4] == [8, []]
+# pg 168-169, argument checks
+intervalsForNumsWithCheck(nums_List, ints_List) := Condition(intervalsForNums1(nums, ints),
+    And(Apply(And, Map(NumericQ, nums)), Union(Map(Length, ints)) === [2], Apply(And, Map(NumericQ, Flatten(ints)))))
+intervalsForNumsWithCheckPattern(nums::[__`NumericQ`], ints::[Repeated([_`NumericQ`, _`NumericQ`])]) := intervalsForNums1(nums, ints)
+T intervalsForNumsWithCheck([1, 2, 3, 4, 5, 6, 7], [[2, 6], [3, 8]])[1] == [1, []]
+T intervalsForNumsWithCheckPattern([1, 2, 3, 4, 5, 6, 7], [[2, 6], [3, 8]])[1] == [1, []]
+ClearAll(a)
+T Head(intervalsForNumsWithCheck([1, 2, 3, a, 5, 6, 7], [[2, 6], [3, 8]])) == intervalsForNumsWithCheck
+T Head(intervalsForNumsWithCheckPattern([1, 2, 3, a, 5, 6, 7], [[2, 6], [3, 8]])) == intervalsForNumsWithCheckPattern
+T Head(intervalsForNumsWithCheck([1, 2, 3, 4, 5, 6, 7], [[2, a], [3, 8]])) == intervalsForNumsWithCheck
+T Head(intervalsForNumsWithCheckPattern([1, 2, 3, 4, 5, 6, 7], [[2, a], [3, 8]])) == intervalsForNumsWithCheckPattern
+T Head(intervalsForNumsWithCheck([1, 2, 3, 4, 5, 6, 7], [[2, 6], [3, 8], [1]])) == intervalsForNumsWithCheck
+T Head(intervalsForNumsWithCheckPattern([1, 2, 3, 4, 5, 6, 7], [[2, 6], [3, 8], [1]])) == intervalsForNumsWithCheckPattern
+ClearAll(numbers, ints, numsInIntervals, intervalsForNums1, intervalsForNums2, intervalsForNumsWithCheck, intervalsForNumsWithCheckPattern, res)
+
+# pg 171, variable number of arguments
+ourPlus(x__) := Plus(x)
+T [ourPlus(1), ourPlus(1, 2), ourPlus(1, 2, 3)] == [1, 3, 6]
+T Plus() == 0
+T Head(ourPlus()) == ourPlus
+ClearAll(ourPlus)
+ourPlus(x___) := Plus(x)
+T ourPlus() == 0
+firstMultiply(x_, y___) := x * Plus(y)
+T [firstMultiply(1), firstMultiply(1, 2), firstMultiply(1, 2, 3)] == [0, 2, 5]
+firstMultiplyAlt(x__) := First([x]) * Apply(Plus, Rest([x]))
+T [firstMultiplyAlt(1), firstMultiplyAlt(1, 2), firstMultiplyAlt(1, 2, 3)] == [0, 2, 5]
+f(x__, y__) := Plus(x) * Plus(y)
+T [f(1, 2), f(1, 2, 3), f(1, 2, 3, 4)] == [2, 5, 9]
+ClearAll(ourPlus, firstMultiply, firstMultiplyAlt, f)
+
+# pg 173, multiple definitions
+f(x_Integer) := 1
+f(x_) := -1
+T [f(1), f(1.5), f(2), f(2.5), f(4), f(Pi), f(E)] == [1, -1, 1, -1, 1, -1, -1]
+# pg 174. As in Mma 6 and later, the more specific rule is tried first.
+f(x_Integer`EvenQ`) := 2
+T [f(1), f(1.5), f(2), f(2.5), f(4), f(Pi), f(E)] == [1, -1, 2, -1, 2, -1, -1]
+# pg 175
+f(x_Integer`EvenQ`) := 4
+T f(2) == 4
+f(y_Integer`EvenQ`) := 6
+T Length(DownValues(f)) == 3
+T f(2) == 6
+# pg 176, Unset(f(...)) for Mma's f(...) =.
+Unset(f(y_Integer`EvenQ`))
+T Length(DownValues(f)) == 2
+T f(2) == 1
+ClearAll(f)
+# pg 176-178, word weights
+wlist = Map(ToLowerCase, ["Most", "of", "this", "Part", "assumes", "no", "specific", "prior", "knowledge", "of", "computer", "science",
+    "Nevertheless", "some", "of", "it", "ventures", "into", "some", "fairly", "complicated", "issues", "You", "can",
+    "probably", "ignore", "these", "issues", "unless", "they", "specifically", "affect", "programs", "you", "are", "writing"])
+wordFunction(x_String, y_String) := Length(Intersection(Characters(x), Characters(y)))
+T wordFunction("word", "word") == 4
+wlist1 = Table([wlist[i], wordFunction("computer", wlist[i])], [i, 1, Length(wlist)])
+T Take(wlist1, 5) == [["most", 3], ["of", 1], ["this", 1], ["part", 3], ["assumes", 3]]
+T Map(Last, Take(Sort(wlist1, (u, v) -> u[2] > v[2]), 4)) == [8, 6, 4, 4]
+wordFunction("computer", "programs") = 20
+wordFunction("computer", "science") = 15
+wordFunction("computer", "knowledge") = 10
+T Take(Sort(Table([wlist[i], wordFunction("computer", wlist[i])], [i, Length(wlist)]), (u, v) -> u[2] > v[2]), 4) ==
+    [["programs", 20], ["science", 15], ["knowledge", 10], ["computer", 8]]
+Unset(wordFunction("computer", "programs"))
+Unset(wordFunction("computer", "science"))
+Unset(wordFunction("computer", "knowledge"))
+T Length(DownValues(wordFunction)) == 1
+# pg 179
+giveDefinitions(f_, args_List, values_List) := Condition(
+    (MapThread(Set, [Map(a -> Unevaluated(f(Apply(Sequence, a))), args), values]); Null), Length(args) == Length(values))
+giveDefinitions(wordFunction, [["computer", "programs"], ["computer", "science"], ["computer", "knowledge"]], [20, 15, 10])
+T Length(DownValues(wordFunction)) == 4
+T wordFunction("computer", "science") == 15
+ClearAll(wordFunction, wlist, wlist1, giveDefinitions)
