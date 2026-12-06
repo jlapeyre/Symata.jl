@@ -206,3 +206,19 @@ f(1, x_) := one
 f(x_, y_) := two
 T [f(5), f(2.0), f(g(1)), f(1, 2), f(2, 1)] == [int, 4.0, gg, one, two]
 ClearAll(f, g, x, fib, a, b, int, gg, one, two)
+# A literal in a pattern matches as SameQ does: 1 does not match 1.0, as with f(1) = a above
+f(1, x_) := one
+T Head(f(1.0, 2)) == f
+T f(BI(1), 2) == one
+f(1.0, x_) := onef
+T [f(1, 2), f(1.0, 2)] == [one, onef]
+T Length(DownValues(f)) == 2
+ClearAll(f, one, onef)
+# Upvalues are ordered like downvalues: a more specific rule is tried first
+g(f(x_)) ^= gen
+g(f(0)) ^= zero
+T [g(f(0)), g(f(1))] == [zero, gen]
+g(f(x_)) ^= gen2
+T Length(UpValues(f)) == 2
+T g(f(1)) == gen2
+ClearAll(f, g, gen, gen2, zero)

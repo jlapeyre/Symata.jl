@@ -751,3 +751,10 @@ ClearAll(f, a, c, x, y)
 # Table(FreeQ(Integrate(x^n, x), Log), [n, -5, 5])
 
 Apply(ClearAll,UserSyms())
+
+# Literals match as SameQ: integer types are the same, integers and floats are not
+T MatchQ(1.0, 1) == False
+T MatchQ(1, 1.0) == False
+T MatchQ(BI(2), 2)
+T MatchQ(f(1, 1.0), f(1, x_Real))
+T ReplaceAll([1, 1.0, BI(1)], 1 => a) == [a, 1.0, a]

@@ -59,7 +59,7 @@ end
 - Downvalues and upvalues are vectors of `RuleDelayed(HoldPattern(lhs), rhs)`. Downvalues whose
   lhs has no pattern constructs (`f(1) = 2`) are kept apart (`ldownvalues`, with a hash index
   `ldvindex`) and tried first. The other downvalues are kept ordered by `rule_rank` (match.jl);
-  see section 6. Upvalues are tried in definition order.
+  see section 6. Upvalues are ordered the same way.
 
 ### Global state (mxpr.jl, kernelstate.jl)
 
@@ -185,8 +185,8 @@ assigned (its `age` becomes newer than the expression's).
 ### Definitions
 
 - `f(x_) := rhs` (`setdelayed`) stores `RuleDelayed(HoldPattern(f(x_)), rhs)` in `f`'s
-  downvalues, replacing a rule whose lhs is equal (`downvalue_lhs_equal`; numbers compared with
-  `===`, so `f(1)` and `f(1.0)` differ).
+  downvalues, replacing a rule whose lhs is equal (`downvalue_lhs_equal`, which is `litequal`, so
+  `f(1)` and `f(1.0)` differ).
   - If the lhs has no pattern constructs, the rule goes in `ldownvalues`, indexed by
     `LitKey(lhs)` in `ldvindex`. `LitKey` hashes the expression and compares with `litequal`
     (integers of any type compare with `==`, floats with `==`, other numbers with `===`).
@@ -197,7 +197,7 @@ assigned (its `age` becomes newer than the expression's).
 - `x = v` and `x := v` both store into the symbol's value; `:=` stores it unevaluated, and the
   fixed-point loop evaluates it on each use. There are no OwnValue rules with patterns.
 - `g(f(x_)) ^= rhs` (`UpSet`) stores the rule in the upvalues of each head among the lhs's
-  arguments. Upvalues are neither indexed nor sorted.
+  arguments. Upvalues are kept ordered by `rule_rank`, like downvalues, but are not indexed.
 
 `rule_rank(lhs)` is a pair: the generality of the most general element of the lhs, and the sum of
 the generality of all elements. Generality: literal -1, blank with a head (or a test or
@@ -222,7 +222,10 @@ Mma's ordering.
 
 `compile_pattern` turns a pattern expression into a tree of `PNode`s: `PLit` (an atom or a
 subexpression with no pattern constructs), `PBlank`, `PSeq` (`__`, `___`), `PNamed`, `PTest`,
-`PCond`, `PAlt`, `PExcept`, `POptional`, `PRepeated`, `PExpr`. Each pattern name gets a slot;
+`PCond`, `PAlt`, `PExcept`, `POptional`, `PRepeated`, `PExpr`. Literals in a pattern are
+compared with `litequal`, as Mma's `SameQ` does: integer types are equal to each other, float
+types to each other, and `1` does not match `1.0`. Literal downvalues use the same comparison.
+Each pattern name gets a slot;
 captures are a `Vector{Any}` indexed by slot (`MState`). Blank heads are resolved
 (`_Integer` -> `Integer`). `HoldPattern` is removed.
 
@@ -248,8 +251,6 @@ names shares one empty state.
 **Limits.**
 - The search for `Orderless` and `Flat` heads is exponential in the worst case. It is pruned
   only by argument counts and by trying literals first.
-- A literal in a pattern compares integers with `==` (`f(1, x_)` matches `f(1.0, 2)`), but a
-  downvalue with a literal lhs does not (`f(1) = a` does not apply to `f(1.0)`).
 - `Flat` without `OneIdentity` is treated as if it had it.
 - `Table(x, [x, 3])` in a rhs is not protected from substitution (Mma does not protect it either).
 
