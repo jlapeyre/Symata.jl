@@ -34,7 +34,7 @@ mutable struct Mxpr{T}
     args::Vector{Any}
     fixed::Bool        # "at fixed point in the current environment"
     canon::Bool        # "already in canonical order"
-    syms::Dict{Symbol,Bool}   # free symbols, used to decide whether re-evaluation is needed
+    syms::Vector{Symbol}      # free symbols, used to decide whether re-evaluation is needed
     age::UInt64        # timestamp, set at creation and by setfixed
 end
 ```
@@ -42,8 +42,9 @@ end
 - If the head is a `Symbol`, `T` is that symbol: `f(x)` is an `Mxpr{:f}`. Any other head (an
   `Mxpr`, a Julia function) gives `Mxpr{GenHead}`. The head is also stored in `head`.
 - So the head cannot be changed in place; `mxprnewhead` builds a new object.
-- Every `mxpr(...)` call allocates the struct, the args vector, and an empty `Dict` for `syms`, and
-  increments the global timestamp.
+- Every `mxpr(...)` call allocates the struct and the args vector, and increments the global
+  timestamp. A new expression's `syms` is the shared empty vector `NOSYMS`; `ownsyms!` replaces it
+  with a vector of its own before the first symbol is added.
 
 ### Symbols (mxpr.jl)
 
@@ -174,8 +175,9 @@ assigned (its `age` becomes newer than the expression's).
   The code has `unsetfixed` and `setfixed` calls placed to fix particular bugs (`do_Set`,
   `applyupvalues`, `Part` assignment, `canonexpr!(::Power)` has a commented-out `setfixed` with a
   counterexample). `mxprcf` creates expressions pre-marked fixed and canonical, on trust.
-- It costs a `Dict` per expression, a timestamp increment per expression, a structural `==` after
-  each `meval`, and walks over free-symbol sets.
+- It costs a timestamp increment per expression, a copy of the free-symbol set and a structural
+  `==` after each `meval`, and walks over free-symbol sets.
+- `canon` is checked in `meval_apply_all_rules`, but a newly built `Mxpr` always has it false.
 - Measured in stage C.1 (below): the cache is essential, and its bookkeeping costs 5-20% on
   freshly built expressions.
 - `Pop!` depends on it: it is not `HoldFirst`, so it mutates the value of its argument, and that is
@@ -206,9 +208,16 @@ itself, and one is `Pop!` (above).
 
 The cost of the bookkeeping, from profiles (inclusive counts in `mergeargs`, `revisesyms`,
 `newsymsdict`, `Dict`): about 15% of `g(50)`, 5-7% of `ReplaceAll(lst, f(x_Integer) => x^2)`,
-15-20% of `Map(x -> x + 1, Range(10000))`. Most of it is the `Dict` allocated for every new
+15-20% of `Map(x -> x + 1, Range(10000))`. Most of it was the `Dict` allocated for every new
 `Mxpr` and filled by `mergeargs`.
-- `canon` is checked in `meval_apply_all_rules`, but a newly built `Mxpr` always has it false.
+
+The free-symbol set was then changed from a `Dict` to an unordered `Vector{Symbol}` (sets are small;
+membership is a scan with `===`), new expressions share one empty vector, and the upvalue check no
+longer sorts a copy of the set on every `meval`. That made most benchmarks 5-10% faster
+(`g(50)` 253 -> 232 µs, `Map(Head, big)` 435 -> 390 µs). `Map(x -> x + 1, Range(10000))` did not
+change: the `Dict` time attributed to it above was really in applying the `Function`, which makes
+a new symbol from a string, sets its `Temporary` attribute, and `deepcopy`s the body on every call
+(about 75% of the time; see section 8 and stage E).
 
 ## 6. Rules and pattern matching (match.jl, pattern.jl)
 
@@ -365,9 +374,8 @@ Timings (`scripts/bench_core.jl`, Julia 1.13, master -> new matcher):
 
 ### C. Evaluation loop
 
-1. Measure the fixed-point cache (section 5). Done: keep it. Its bookkeeping costs 5-20% on new
-   expressions; the next step is a cheaper free-symbol set (allocated lazily, or a small vector
-   instead of a `Dict`).
+1. Measure the fixed-point cache (section 5). Done: keep it. The free-symbol set is now a shared
+   empty vector until needed, which made most benchmarks 5-10% faster.
 2. Re-evaluate only where something changed: evaluate the result of a rule that fired, instead of
    re-running `meval` on the whole expression and comparing with `==`.
 3. Decide the rule order (user rules before builtins, as in Mma, or not) and document it.
