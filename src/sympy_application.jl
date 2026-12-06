@@ -11,6 +11,11 @@ macro make_simplify_func(mxprsym, sympyfunc)
     qsympyfunc = sympyfunc
     esc(quote
         @builtin function apprules(mx::Mxpr{$mxprsym})
+              # Expand([a, b]) is [Expand(a), Expand(b)]
+              if length(mx) >= 1 && is_Mxpr(mx[1], :List)
+                  rest = margs(mx)[2:end]
+                  return MListA(mapmargs(a -> doeval(mxpr($mxprsym, a, rest...)), margs(mx[1])))
+              end
               kws = Dict()
               nargs = sjtopy_kw(mx,kws) # extract keywords from args to mx into kws, return positional args
               (isempty(kws) ? sympy.$qsympyfunc(nargs...) : sympy.$qsympyfunc(nargs...; pykws(kws)...)) |> pytosj

@@ -169,6 +169,28 @@ reverse the order of the arguments in `expr`.
 end
 @doap Reverse(ex::AbstractArray) = reverse(ex)
 
+### Distribute
+
+@mkapprule Distribute :nargs => 1:2
+
+@sjdoc Distribute """
+    Distribute(f(x1, x2, ...), g)
+
+distribute `f` over `g` in the arguments: `Distribute(f(a + b, c + d))` is
+`f(a, c) + f(a, d) + f(b, c) + f(b, d)`. The default for `g` is `Plus`.
+"""
+@doap function Distribute(ex::Mxpr, g = :Plus)
+    args = margs(ex)
+    any(a -> isa(a, Mxpr) && mhead(a) == g, args) || return ex
+    choices = [(isa(a, Mxpr) && mhead(a) == g) ? collect(Any, margs(a)) : Any[a] for a in args]
+    # Iterators.product varies the first index fastest; Mma varies the last fastest.
+    terms = Any[mxpr(mhead(ex), Any[c[i] for i in 1:length(c)]...) for c in _lastfastest(choices)]
+    mxpr(g, terms...)
+end
+@doap Distribute(x, g = :Plus) = x
+
+_lastfastest(choices) = (reverse(t) for t in Iterators.product(reverse(choices)...))
+
 ### Subtract
 
 @mkapprule Subtract :nargs => 2
