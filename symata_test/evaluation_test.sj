@@ -13,10 +13,11 @@ T Syms(m) == HoldForm([a,b])
 T Syms(m) == HoldForm([Times,a,b,c,d])
 T FixedQ(m)
  a = 1
- Length(m)
-T FixedQ(m) == false
+# m's stored value depends on a, so it is evaluated again. The new value is fixed.
+T m == c^2 + 2*b*c*d + b^2*d^2
+T FixedQ(m)
  ClearAll(a)
- Length(m)
+T m == a^2*c^2 + 2*a*b*c*d + b^2*d^2
 T FixedQ(m)
  m = Range(10) # depends on no symbols, should never be dirty.
 T DirtyQ(m) == false
@@ -39,6 +40,12 @@ T m == -1
 T m == 1/2
 
  ClearAll(a,b,c,d,m)
+
+# An expression that no rule changes is fixed after one evaluation.
+ ClearAll(f)
+T FixedQ(f(1 + 1))
+T FixedQ(Expand((a + b)^2))
+ ClearAll(f)
 
 #### Listable
 

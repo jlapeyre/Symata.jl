@@ -452,10 +452,12 @@ function meval(@nospecialize(mx::Mxpr))
         println(ind,">>", get_meval_count(), " " , wrapout(mx))
     end
     nmx::Mxpr = meval_arguments(mx)
+    complete = ! MEVAL.args_unevaluated
+    MEVAL.args_unevaluated = false
     @mdebug(2, "meval: done meval_args ", nmx)
     setfreesyms(nmx,revisesyms(mx)) # set free symbol list in nmx
     @mdebug(2, "meval: done setfreesyms ")
-    res = meval_apply_all_rules(nmx)
+    res = meval_apply_all_rules(nmx, complete)
     @mdebug(2, "meval: done meval_apply_all_rules ", res)
     is_meval_trace() && println(ind,get_meval_count(), "<< ", wrapout(res))
     decrement_meval_count()
@@ -477,24 +479,47 @@ function apprules_catch_python(@nospecialize(mx))
     end
 end
 
+# Apply Flat, Listable, canonical ordering, then builtin rules, upvalues and downvalues to
+# `nmx`, which meval_arguments built from evaluated arguments.
+#
+# If none of these changed `nmx`, it is at a fixed point: its arguments are evaluated and no
+# rule applies. Mark it fixed so that infseval does not evaluate it a second time. This is how
+# Mma does it: only the result of a rule that fired is evaluated again. `complete` is false if
+# meval_arguments left an argument unevaluated (`Unevaluated(x)` unwrapped to `x`); then the
+# second pass is still done.
+#
 # nmx is newly built by meval_arguments, so it is never canonical. Check anyway.
-function meval_apply_all_rules(@nospecialize(nmx::Mxpr))
+function meval_apply_all_rules(@nospecialize(nmx::Mxpr), complete::Bool = false)
     res = nmx
+    unchanged = complete
     if  ! is_canon(nmx)
-        if isFlat(nmx) nmx = flatten(nmx) end
-        if isListable(nmx) nmx = threadlistable(nmx) end
+        if isFlat(nmx)
+            nmx = flatten(nmx)
+            unchanged &= nmx === res
+        end
+        if isListable(nmx)
+            nmx = threadlistable(nmx)
+            unchanged &= nmx === res
+        end
+        # Canonicalizing Plus and Times works in place. If it returns the same object with the
+        # same length, it only sorted (see canonexpr_orderless!).
+        len = length(nmx)
         res = canonexpr_mxpr!(nmx)
+        unchanged &= res === nmx && length(res) == len
     end
     @mdebug(2, "meval_apply_all_rules: entering apprules: ", res)
-    res = apprules_catch_python(res)  # apply "builtin" rules
-    @mdebug(2, "meval_apply_all_rules: exited apprules ", res)
-    is_Mxpr(res) || return res
-    @mdebug(2, "meval_apply_all_rules: entering ev_upvalues ", res)
-    res = ev_upvalues(res)
+    res1 = apprules_catch_python(res)  # apply "builtin" rules
+    @mdebug(2, "meval_apply_all_rules: exited apprules ", res1)
+    is_Mxpr(res1) || return res1
+    unchanged &= res1 === res
+    @mdebug(2, "meval_apply_all_rules: entering ev_upvalues ", res1)
+    res = ev_upvalues(res1)
     @mdebug(2, "meval_apply_all_rules: exited ev_upvalues ", res)
     res = ev_downvalues(res)
+    unchanged &= res === res1
     @mdebug(2, "meval_apply_all_rules: entering merge_args_if_empty_syms")
     merge_args_if_emtpy_syms(res) # merge free symbol lists from arguments
+    unchanged && setfixed(res)
     @mdebug(2, "meval_apply_all_rules: exiting")
     return res
 end
@@ -511,7 +536,8 @@ end
     end
 end
 
-# Evaluate arguments of mx, construct and return new Mxpr
+# Evaluate arguments of mx, construct and return a new Mxpr. If an argument is left unevaluated
+# (`Unevaluated(x)` unwrapped to `x`), set MEVAL.args_unevaluated for meval.
 function meval_arguments(@nospecialize(mx::Mxpr))
     nhead = doeval(mhead(mx))
     local nargs::MxprArgs
@@ -551,9 +577,10 @@ function meval_arguments(@nospecialize(mx::Mxpr))
         if (isa(nargs[i],Mxpr{:Unevaluated}) && length(nargs[i]) > 0) &&
             ! (isHoldAll(nhead) || isHoldAllComplete(nhead))  && !( (isHoldFirst(nhead) && i == 1) || (isHoldRest(nhead) && i > 1))
             nargs[i] = nargs[i][1]
+            MEVAL.args_unevaluated = true  # after all recursive evaluation, so meval sees it
         end
     end
-    nmx::Mxpr = mxpr(nhead,nargs)   # new expression with evaled args
+    return mxpr(nhead,nargs)   # new expression with evaled args
 end
 
 ## We do meval_arguments specially for List, in order to remove occurrences of Nothing
@@ -586,7 +613,7 @@ function meval_arguments(mx::Mxpr{:List})
         deleteat!(nargs,ninds)
     end
     splice_sequences!(nargs)
-    nmx::Mxpr = mxpr(nhead,nargs)   # new expression with evaled args
+    return mxpr(nhead,nargs)   # new expression with evaled args
 end
 
 # Similar to checkdirtysyms. The original input Mxpr had a list of free symbols.

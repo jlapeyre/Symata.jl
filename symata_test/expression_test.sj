@@ -18,10 +18,10 @@ T Chop(Abs(Apply(Times,J(range(1, stop=3.0, length=10))) - 583.0397134081362)) =
 T mx == Plus(Power(a,3),Times(3,Power(a,2),b),Times(3,a,Power(b,2)),Power(b,3))
 T FixedQ(mx) == true
   a = 1
-  mx
-T FixedQ(mx) == false
+T mx == 1 + 3*b + 3*b^2 + b^3
+T FixedQ(mx) == true
   ClearAll(a)
-  mx
+T mx == Plus(Power(a,3),Times(3,Power(a,2),b),Times(3,a,Power(b,2)),Power(b,3))
 T FixedQ(mx) == true
 
   ClearAll(a,b,c,d,z)
