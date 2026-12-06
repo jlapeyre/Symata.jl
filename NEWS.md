@@ -83,6 +83,11 @@ Mostly a rework of the core: pattern matching, evaluation, and flow control.
 - `(u, v) -> body` defines a function of two arguments (it raised an error when called).
 - `Set(Unevaluated(lhs), v)` assigns to `lhs`, and a `Sequence` in the left-hand side of `Set` is spliced: `g(Apply(Sequence, [1, 2])) = 3` defines `g(1, 2)`.
 - Assigning to a protected head (`f(x_) := (x = 5); f(2a)`) raised an error that aborted evaluation. `Set` now warns and returns the right-hand side, as in Mathematica; so does assigning to a number.
+- `NestWhile(f, expr, test)` and `NestWhileList` applied `f` once before testing; now `test` is applied to `expr` first, as in Mathematica. They take the optional arguments `m` (the most recent results given to `test`; also `All` and `[mmin, m]`), `max`, and `n`.
+- `Array(f, [n1, n2, ...])` evaluated `f` once, with symbolic indices, so `Array(x -> RandomInteger(9), [3])` gave three equal numbers. `Array(f, n, [a, b])` gives `n` values from `a` to `b` (it gave `n + 1`).
+- `Permutations` returns distinct permutations: `Permutations([1, 1, 3])` has 3 elements, not 6.
+- `Range(1, 5, -1)`, `Range(-2)`, and `Table` with an empty iterator with a step raised a Julia error; they give `[]`.
+- `Plus` and `Times` with fewer than two arguments are printed in full: `Hold(Plus(x))` was shown as `Hold(x)`.
 
 ### New
 
@@ -94,6 +99,7 @@ Mostly a rework of the core: pattern matching, evaluation, and flow control.
 - `Reap`, `Sow`, `Outer`.
 - `x |> f` means `f(x)`, like Mathematica's `x // f`.
 - `Cases(expr, pattern, levelspec, n)` returns at most `n` results; `DeleteCases` takes a level specification.
+- `Count(expr, pattern, levelspec)`.
 - `Function(params, body, attrs)`: a pure function with attributes, such as `HoldFirst` or `Listable`.
 - `Function(body)` with `Slot(n)` and `SlotSequence(n)` (Mathematica's `#n` and `##n`); with no slots, a constant function (`body &`).
 - `Append`, `Prepend`, `AppendTo`, `PrependTo`, `Subsets`, `MapIndexed`, `MapAll`, `Scan`, `Tally`, `Det`, `Dispatch` (returns its rules), `Inner`, `Subtract`, `RotateLeft`, `RotateRight`, `Negative`, `NonNegative`, `NonPositive`, `StringTake`, `StringDrop`, `Delete`, `Distribute`.

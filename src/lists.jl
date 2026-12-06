@@ -223,6 +223,167 @@ for head in (:Nest, :NestList)
 end
 end
 
+### NestWhile, NestWhileList
+
+@sjdoc NestWhile """
+    NestWhile(f, expr, test)
+
+apply `f` to `expr` repeatedly until `test` applied to the result no longer gives `True`.
+`test` is applied to `expr` first, so if it does not give `True`, the result is `expr`.
+
+    NestWhile(f, expr, test, m)
+
+give the `m` most recent results as arguments to `test`. `test` is not applied until there
+are `m` results. `m` may be `All` or `[mmin, m]`: start testing when there are `mmin`
+results and give at most `m` of them.
+
+    NestWhile(f, expr, test, m, max)
+
+apply `f` at most `max` times.
+
+    NestWhile(f, expr, test, m, max, n)
+
+apply `f` `n` more times after the loop stops. If `n` is negative, return the result from
+`-n` steps before the end.
+"""
+
+@sjdoc NestWhileList """
+    NestWhileList(f, expr, test, m, max, n)
+
+as `NestWhile`, but return the list of all results, starting with `expr`. Arguments after
+`test` are optional. A negative `n` drops the last `-n` results.
+"""
+
+@mkapprule NestWhile :nargs => 3:6
+@mkapprule NestWhileList :nargs => 3:6
+
+nw_apply(f::Function, args...) = doeval(Base.invokelatest(f, args...))
+nw_apply(f, args...) = doeval(mxpr(f, args...))
+
+# Parse the `m` argument of NestWhile into (mmin, m). Return `nothing` if it is not valid.
+nw_mspec(m::Integer) = m >= 0 ? (Int(m), Int(m)) : nothing
+nw_mspec(m::Symbol) = m === :All ? (1, typemax(Int)) : nothing
+function nw_mspec(m::Mxpr)
+    if is_Mxpr(m, :List) && length(m) == 2 && isa(m[1], Integer) && m[1] >= 0
+        (m[2] == Infinity || m[2] === :All) && return (Int(m[1]), typemax(Int))
+        isa(m[2], Integer) && m[2] >= 1 && return (Int(m[1]), Int(m[2]))
+    end
+    nothing
+end
+nw_mspec(m) = nothing
+
+nw_max(x::Integer) = x >= 0 ? Int(x) : nothing
+nw_max(x) = x == Infinity ? typemax(Int) : nothing
+
+for head in (:NestWhile, :NestWhileList)
+    islist = head == :NestWhileList
+@eval begin
+    @doap ($head)(f, x, test) = nestwhile(mx, f, x, test, 1, 1, typemax(Int), 0, $islist)
+    @doap function ($head)(f, x, test, m, max = Infinity, n::Integer = 0)
+        ms = nw_mspec(m)
+        mmax = nw_max(max)
+        (ms === nothing || mmax === nothing) && return mx
+        nestwhile(mx, f, x, test, ms..., mmax, Int(n), $islist)
+    end
+end
+end
+
+function nestwhile(mx, f, x, test, mmin, m, maxit, n, islist)
+    results = Any[x]
+    keep = max(m, 1 - min(n, 0))
+    count = 0
+    while count < maxit
+        nres = length(results)
+        if nres >= mmin
+            k = min(m, nres)
+            nw_apply(test, results[end-k+1:end]...) === true || break
+            is_unwinding() && return mx
+        end
+        push!(results, nw_apply(f, results[end]))
+        is_unwinding() && return mx
+        count += 1
+        # NestWhile needs only the most recent results
+        if ! islist && keep < typemax(Int) && length(results) > 2 * (keep + 64)
+            deleteat!(results, 1:length(results) - keep)
+        end
+    end
+    for _ in 1:n
+        push!(results, nw_apply(f, results[end]))
+        is_unwinding() && return mx
+    end
+    if n < 0
+        islist || return -n < length(results) ? results[end+n] : results[1]
+        resize!(results, max(0, length(results) + n))
+    end
+    islist ? mxpra(:List, results) : results[end]
+end
+
+### Array
+
+@sjdoc Array """
+    Array(f, n)
+
+return the list `[f(1), ..., f(n)]`.
+
+    Array(f, n, r)
+
+return the list `[f(r), ..., f(r + n - 1)]`.
+
+    Array(f, n, [a, b])
+
+return a list of `n` elements `f(v)`, with `v` taking equally spaced values from `a` to `b`.
+
+    Array(f, [n1, n2, ...])
+
+return a nested list of dimensions `[n1, n2, ...]` with elements `f(i1, i2, ...)`. The third
+argument may be an origin `r` for all indices, or a list of origins or ranges `[a, b]`, one
+for each dimension.
+"""
+
+@mkapprule Array :nargs => 2:3
+
+# The values one index takes: from origin r, or n values from a to b.
+array_index_values(n, r::Integer) = Any[r + k for k in 0:n-1]
+function array_index_values(n, ab::Mxpr)
+    is_Mxpr(ab, :List) && length(ab) == 2 || return nothing
+    a, b = ab[1], ab[2]
+    n == 1 && return Any[a]
+    step = doeval(mxpr(:Times, mxpr(:Plus, b, mxpr(:Times, -1, a)), mxpr(:Power, n - 1, -1)))
+    Any[doeval(mxpr(:Plus, a, mxpr(:Times, k, step))) for k in 0:n-1]
+end
+array_index_values(n, x) = nothing
+
+array_dims(n::Integer) = n >= 0 ? [Int(n)] : nothing
+array_dims(l::Mxpr) =
+    is_Mxpr(l, :List) && all(x -> isa(x, Integer) && x >= 0, margs(l)) ? Int[margs(l)...] : nothing
+array_dims(x) = nothing
+
+@doap Array(f, dims) = do_Array(mx, f, dims, 1)
+
+@doap function Array(f, dims, origin)
+    ds = array_dims(dims)
+    ds === nothing && return mx
+    origins = if isa(dims, Integer) || ! is_Mxpr(origin, :List)
+        fill(origin, length(ds))
+    else
+        length(origin) == length(ds) || return mx
+        margs(origin)
+    end
+    vals = [array_index_values(ds[d], origins[d]) for d in eachindex(ds)]
+    any(isnothing, vals) && return mx
+    array_build(f, vals, 1, Vector{Any}(undef, length(ds)))
+end
+
+function array_build(f, vals, d, idx)
+    d > length(vals) && return nw_apply(f, idx...)
+    args = newargs(length(vals[d]))
+    for (i, v) in enumerate(vals[d])
+        idx[d] = v
+        args[i] = array_build(f, vals, d + 1, idx)
+    end
+    mxpra(:List, args)
+end
+
 ### Range
 
 @sjdoc Range """

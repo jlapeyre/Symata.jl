@@ -12,26 +12,6 @@ replace exponentials with trigonometric functions in `expr`.
 
 protect(:ExpToTrig)
 
-@sjdoc Array """
-    Array(f,n)
-
-return a `List` of length `n` with elements `f(i)` for `i=1,...,n`
-
-    Array(f,r,n)
-
-return a `List` of length `n` with origin `r`.
-
-    Array(f, n, [a,b])
-
-return a `List` of length `n` of elements `f(v)` with `v` taking equally spaced values from `a` to `b`.
-
-    Array(f, [n,m])
-
-return a `List` of `List`s with elements `f(i,j)` for `i=1,...,n`, `j=1,...,m`
-"""
-
-protect(:Array)
-
 @sjdoc Subdivide """
     Subdivide(n)
 

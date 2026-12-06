@@ -35,25 +35,6 @@ ExpandSinCos(ex_) := ex .// [ExpandSinRule, ExpandCosRule]
 
 Protect(ExpandSinRule, ExpandCosRule, ExpandCos, ExpandSin, ExpandSinCos)
 
-### Array
-
-Unprotect(Array)
-
-Array(f_, n_Integer) := Map(f,Range(n))
-Array(f_, n_Integer, r_Integer) := Map(f,Range(r,n+r-1))
-Array(f_, lims_List) := Module([vars = Array(x -> Unique(), Length(lims))],
-                               (Null,
-                                Table(Evaluate(Apply(f,vars)), Evaluate(Splat(Transpose([vars,lims]))))))
-Array(f_, n_Integer, [a_,b_]) := Map(f, Range(a,b,(b-a)/n))
-
-## TODO: reimplement these as above.
-Array(f_, [n1_Integer, n2_Integer], [r1_Integer, r2_Integer] ) := Module([i ],  (Null, Table(f(i,j), [i,r1,n1+r1-1], [j,r2,n2+r2-1])))
-Array(f_, [n1_Integer, n2_Integer, n3_Integer], [r1_Integer, r2_Integer, r3_Integer] ) :=
-    Module([i ],  (Null, Table(f(i,j,k), [i,r1,n1+r1-1], [j,r2,n2+r2-1],  [k,r3,n3+r3-1])))
-Array(f_, [n1_Integer, n2_Integer], [[a1_,b1_], [a2_,b2_] ] ) := Module([i ],  (Null, Table(f(i,j), [i, Range(a1,b1,(b1-a1)/n1)], [j, Range(a2,b2,(b2-a2)/n2)])))
-
-Protect(Array)
-
 ### Subdivide
 
 @sjdoc Subdivide """
@@ -132,22 +113,10 @@ Unprotect(Accumulate)
 Accumulate(list_) := Rest(FoldList(Plus,0,list))
 Protect(Accumulate)
 
-### NestWhile
-
-Unprotect(NestWhile)
-NestWhile(f_,ex_,test_) := Module([res=f(ex)], (Null, While( test(res), res = f(res)), res))
-Protect(NestWhile)
-
-### NestWhileList
-
-Unprotect(NestWhileList)
-NestWhileList(f_,ex_,test_) := Module([res=f(ex), list], (list=[ex,res], While( test(res),( res = f(res), Push!(list,res))  ), list))
-Protect(NestWhileList)
-
 ### NextPrime
 
 Unprotect(NextPrime)
-NextPrime(x_Integer) := NestWhile( zz -> zz + 1 , x, yy -> Not(PrimeQ(yy)))
+NextPrime(x_Integer) := NestWhile( zz -> zz + 1 , x + 1, yy -> Not(PrimeQ(yy)))
 Protect(NextPrime)
 
 ### FixedPoint

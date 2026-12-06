@@ -454,9 +454,7 @@ end
 
 @headdispatch function Base.show(io::IO, mx::Mxpr{:Plus})
     args = margs(mx)
-    if length(args) < 1
-        error("show: can't show Plus with no args.")
-    end
+    length(args) < 2 && return show_prefix_function(io, mx)
     Base.show(io,args[1])
     for i in 2:length(args)
         if is_Mxpr(args[i], :Minus)
@@ -478,6 +476,7 @@ end
 show_infix(io::IO, mx::Mxpr)  = show_infix(io,mx, false)
 function show_infix(io::IO, mx::Mxpr, spaceminus::Bool)
     args = margs(mx)
+    is_Mxpr(mx, :Times) && length(args) < 2 && return show_prefix_function(io, mx)
     np = false
     sepsym = mtojsym(mhead(mx))
     spc = opspc(sepsym)

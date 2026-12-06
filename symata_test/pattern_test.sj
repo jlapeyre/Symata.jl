@@ -254,6 +254,10 @@ T Count(Range(10), _String) == 0
 # Mathematica does not consider an integer to be 'Real'. We follow this practice here.
 T Count([1,2,3.0] , _Real) == 1
 T Count([1,2,3.0] , _Float) == 1
+T Count([a, f(a), b], a, Infinity) == 2
+T Count([[a, f(a)], b], a, [2]) == 1
+T Count([[a, f(a)], b], _List, [0, 1]) == 2
+T Count(f(f(1), g(1, f(1, 2))), f(__), Infinity) == 2
 
 ClearAll(b)
 
