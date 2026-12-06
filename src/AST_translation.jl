@@ -247,7 +247,10 @@ Create an object of type `Mxpr{:Function}` from `ex`.
 (Add someting more here.)
 """
 function parse_function(ex::Expr)
-    mxpr(:Function, extomx(ex.args[1]), extomx(ex.args[2].args[2]))
+    # The body is a block. `x -> (a; b)` gives a block with statements a and b.
+    stmts = [extomx(a) for a in ex.args[2].args if ! isa(a, LineNumberNode)]
+    body = length(stmts) == 1 ? stmts[1] : mxpr(:CompoundExpression, stmts...)
+    mxpr(:Function, extomx(ex.args[1]), body)
 end
 
 """
