@@ -630,32 +630,50 @@ function _rest!(mx::Mxpr)
     return length(res) == 1 ? res[1] : res
 end
 
+# A pair or triple of values whose types are not inferred, returned by the helpers below and
+# destructured by the caller like a tuple. A tuple of such values has a type that is looked up
+# at run time when it is built; these have one concrete type, so the compiler can elide them
+# once the helper is inlined.
+struct AnyTuple2
+    a1::Any
+    a2::Any
+end
+struct AnyTuple3
+    a1::Any
+    a2::Any
+    a3::Any
+end
+Base.indexed_iterate(t::Union{AnyTuple2,AnyTuple3}, i::Int, state = 1) = (getfield(t, i), i + 1)
+
 # split product n*expr into (n,expr) with numeric n. n may be 1
-function numeric_coefficient_and_factor(a)
+@inline function numeric_coefficient_and_factor(a)
     n = numeric_coefficient(a)
-    res = n == 1 ? (n,a) : (n,_rest!(a))
-    return res
+    return n == 1 ? AnyTuple2(n,a) : AnyTuple2(n,_rest!(a))
 end
 
-function numeric_expt_and_base(a)
+@inline function numeric_expt_and_base(a)
     n = numeric_expt(a)
-    return n == 1 ? (n,a) : (n,base(a))
+    return n == 1 ? AnyTuple2(n,a) : AnyTuple2(n,base(a))
 end
+
+# `a == b`, with a static call when both are expressions. A dynamic call to `==` searches
+# Base's large method table.
+@inline _termeq(a, b) = (a isa Mxpr && b isa Mxpr) ? a == b : a == b
 
 # Test if two terms differ only by numeric coefficient,
 # and return coefficient and common sub-expression.
 # name is too generic.
-function _matchterms(a,b)
+@inline function _matchterms(a,b)
     (na,a1) = numeric_coefficient_and_factor(a)
     (nb,b1) = numeric_coefficient_and_factor(b)
-    return a1 == b1 ? (true,mplus(na,nb),a1) : (false,0,a1)
+    return _termeq(a1, b1) ? AnyTuple3(true,mplus(na,nb),a1) : AnyTuple3(false,0,a1)
 end
 
 # Same as above, but for products
-function _matchfacs(a,b)
+@inline function _matchfacs(a,b)
     (na,a1) = numeric_expt_and_base(a)
     (nb,b1) = numeric_expt_and_base(b)
-    return a1 == b1 ? (true,mplus(na,nb),a1) : (false,0,a1)
+    return _termeq(a1, b1) ? AnyTuple3(true,mplus(na,nb),a1) : AnyTuple3(false,0,a1)
 end
 
 ## Step 4.
@@ -721,32 +739,32 @@ end
 @headdispatch any_expt(x::Number) = 1
 @headdispatch any_expt(x) = 1
 
-function any_expt_and_base(a)
+@inline function any_expt_and_base(a)
     n = any_expt(a)
-    return n == 1 ? (n,a) : (n,base(a))
+    return n == 1 ? AnyTuple2(n,a) : AnyTuple2(n,base(a))
 end
 
 # Same as above, but for products
-function _matchfacs2a(a,b,cumterms)
+@inline function _matchfacs2a(a,b,cumterms)
     (na,a1) = any_expt_and_base(a)
     (nb,b1) = any_expt_and_base(b)
-    if a1 == b1
+    if _termeq(a1, b1)
         push!(cumterms,na)
         push!(cumterms,nb)
-        return(true,a1)
+        return AnyTuple2(true,a1)
     else
-        return (false,a1)
+        return AnyTuple2(false,a1)
     end
 end
 
-function _matchfacs2b(a,b,cumterms)
+@inline function _matchfacs2b(a,b,cumterms)
     (na,a1) = any_expt_and_base(a)
     (nb,b1) = any_expt_and_base(b)
-    if a1 == b1
+    if _termeq(a1, b1)
         push!(cumterms,nb)
-        return(true,a1)
+        return AnyTuple2(true,a1)
     else
-        return (false,a1)
+        return AnyTuple2(false,a1)
     end
 end
 

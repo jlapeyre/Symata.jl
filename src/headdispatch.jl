@@ -21,7 +21,7 @@
 #   via `@doap` and `@mkapprule`), and the macro accepts only those functions.
 #   `check_headdispatch()` (run by the tests) verifies this.
 # - Varargs methods may not name a head; they become methods of `_hd_f_va`. A call that no
-#   fixed-arity method accepts is passed to them.
+#   fixed-arity method accepts is passed to them (see `hd_catchall!`).
 # - All methods of a given arity forward keyword arguments, or none does. Put a method with
 #   keyword arguments first.
 # - In `do_X`, where `X` starts with a capital letter (a builtin), the first argument is the
@@ -105,6 +105,33 @@ const HD_ALIASES = Dict{Symbol,Vector{Symbol}}(
 
 # Entries defined so far: key => whether they forward keyword arguments.
 const HD_ENTRIES = Dict{Any,Bool}()
+
+# Functions with a varargs method, and the catch-all methods waiting for one: fname => (module, definition).
+const HD_HAS_VA = Set{String}()
+const HD_PENDING_CATCHALL = Dict{String,Vector{Any}}()
+
+# A catch-all method `_hd_f_n(::Any..., a1, ..., an) = _hd_f_va(a1, ..., an)` passes calls that no
+# method of arity n accepts to the varargs methods. It is defined only if `f` has a varargs method
+# (otherwise the call fails either way). This keeps small families small: when at most three
+# methods match (Julia's `max_methods`), a call compiles to a chain of `isa` tests on the tags,
+# as it did with the head in the type, instead of a dynamic dispatch.
+function hd_catchall!(fstr, mod::Module, def)
+    if fstr in HD_HAS_VA
+        Core.eval(mod, def)
+    else
+        push!(get!(HD_PENDING_CATCHALL, fstr, Any[]), (mod, def))
+    end
+    nothing
+end
+
+function hd_va!(fstr)
+    fstr in HD_HAS_VA && return nothing
+    push!(HD_HAS_VA, fstr)
+    for (mod, def) in pop!(HD_PENDING_CATCHALL, fstr, Any[])
+        Core.eval(mod, def)
+    end
+    nothing
+end
 
 # Called at load time, before an entry method is defined. True if the entry is new.
 function hd_new_entry!(key, haskw::Bool)
@@ -234,6 +261,7 @@ function headdispatch_def(def::Expr)
             if $(_SG(:hd_new_entry!))($(QuoteNode(key)), $haskw)
                 $entry
             end
+            $(_SG(:hd_va!))($fstr)
         end
     end
     n = length(positional)
@@ -251,12 +279,13 @@ function headdispatch_def(def::Expr)
         key = (fstr, n, Tuple(replace(string(p[2]), "Symata." => "") for p in positional))
     end
     anytags = [:(::Any) for _ in tagpos]
+    catchall = :($inner($(kwfwd...), $(anytags...), $(enames...)) = $va($(kwfwd...), $(enames...)))
     quote
         $(regs...)
         Core.@__doc__ $(MacroTools.combinedef(d2))
         if $(_SG(:hd_new_entry!))($(QuoteNode(key)), $haskw)
-            $name($(kwfwd...), $(eargs...)) = $inner($(kwfwd...), $(tagcalls...), $(enames...))
-            $inner($(kwfwd...), $(anytags...), $(enames...)) = $va($(kwfwd...), $(enames...))
+            @inline $name($(kwfwd...), $(eargs...)) = $inner($(kwfwd...), $(tagcalls...), $(enames...))
+            $(_SG(:hd_catchall!))($fstr, @__MODULE__, $(QuoteNode(catchall)))
         end
     end
 end
