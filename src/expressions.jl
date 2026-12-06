@@ -359,23 +359,32 @@ end
     _doCases(levelspec,expr,pat)
 end
 
+# Cases(expr, pat, levelspec, n): stop after `n` results.
+@doap function Cases(expr, pat, inlevelspec, n::Integer)
+    levelspec = make_level_specification(expr, inlevelspec)
+    _doCases(levelspec, expr, pat, n)
+end
+
 mutable struct CasesData
     new_args
     jp
 end
 
-function _doCases(levelspec::LevelSpec, expr ,pat)
+function _doCases(levelspec::LevelSpec, expr, pat, nmax = typemax(Int))
     new_args = newargs()
+    nmax <= 0 && return mxpra(:List, new_args)
     if is_Mxpr(pat, (:Rule, :RuleDelayed))
         data = CasesData(new_args,compile_rule(pat))
         action = LevelAction(data, function (data, expr)
                              (gotmatch,res) = replace_ptob(expr,data.jp)
-                             gotmatch ? push!(data.new_args,res) : nothing
+                             gotmatch && push!(data.new_args,res)
+                             length(data.new_args) >= nmax && (action.levelbreak = true)
                              end)
     else
         data = CasesData(new_args,compile_pattern(pat))
         action = LevelAction(data, function (data, expr)
-                             cmatch(expr,data.jp) ? push!(data.new_args,sjcopy(expr)) : nothing
+                             cmatch(expr,data.jp) && push!(data.new_args,sjcopy(expr))
+                             length(data.new_args) >= nmax && (action.levelbreak = true)
                              end)
     end
     traverse_levels!(action,levelspec,expr)
@@ -391,7 +400,11 @@ end
 
 deletes the elements in `expr` that match `pattern`.
 
-The head of the returned object is the same as that of expr. Only matching on one level is supported.
+The head of the returned object is the same as that of expr.
+
+    DeleteCases(expr,pattern,levelspec)
+
+deletes the parts on levels given by `levelspec` that match `pattern`.
 
 `DelteCases(pattern)` can be used as the head of an expression, as an operator.
 For example `noints = DeleteCases(_Integer)`.
@@ -412,6 +425,22 @@ For example `noints = DeleteCases(_Integer)`.
     end
     rmx = mxpra(mhead(expr),new_args)
     return rmx
+end
+
+@doap function DeleteCases(expr, pat, inlevelspec)
+    levelspec = make_level_specification(expr, inlevelspec)
+    deletecases(expr, compile_pattern(pat), levelspec, 0)
+end
+
+# Delete parts at levels in `spec` that match `jp`. `l` is the level of `expr`.
+function deletecases(expr, jp, spec, l)
+    expr isa Mxpr || return expr
+    new_args = newargs()
+    for a in margs(expr)
+        inlevel(spec, l + 1) && cmatch(a, jp) && continue
+        push!(new_args, deletecases(a, jp, spec, l + 1))
+    end
+    return mxpra(mhead(expr), new_args)
 end
 
 @curry_last DeleteCases
