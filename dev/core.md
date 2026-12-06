@@ -571,8 +571,10 @@ generated `src/precompile.jl`, which is regenerated afterwards with `scripts/gen
   `isa(x, Mxpr{:X})` tests: become head tests.
 - Constructors in mxpr.jl (`mxpr`, `mxpra`, `mxprcf`, `mxprnewhead`, `Mxpr{GenHead}`).
 
-Design question, to be decided by the user before starting (asked 2026-12-06, not answered
-yet; the user wanted to clarify something first). Options for the head-dispatch sites:
+Design question (asked 2026-12-06). Decided 2026-12-06: option 1, the macro. Reason: the
+macros exist already, so a change in how head dispatch is compiled is a change to the macro
+definitions, easy to try and to revert; the macro output could later be written out by hand if
+the design settles. Options considered for the head-dispatch sites:
 1. A macro keeps the current syntax (recommended). Signatures still say `x::Mxpr{:Times}`;
    the macro (`@doap`, `@builtin`, and a new one for `show`, `latex_string` etc.) rewrites
    them to `x::Mxpr` plus a head-tag argument (`::Head{:Times}`), and a generated method
@@ -581,6 +583,12 @@ yet; the user wanted to clarify something first). Options for the head-dispatch 
 2. Explicit head checks written by hand (`if is_Mxpr(b, :Times) ...`) at each site. No macro,
    but about 277 hand edits, and the order of checks must reproduce method specificity.
 3. Stop after D.1: keep `Mxpr{T}`, optionally cache constructors for builtin heads (above).
+Measured for option 1 (Julia 1.13, microbenchmark, struct without type parameter): building
+the tag at run time, `Head{h}()`, costs 66 ns, as much as the construction cost D.2 removes
+(parameterized 99 ns, plain 11 ns). Looking it up in a `Dict` of prebuilt tags costs 7 ns; a
+hand-written `if` 3 ns. So the macro registers every head a method names in a tag table, and
+any other head (or non-symbol head) gets one generic tag. No method names those heads, so
+dispatch is unchanged.
 Whichever is chosen: one branch, small commits, tests on 1.10 and 1.13, then
 `scripts/bench_history.sh D.2:HEAD` before merging (expected: 2-17% faster where many
 expressions are built; see the construction measurement above).
