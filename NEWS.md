@@ -91,6 +91,7 @@ Mostly a rework of the core: pattern matching, evaluation, and flow control.
 - Negative levels follow Mathematica: level `-n` is the set of parts whose depth is `n`, so `Level(f(a, g(b)), [-1])` is `[a, b]`. Before, `-n` was counted from the depth of the whole expression (that gave `[b]`). This affects every function that takes a level specification.
 - `Level`, `Cases`, and `Count` give the parts of an expression before the expression itself, as in Mathematica: `Level(f(g(a), b), Infinity)` is `[a, g(a), b]` (was `[g(a), a, b]`). `Level`, `Cases`, `Count`, and `MemberQ` include level 0 when the specification does, and accept `All`.
 - `Sqrt(0)` and `0^(1/3)` stayed unevaluated (`0^(1/2)`); they are `0`. `0^(-1/2)` is `ComplexInfinity`.
+- `FixedPoint(f, expr, n)` applied `f` `n + 1` times.
 
 ### New
 
@@ -103,7 +104,7 @@ Mostly a rework of the core: pattern matching, evaluation, and flow control.
 - `x |> f` means `f(x)`, like Mathematica's `x // f`.
 - `Cases(expr, pattern, levelspec, n)` returns at most `n` results; `DeleteCases` takes a level specification.
 - `Count(expr, pattern, levelspec)`.
-- `Switch`, `Differences`.
+- `Switch`, `Differences`, `FixedPointList`.
 - `Function(params, body, attrs)`: a pure function with attributes, such as `HoldFirst` or `Listable`.
 - `Function(body)` with `Slot(n)` and `SlotSequence(n)` (Mathematica's `#n` and `##n`); with no slots, a constant function (`body &`).
 - `Append`, `Prepend`, `AppendTo`, `PrependTo`, `Subsets`, `MapIndexed`, `MapAll`, `Scan`, `Tally`, `Det`, `Dispatch` (returns its rules), `Inner`, `Subtract`, `RotateLeft`, `RotateRight`, `Negative`, `NonNegative`, `NonPositive`, `StringTake`, `StringDrop`, `Delete`, `Distribute`.

@@ -193,6 +193,13 @@ T NestWhileList(x -> x + 1, 0, Function(Plus(SlotSequence()) < 10), [1, 3]) == [
 T NestWhileList(x -> x + 1, 0, x -> True, 1, 5) == [0,1,2,3,4,5]
 T NestWhileList(x -> x + 1, 0, x -> x < 3, 1, Infinity, 2) == [0,1,2,3,4,5]
 T NestWhileList(x -> x + 1, 0, x -> x < 3, 1, Infinity, -2) == [0,1]
+T FixedPoint(x -> x/2, 100, 3) == 25/2
+T FixedPointList(x -> Floor(x/2), 100) == [100,50,25,12,6,3,1,0,0]
+T FixedPointList(x -> Floor(x/2), 100, 3) == [100,50,25,12]
+T FixedPointList(x -> Floor(x/2), 100, 0) == [100]
+T FixedPoint(Cos, 1.0) == Cos(FixedPoint(Cos, 1.0))
+T Length(FixedPointList(x -> (x + 2/x)/2, 1.0, SameTest => ((u, v) -> Abs(u - v) < 10^(-4)))) == 5
+T Length(FixedPointList(x -> (x + 2/x)/2, 1.0, 2, SameTest => ((u, v) -> Abs(u - v) < 10^(-4)))) == 3
 T NestWhile(x -> x + 1, 0, x -> x < 3, 1, Infinity, 2) == 5
 T NestWhile(x -> x + 1, 0, x -> x < 3, 1, Infinity, -2) == 1
 T Catch(NestWhile(x -> If(x > 5, Throw(x), x + 1), 0, x -> True)) == 6

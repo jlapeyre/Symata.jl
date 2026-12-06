@@ -318,6 +318,66 @@ function nestwhile(mx, f, x, test, mmin, m, maxit, n, islist)
     islist ? mxpra(:List, results) : results[end]
 end
 
+### FixedPoint, FixedPointList
+
+@sjdoc FixedPoint """
+    FixedPoint(f, expr)
+
+apply `f` to `expr` repeatedly until the result no longer changes (two successive results
+are `SameQ`).
+
+    FixedPoint(f, expr, n)
+
+apply `f` at most `n` times.
+
+The option `SameTest -> test` stops when `test` applied to two successive results gives `True`.
+"""
+
+@sjdoc FixedPointList """
+    FixedPointList(f, expr, n)
+
+as `FixedPoint`, but return the list of all results, starting with `expr`. The last two
+elements are the two results that compared equal. `n` and `SameTest -> test` are optional.
+"""
+
+@mkapprule FixedPoint :nargs => 2:4
+@mkapprule FixedPointList :nargs => 2:4
+
+for head in (:FixedPoint, :FixedPointList)
+    islist = head == :FixedPointList
+@eval begin
+    @doap function ($head)(f, x, args...)
+        maxit = typemax(Int)
+        test = nothing
+        for (i, a) in enumerate(args)
+            if is_Mxpr(a, :Rule) && length(a) == 2 && a[1] === :SameTest
+                test = a[2]
+            elseif i == 1 && (m = nw_max(a)) !== nothing
+                maxit = m
+            else
+                return mx
+            end
+        end
+        fixedpoint(mx, f, x, maxit, test, $islist)
+    end
+end
+end
+
+function fixedpoint(mx, f, x, maxit, test, islist)
+    results = Any[x]
+    prev = x
+    for _ in 1:maxit
+        res = nw_apply(f, prev)
+        is_unwinding() && return mx
+        islist && push!(results, res)
+        done = test === nothing ? sameq(prev, res) : nw_apply(test, prev, res) === true
+        is_unwinding() && return mx
+        prev = res
+        done && break
+    end
+    islist ? mxpra(:List, results) : prev
+end
+
 ### Differences
 
 @sjdoc Differences """
