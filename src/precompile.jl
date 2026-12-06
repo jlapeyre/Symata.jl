@@ -79,7 +79,6 @@ try; Base.precompile(Tuple{Type{NamedTuple{(:version, :channel, :build), T} wher
 try; Base.precompile(Tuple{Type{PythonCall.Py}, PythonCall.Py}); catch; end
 try; Base.precompile(Tuple{Type{Symata.Compare}, Bool, Bool}); catch; end
 try; Base.precompile(Tuple{Type{Symata.Compare}, Symbol, Bool}); catch; end
-try; Base.precompile(Tuple{Type{Symata.LevelSpecAll}, Bool}); catch; end
 try; Base.precompile(Tuple{Type{Symata.SJIter2{T} where T<:Real}, Symbol, Int64}); catch; end
 try; Base.precompile(Tuple{Type{Symata.SJIterA1{T} where T<:Real}, Int64, Int64}); catch; end
 try; Base.precompile(Tuple{Type{Symata.Times_analysis}, Vararg{Bool, 5}}); catch; end
@@ -658,7 +657,6 @@ try; Base.precompile(Tuple{typeof(Symata.extomx), Float64}); catch; end
 try; Base.precompile(Tuple{typeof(Symata.extomx), Int64}); catch; end
 try; Base.precompile(Tuple{typeof(Symata.extomx), Symata.Mxpr}); catch; end
 try; Base.precompile(Tuple{typeof(Symata.getsym), Symbol}); catch; end
-try; Base.precompile(Tuple{typeof(Symata.has_level_zero), Symata.LevelSpecAll}); catch; end
 try; Base.precompile(Tuple{typeof(Symata.infseval), Int64}); catch; end
 try; Base.precompile(Tuple{typeof(Symata.isseqnode), Symata.PNamed}); catch; end
 try; Base.precompile(Tuple{typeof(Symata.latex_display), Base.GMP.BigInt}); catch; end
@@ -744,7 +742,6 @@ try; Base.precompile(Tuple{typeof(Symata.sjtopy), Int64}); catch; end
 try; Base.precompile(Tuple{typeof(Symata.sjtopy), Symbol}); catch; end
 try; Base.precompile(Tuple{typeof(Symata.substlocalvars!), Symbol, Base.Dict{Symbol, Symbol}}); catch; end
 try; Base.precompile(Tuple{typeof(Symata.table), Symata.Mxpr, Symata.SJIter2{Int64}}); catch; end
-try; Base.precompile(Tuple{typeof(Symata.traverse_levels!), Symata.LevelAction, Symata.LevelSpecAll, Symbol}); catch; end
 try; Base.precompile(Tuple{typeof(Symata.trysymataevaluate), Symata.Mxpr}); catch; end
 try; Base.precompile(Tuple{typeof(Symata.wrapout), Base.Complex{Int64}}); catch; end
 try; Base.precompile(Tuple{typeof(Symata.wrapout), Base.GMP.BigInt}); catch; end

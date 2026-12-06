@@ -479,13 +479,34 @@ T Cases(expr , _Symbol, [4]) == [b,c]
 T Cases(expr , _Symbol, [5]) == []
 T Cases(expr , _Symbol, [2,3]) == [b,g,f,a]
 T Cases(expr , _Symbol, [2,4]) == [b,g,f,a,b,c]
-T Cases(expr , _Symbol, -1) ==  Cases(expr , _Symbol, Depth(expr) - 1) ==  Cases(expr , _Symbol, 4)
-T Cases(expr , _Symbol, -2) ==  Cases(expr , _Symbol, Depth(expr) - 2) ==  Cases(expr , _Symbol, 3)
-T Cases(expr , _Symbol, -3) ==  Cases(expr , _Symbol, Depth(expr) - 3)
-
-T Cases(expr , _Symbol, [-1]) ==  Cases(expr , _Symbol, [Depth(expr) - 1])
-T Cases(expr , _Symbol, [-2]) ==  Cases(expr , _Symbol, [Depth(expr) - 2]) ==  Cases(expr , _Symbol, [3])
-T Cases(expr , _Symbol, [-3]) ==  Cases(expr , _Symbol, [Depth(expr) - 3]) ==  Cases(expr , _Symbol, [2])
+# Negative levels count from the bottom: level -n is the parts of depth n
+T Cases(expr , _Symbol, -1) == Cases(expr , _Symbol, Infinity)
+T Cases(expr , _Symbol, [-1]) == Cases(expr , _Symbol, Infinity)
+T Cases(expr , _Symbol, [-2]) == []
+T Cases(expr , _h, [-2]) == [h(b), h(c)]
+T Cases(expr , _h, [-3]) == [h(a, h(b)), h(h(c))]
+T Cases(expr , _h, -2) == [h(b), h(a, h(b)), h(c), h(h(c))]
+T Cases(expr , _List, [2, -3]) == []
+T Cases(expr , _h, [2, -2]) == [h(b), h(a, h(b)), h(c), h(h(c))]
+T Level(f(a, g(b)), [-1]) == [a, b]
+T Level(f(a, g(b)), [-2]) == [g(b)]
+# Parts come before the expression that contains them
+T Level(f(g(a), b), Infinity) == [a, g(a), b]
+T Level(f(g(a), b), [0, Infinity]) == [a, g(a), b, f(g(a), b)]
+T Level(f(g(a), b), All) == [a, g(a), b, f(g(a), b)]
+T Cases(f(g(a), b), _, Infinity) == [a, g(a), b]
+T Level([9, [10, []]], [-2]) == [[]]
+T Map(h, f(g(a), b), [-1]) == f(g(h(a)), h(b))
+T Apply(k, f(g(a), u(b)), [-2]) == f(k(a), k(b))
+T MapIndexed(h, f(g(a), b), [-1]) == f(g(h(a, [1, 1])), h(b, [2]))
+T Count(f(g(a), b), _, [-1]) == 2
+T DeleteCases(f(g(a), b), _Symbol, [-1]) == f(g())
+T Replace(f(g(a), b), x_Symbol :> s(x), [-1]) == f(g(s(a)), s(b))
+T Position(f(g(a), b), _Symbol, [-1]) == Position(f(g(a), b), _Symbol)
+T Position(f(g(a), b), _g, [-2]) == [[1]]
+T Position(f(g(a), b), _g, [-1]) == []
+T FreeQ(x, x) == False
+ClearAll(k, u, s)
 
 # Cases with replacement rule
 T Cases([a,b,c,c], k::(Except(c)) => k^2) == [a^2,b^2]

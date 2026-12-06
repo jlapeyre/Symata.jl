@@ -398,7 +398,7 @@ mutable struct FreeQData
     gotmatch::Bool
 end
 
-freeq(expr, pat) = freeq(LevelSpecAll(), expr, pat)
+freeq(expr, pat) = freeq(LevelSpecAll(true), expr, pat)
 
 # FreeQ(expr, pattern) looks at heads too, as Mma does by default (Heads -> True).
 function freeq_heads(expr, jp)
@@ -420,7 +420,7 @@ function freeq(levelspec::LevelSpec, expr, pat)
                                action.levelbreak = true
                              end
                          end)
-    if has_level_zero(levelspec)  # Do level zero separately
+    if inlevelzero(levelspec, expr)  # Do level zero separately
         cmatch(expr,data.pattern) && return false
     end
     traverse_levels!(action,levelspec,expr)
@@ -461,7 +461,7 @@ function memberq(levelspec::LevelSpec, expr, pat)
                                  action.levelbreak = true
                              end
                          end)
-    traverse_levels!(action, levelspec, expr)
+    traverse_levels!(action, levelspec, expr; zero = true)
     return data.gotmatch
 end
 
@@ -569,7 +569,7 @@ _element_power(mx,args...) = mx
 
 ## This will probably give the wrong answer for some inputs
 @doap function Element(x::TimesT, sym::Symbol)
-    if is_Numeric(x) && freeq(LevelSpecAll(),x, mxpr(:Blank,:Symbol))
+    if is_Numeric(x) && freeq(LevelSpecAll(true),x, mxpr(:Blank,:Symbol))
         (sym == :Integers || sym == :Rationals || sym == :Booleans || sym == :Primes) && return false
         (sym == :Reals || sym == :Complexes || sym == :Algebraics)  && return true
     end

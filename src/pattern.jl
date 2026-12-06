@@ -117,10 +117,11 @@ end
 @headdispatch replace(levelspec::LevelSpec, ex, r::Rules) = (true, deepunsetfixed!(replace_levels(ex, [compile_rule(r)], levelspec, 0)))
 
 function replace_levels(ex, rules, spec, l)
+    d = nodedepth(spec, ex)
     if isa(ex, Mxpr)
         ex = mxpra(mhead(ex), mapmargs(a -> replace_levels(a, rules, spec, l + 1), margs(ex)))
     end
-    if l == 0 ? has_level_zero(spec) : inlevel(spec, l)
+    if inlevel(spec, l, d)
         for r in rules
             res = match_and_replace(ex, r)
             res !== NOMATCH && return res
