@@ -392,7 +392,10 @@ Roughly in the order I would do them. Each stage should leave the test suite pas
 (`scripts/bench_history.jl`, 34 cases, each with a correctness check) on every milestone
 commit since 0.5.0, so that slow drift across stages is visible, not only the change from the
 previous commit. After finishing a stage, before merging: `scripts/bench_history.sh <label>:HEAD`
-(about 1.5 minutes), and commit `dev/bench/` and `dev/bench_log.md` with the stage.
+(about 1.5 minutes), and commit `dev/bench/`, `dev/bench_log.md` and `dev/bench_log_rel.md` with
+the stage. `bench_log_rel.md` gives each run as a percentage of 0.5.0 and marks in bold a time
+more than 10% above the best earlier run, so drift shows even after a later partial recovery.
+`scripts/bench_render.sh` writes HTML and PDF versions next to them (not committed).
 `bench_core.jl` and `bench_flow.jl` remain for quick A/B comparisons while working.
 
 First backfill (2026-12-06, 0.5.0 to D.1): nothing is slower than 0.5.0. Rules are 3-17x faster,

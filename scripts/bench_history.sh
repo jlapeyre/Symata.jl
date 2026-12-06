@@ -12,7 +12,9 @@
 # is not touched. The benchmark script is always the one in the current working tree, so
 # every commit runs the same cases. Results go to dev/bench/<label>.tsv, with the commit,
 # date and Julia version in dev/bench/<label>.info; then dev/bench_log.md is rebuilt from all
-# of them. Run on an otherwise idle machine: timings vary by about 5% between runs.
+# of them, with dev/bench_log_rel.md (relative to the oldest run) and, if pandoc is installed,
+# HTML and PDF versions (scripts/bench_render.sh). Run on an otherwise idle machine: timings
+# vary by about 5% between runs.
 
 set -e
 JULIA=julia-1.13
@@ -45,4 +47,6 @@ done
 rmdir "$WTBASE" 2>/dev/null || true
 
 $JULIA --startup-file=no "$REPO/scripts/bench_history_table.jl" "$REPO/dev/bench" > "$REPO/dev/bench_log.md"
-echo "wrote dev/bench_log.md"
+$JULIA --startup-file=no "$REPO/scripts/bench_history_table.jl" "$REPO/dev/bench" rel > "$REPO/dev/bench_log_rel.md"
+echo "wrote dev/bench_log.md dev/bench_log_rel.md"
+if command -v pandoc > /dev/null; then "$REPO/scripts/bench_render.sh"; fi
