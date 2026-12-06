@@ -58,8 +58,10 @@ seqiter(s::SequenceSpec,n) = (seqspecstart(s),seqspecend(s,n),seqspecdi(s))
 seqspecerr(x) = symerror(x, " is not a valid sequence specification")
 
 @headdispatch sequencespec(n::Integer) = SequenceN(n)
+# Not a sequence specification. Take and Drop warn and are left unevaluated.
+@headdispatch sequencespec(x) = nothing
 @headdispatch sequencespec(x::Mxpr{:UpTo}) = SequenceUpToN(x[1])
-@headdispatch sequencespec(x::Symbol) = x == :None ? SequenceNone() : x == :All ? SequenceAll() : seqspecerr(x)
+@headdispatch sequencespec(x::Symbol) = x == :None ? SequenceNone() : x == :All ? SequenceAll() : nothing
 
 @headdispatch sequencespec(n::Integer,nmax) = SequenceN(posnegi(nmax,n))
 @headdispatch sequencespec(x::Mxpr{:UpTo},nmax) = SequenceUpToN(posnegi(nmax,n))
