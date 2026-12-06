@@ -446,6 +446,13 @@ function do_TimesBy1(mx,x,xval,val)
 end
 
 
+# Increment(c[2]), c[2] += 1, etc.: the lhs is a part (or another expression that Set accepts)
+@doap Increment(x::Mxpr) = (old = doeval(x); doeval(mxpr(:Set, x, mxpr(:Plus, old, 1))); old)
+@doap Decrement(x::Mxpr) = (old = doeval(x); doeval(mxpr(:Set, x, mxpr(:Plus, old, -1))); old)
+do_TimesBy(mx::Mxpr, x::Mxpr, val) = assignop(x, :Times, val)
+do_AddTo(mx::Mxpr, x::Mxpr, val) = assignop(x, :Plus, val)
+assignop(lhs, h, val) = doeval(mxpr(:Set, lhs, doeval(mxpr(h, doeval(lhs), val))))
+
 #### AddTo
 
 @sjdoc AddTo """

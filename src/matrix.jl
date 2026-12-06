@@ -236,6 +236,20 @@ Compute the trace of matrix `m`.
 end
 
 
+### Det
+
+@mkapprule Det :nargs => 1
+
+@sjdoc Det """
+    Det(m)
+
+the determinant of the square matrix `m`.
+"""
+@doap function Det(m::Mxpr{:List})
+    (listoflistsofsamelengthq(m) && length(m) == length(m[1])) || return mx
+    pytosj(sympy.Matrix(_sjtopy(m)).det())
+end
+
 ### Eigenvalues
 
 @mkapprule Eigenvalues :nargs => 1
