@@ -200,7 +200,7 @@ rather to the current value of `b` every time `a` is evaluated.
 
 # This is what Mma does.
 # When is this used ?
-function do_Set(mx::Mxpr{:Set}, lhs::SJSym)
+@headdispatch function do_Set(mx::Mxpr, lhs::SJSym)
     checkprotect(lhs)
     rhs = mxprcf(:Sequence)
     setsymval(lhs, rhs)
@@ -236,7 +236,7 @@ end
 # The only difference is whether we return the rhs.
 # But, to save the definitions to a file, we need to record whether we had set or setdelayed,
 # so we use setdelayedval
-function setdelayed(mx::Mxpr{:SetDelayed},lhs::SJSymbol, rhs)
+@headdispatch function setdelayed(mx::Mxpr{:SetDelayed},lhs::SJSymbol, rhs)
     checkprotect(lhs)
     setsymval(lhs,rhs)   # Using this works just as well. But, for printing, we don't whether Set or SetDelayed
     setdefinition(lhs, mx)
@@ -244,7 +244,7 @@ function setdelayed(mx::Mxpr{:SetDelayed},lhs::SJSymbol, rhs)
     Null
 end
 
-#function do_Set(mx::Mxpr{:Set}, lhs::SJSymbol, rhs)
+#function do_Set(mx::Mxpr, lhs::SJSymbol, rhs)
 @doap function Set(lhs::SJSymbol, rhs)
     checkprotect(lhs)
     setsymval(lhs,rhs)
@@ -255,7 +255,7 @@ end
 
 # Create DownValue. "function" definition
 # eg f(x_) := x  defines a DownValue for the SJSym f
-function setdelayed(mx,lhs::Mxpr, rhs)
+@headdispatch function setdelayed(mx,lhs::Mxpr, rhs)
     checkprotect(lhs)
     rule = mxpr(:RuleDelayed,mxpr(:HoldPattern,lhs),rhs)
     h = mhead(lhs)
@@ -265,7 +265,7 @@ function setdelayed(mx,lhs::Mxpr, rhs)
     Null
 end
 
-function do_Set(mx::Mxpr{:Set},lhs::Mxpr{:Part}, rhs::Mxpr{:Module})
+@headdispatch function do_Set(mx::Mxpr,lhs::Mxpr{:Part}, rhs::Mxpr{:Module})
     symerror("$mx is not implemented")
 end
 
@@ -275,7 +275,7 @@ end
 @doap function Set(lhs::Mxpr{:Part}, rhs)
     ex0 = meval(expr(lhs))  # evaluate once, eg, to get expr from symbol.
     tinds = indices(lhs)
-    if isa(tinds[1],Mxpr{:Sequence}) ## is this the correct place to unwrap the Sequence ?
+    if is_Mxpr(tinds[1], :Sequence) ## is this the correct place to unwrap the Sequence ?
         tinds[1] = margs(tinds[1])
     end
     inds = map(doeval,tinds)
@@ -305,7 +305,7 @@ end
 end
 
 # Optimize a bit. Localize variables once, not every time pattern is evaluated
-setdelayed(mx,lhs::Mxpr, rhs::Mxpr{:Module}) = setdelayed(mx,lhs,localize_module!(rhs))
+@headdispatch setdelayed(mx,lhs::Mxpr, rhs::Mxpr{:Module}) = setdelayed(mx,lhs,localize_module!(rhs))
 
 @doap Set(lhs::Mxpr, rhs::Mxpr{:Module}) = do_Set(mx,lhs,localize_module!(rhs))
 
@@ -371,7 +371,7 @@ faster than `a = a * b` for numbers.
 
 @mkapprule TimesBy :nargs => 2
 
-function do_TimesBy(mx::Mxpr{:TimesBy}, x::SJSym,val)
+function do_TimesBy(mx::Mxpr, x::SJSym,val)
     @checkunbound(mx,x,xval)
     do_TimesBy1(mx,x,xval,val)
 end
@@ -398,7 +398,7 @@ faster than `a = a + b` for numbers.
 
 @mkapprule AddTo :nargs => 2
 
-function do_AddTo(mx::Mxpr{:AddTo},x::SJSym,val)
+function do_AddTo(mx::Mxpr,x::SJSym,val)
     @checkunbound(mx,x,xval)
     do_AddTo1(mx,x,xval,val)
 end
@@ -485,21 +485,21 @@ function upset(mx,lhs::Mxpr, rhs)
     return rhs
 end
 
-function _upset_one(mx,m::SJSym,rule)
+@headdispatch function _upset_one(mx,m::SJSym,rule)
     warncheckprotect(m)
     set_upvalue(mx, m,rule)
 end
 
-_upset_one(mx,m::Mxpr,rule) = _upset_one(mx,mhead(m),rule)
+@headdispatch _upset_one(mx,m::Mxpr,rule) = _upset_one(mx,mhead(m),rule)
 
 # A pattern argument: attach the rule to `g` in `x_g`, and to nothing for `x_`, as Mma does.
-_upset_one(mx,m::Union{Mxpr{:Pattern},Mxpr{:PatternTest},Mxpr{:Condition},Mxpr{:HoldPattern}},rule) =
-    length(m) > 0 ? _upset_one(mx, m[length(m) == 2 && isa(m, Mxpr{:Pattern}) ? 2 : 1], rule) : nothing
-_upset_one(mx,m::Union{Mxpr{:Blank},Mxpr{:BlankSequence},Mxpr{:BlankNullSequence}},rule) =
+@headdispatch _upset_one(mx,m::Union{Mxpr{:Pattern},Mxpr{:PatternTest},Mxpr{:Condition},Mxpr{:HoldPattern}},rule) =
+    length(m) > 0 ? _upset_one(mx, m[length(m) == 2 && is_Mxpr(m, :Pattern) ? 2 : 1], rule) : nothing
+@headdispatch _upset_one(mx,m::Union{Mxpr{:Blank},Mxpr{:BlankSequence},Mxpr{:BlankNullSequence}},rule) =
     length(m) == 1 ? _upset_one(mx, m[1], rule) : nothing
-_upset_one(mx,m::Union{Mxpr{:Alternatives},Mxpr{:Optional},Mxpr{:Repeated},Mxpr{:Except}},rule) = nothing
+@headdispatch _upset_one(mx,m::Union{Mxpr{:Alternatives},Mxpr{:Optional},Mxpr{:Repeated},Mxpr{:Except}},rule) = nothing
 
-_upset_one(args...) = nothing
+@headdispatch _upset_one(args...) = nothing
 
 function _upset(mx,lhs::Mxpr, rhs)
     rule = mxpr(:RuleDelayed,mxpr(:HoldPattern,lhs),rhs)
@@ -517,7 +517,7 @@ end
 
 # unsetfixed allows f(3) to return 9, rather than 3^2 with f(x_) = x^2
 # Not sure if this is the correct solution
-function do_Set(mx::Mxpr{:Set}, lhs::Mxpr, rhs)
+@headdispatch function do_Set(mx::Mxpr, lhs::Mxpr, rhs)
     checkprotect(lhs)
     unsetfixed(rhs)
     # Next line. We don't want to evaluate lhs, it might have a value

@@ -23,10 +23,10 @@
 
 # Flatten one level only
 function flatten(@nospecialize(mx))
-    T = typeof(mx)
+    h = mhead(mx)
     needsflat::Bool = false
     for x in margs(mx)
-        if isa(x,T)
+        if is_Mxpr(x) && mhead(x) == h
             needsflat = true
             break
         end
@@ -34,7 +34,7 @@ function flatten(@nospecialize(mx))
     needsflat == false && return mx
     na = newargs()
     for x in margs(mx)
-        if isa(x,T)
+        if is_Mxpr(x) && mhead(x) == h
             for y in margs(x)
                 push!(na,y)
             end
@@ -46,13 +46,14 @@ function flatten(@nospecialize(mx))
 end
 
 # Flatten one level only if the argument has the Flat attribute
-maybeflatten(mx::FlatT) = flatten(mx)
-maybeflatten(x) = x
+@headdispatch maybeflatten(mx::FlatT) = flatten(mx)
+@headdispatch maybeflatten(x) = x
 # Flatten to all levels
-function flatten_recursive(mx::T) where T
+function flatten_recursive(mx)
+    h = mhead(mx)
     needsflat::Bool = false
     for x in margs(mx)
-        if isa(x,T)
+        if is_Mxpr(x) && mhead(x) == h
             needsflat = true
             break
         end
@@ -60,7 +61,7 @@ function flatten_recursive(mx::T) where T
     needsflat == false && return mx
     na = newargs()
     for x in margs(mx)
-        if isa(x,T)
+        if is_Mxpr(x) && mhead(x) == h
             for y in margs(flatten_recursive(x))
                 push!(na,y)
             end
@@ -78,8 +79,8 @@ mutable struct FlattenData
 end
 
 # Flatten from level 1 to level n
-function flatten_recursive(mx::Mxpr{T}, n::Integer) where T
-    d = FlattenData(1,n,T)
+function flatten_recursive(mx::Mxpr, n::Integer)
+    d = FlattenData(1,n,mx.head)
     _flatten_recursive(mx,d)
 end
 

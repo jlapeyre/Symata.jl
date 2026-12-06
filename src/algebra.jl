@@ -23,9 +23,9 @@ end
 
 coefficient0(mx,expr,x::Number) = mx
 coefficient0(mx,expr,x) = coefficient(expr,x)
-coefficient(expr::TimesT, x) = coefficient_times(expr,[x])
+@headdispatch coefficient(expr::TimesT, x) = coefficient_times(expr,[x])
 
-function coefficient(expr::TimesT, x::TimesT)
+@headdispatch function coefficient(expr::TimesT, x::TimesT)
     if isa(x[1],Number)
         fac = x[1]
         res = coefficient_times(expr,margs(x)[2:end])
@@ -36,7 +36,7 @@ function coefficient(expr::TimesT, x::TimesT)
     end
 end
 
-function coefficient_times(expr::TimesT, coll)
+function coefficient_times(expr::Mxpr, coll)
     expr == coll && return 1
     posns = Symata.oldfindin(expr, coll)
     isempty(posns) && return 0
@@ -46,10 +46,10 @@ function coefficient_times(expr::TimesT, coll)
     mxpra(mhead(expr), nargs)
 end
 
-coefficient(expr,x) = x == expr ? 1 : 0
-coefficient(expr::PlusT,x::PlusT) = x == expr ? 1 : 0
+@headdispatch coefficient(expr,x) = x == expr ? 1 : 0
+@headdispatch coefficient(expr::PlusT,x::PlusT) = x == expr ? 1 : 0
 
-function coefficient(expr::PlusT, x)
+@headdispatch function coefficient(expr::PlusT, x)
     nargs = newargs()
     for term in expr
         res = coefficient(term,x)
@@ -72,12 +72,12 @@ coefficient_free(mx,expr,x) = coefficient_free1(expr,x)
 ## 3. Check out same commit. Compiling causes segfault.
 ## Just adding these comments caused the compilation to succeed.
 ## Adding the previous line "Just..." now causes compilation to fail
-function coefficient_free1(expr,x)
+@headdispatch function coefficient_free1(expr,x)
     return (freeq(expr,x) && freeq(expr, MPower(x,MBlank())))  ? expr : 0  # this works fine, as well
 #    return (freeq(expr,x) && freeq(expr, @extomx( $x^_ ))) ? expr : 0   # This is too temperamental
 end
 
-function coefficient_free1(expr::PlusT,x)
+@headdispatch function coefficient_free1(expr::PlusT,x)
     nargs = newargs()
     for term in expr
         res = coefficient_free1(term,x)

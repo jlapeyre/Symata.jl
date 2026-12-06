@@ -209,18 +209,18 @@ const comparison_negations  = Dict(
                                :!=  =>  :(==)
                                )
 
-function do_Not(mx::Mxpr{:Not},  ex::Mxpr{:Comparison})
+@headdispatch function do_Not(mx::Mxpr,  ex::Mxpr{:Comparison})
     length(ex) == 3 && return mxpr(:Comparison, ex[1], comparison_negations[ex[2]], ex[3])
     return mx
 end
 
 for (a,b) in ( (:Less, :GreaterEqual), (:Greater, :LessEqual), (:Equal, :Unequal) )
     @eval begin
-        function do_Not(mx::Mxpr{:Not}, ex::Mxpr{$(QuoteNode(a))})
+        @headdispatch function do_Not(mx::Mxpr, ex::Mxpr{$(QuoteNode(a))})
             length(ex) == 2 && return mxpr($(QuoteNode(b)), ex[1], ex[2])
             return mx
         end
-        function do_Not(mx::Mxpr{:Not}, ex::Mxpr{$(QuoteNode(b))})
+        @headdispatch function do_Not(mx::Mxpr, ex::Mxpr{$(QuoteNode(b))})
             length(ex) == 2 && return mxpr($(QuoteNode(a)), ex[1], ex[2])
             return mx
         end
@@ -268,7 +268,7 @@ end
 # But, Mma  does this a < b < c,  ie. does not always return conjunctions.
 # This always returns conjunctions if more than one comparison remains
 # after removing true comparisons.
-function do_Comparison(mx::Mxpr{:Comparison},args...)
+function do_Comparison(mx::Mxpr,args...)
     len = length(args)
     nargs = newargs()
     for i in 2:2:len
@@ -297,7 +297,7 @@ function do_Comparison(mx::Mxpr{:Comparison},args...)
 end
 
 # This does:  1 < 2 < b  -->  1 < 2 < b
-function old_do_Comparison(mx::Mxpr{:Comparison},args...)
+function old_do_Comparison(mx::Mxpr,args...)
     len = length(args)
     for i in 2:2:len
         a = args[i-1]
@@ -310,11 +310,11 @@ function old_do_Comparison(mx::Mxpr{:Comparison},args...)
     return true
 end
 
-function do_Comparison(mx::Mxpr{:Comparison},a::T,comp::SJSym,b::V) where {T<:Number,V<:Number}
+function do_Comparison(mx::Mxpr,a::T,comp::SJSym,b::V) where {T<:Number,V<:Number}
     _do_Comparison(a,comp,b)
 end
 
-function _do_Comparison(a::T, comp::SJSym, b::V) where {T<:Number, V<:Number}
+@headdispatch function _do_Comparison(a::T, comp::SJSym, b::V) where {T<:Number, V<:Number}
     if comp == :<    # Test For loop shows this is much faster than evaling Expr
         return a < b
     elseif comp == :>
@@ -335,7 +335,7 @@ end
 
 ## FIXME Uh this is just copied from above. This is required to disambiguate
 # from the catchall below
-function _do_Comparison(a::T, comp::SJSym, b::T) where T<:Number
+@headdispatch function _do_Comparison(a::T, comp::SJSym, b::T) where T<:Number
     if comp == :<    # Test For loop shows this is much faster than evaling Expr
         return a < b
     elseif comp == :>
@@ -355,14 +355,14 @@ function _do_Comparison(a::T, comp::SJSym, b::T) where T<:Number
 end
 
 # This catches some cases
-function _do_Comparison(mx::Mxpr{:DirectedInfinity}, comp::SJSym, n::T) where T<: Number
+@headdispatch function _do_Comparison(mx::Mxpr{:DirectedInfinity}, comp::SJSym, n::T) where T<: Number
     comp == :(==) && return false
     comp == :(!=) && return true
     comp == :(===) && return false
     return nothing
 end
 
-function _do_Comparison(n::T, comp::SJSym, mx::Mxpr{:DirectedInfinity}) where T<: Number
+@headdispatch function _do_Comparison(n::T, comp::SJSym, mx::Mxpr{:DirectedInfinity}) where T<: Number
     comp == :(==) && return false
     comp == :(!=) && return true
     comp == :(===) && return false
@@ -370,14 +370,14 @@ function _do_Comparison(n::T, comp::SJSym, mx::Mxpr{:DirectedInfinity}) where T<
 end
 
 # FIXME. duplicated code. Maybe Symata needs its own Boolean type, one that is not <: Number
-function _do_Comparison(mx::Mxpr{:DirectedInfinity}, comp::SJSym, n::Bool)
+@headdispatch function _do_Comparison(mx::Mxpr{:DirectedInfinity}, comp::SJSym, n::Bool)
     comp == :(==) && return false
     comp == :(!=) && return true
     comp == :(===) && return false
     return nothing
 end
 
-function _do_Comparison(n::Bool, comp::SJSym, mx::Mxpr{:DirectedInfinity})
+@headdispatch function _do_Comparison(n::Bool, comp::SJSym, mx::Mxpr{:DirectedInfinity})
     comp == :(==) && return false
     comp == :(!=) && return true
     comp == :(===) && return false
@@ -387,7 +387,7 @@ end
 
 # a == a  --> True, etc.  for unbound a
 #function _do_Comparison{T<:Union{Mxpr,SJSym,AbstractString,DataType}}(a::T,comp::SJSym,b::T)
-function _do_Comparison(a::T,comp::SJSym,b::V) where {T<:Union{Mxpr,SJSym,AbstractString,DataType}, V<:Union{Mxpr,SJSym,AbstractString,DataType}}
+@headdispatch function _do_Comparison(a::T,comp::SJSym,b::V) where {T<:Union{Mxpr,SJSym,AbstractString,DataType}, V<:Union{Mxpr,SJSym,AbstractString,DataType}}
     if comp == :(==)
         res = a == b
         res && return res
@@ -407,7 +407,7 @@ function _do_Comparison(a::T,comp::SJSym,b::V) where {T<:Union{Mxpr,SJSym,Abstra
 end
 
 # TODO: Try to find why the Unions don't work and condense these methods
-function _do_Comparison(a::Mxpr,comp::SJSym,b::Mxpr)
+@headdispatch function _do_Comparison(a::Mxpr,comp::SJSym,b::Mxpr)
     if comp == :(==)
         res = a == b
         res && return res
@@ -420,7 +420,7 @@ function _do_Comparison(a::Mxpr,comp::SJSym,b::Mxpr)
     return nothing
 end
 
-function _do_Comparison(a::Mxpr,comp::SJSym,b::SJSym)
+@headdispatch function _do_Comparison(a::Mxpr,comp::SJSym,b::SJSym)
     if comp == :(==)
         res = a == b
         res && return res
@@ -433,42 +433,42 @@ function _do_Comparison(a::Mxpr,comp::SJSym,b::SJSym)
     return nothing
 end
 
-_do_Comparison(a::SJSym, comp::SJSym, b::T) where {T<:SJReal} = nothing
-_do_Comparison(a::T, comp::SJSym, b::SJSym) where {T<:Union{Mxpr,AbstractString,DataType}} = nothing
+@headdispatch _do_Comparison(a::SJSym, comp::SJSym, b::T) where {T<:SJReal} = nothing
+@headdispatch _do_Comparison(a::T, comp::SJSym, b::SJSym) where {T<:Union{Mxpr,AbstractString,DataType}} = nothing
 
-function _do_Comparison(a::T, comp::SJSym, b::Mxpr) where T<:SJReal
+@headdispatch function _do_Comparison(a::T, comp::SJSym, b::Mxpr) where T<:SJReal
     nothing
 end
 
-function _do_Comparison(a::Mxpr, comp::SJSym, b::T) where T<:SJReal
+@headdispatch function _do_Comparison(a::Mxpr, comp::SJSym, b::T) where T<:SJReal
     nothing
 end
 
-function _do_Comparison(a::T, comp::SJSym, b::Bool) where T<:Number
+@headdispatch function _do_Comparison(a::T, comp::SJSym, b::Bool) where T<:Number
     comp == :(==) && return false
     comp == :(!=) && return true
     comp == :(===) && return false
     return false
 end
 
-function _do_Comparison(a::Bool, comp::SJSym, b::Bool)
+@headdispatch function _do_Comparison(a::Bool, comp::SJSym, b::Bool)
     comp == :(==) && return a == b
     comp == :(!=) && return a != b
     comp == :(===) && return a == b
     return false
 end
 
-function _do_Comparison(a, comp::SJSym, b::Bool)
+@headdispatch function _do_Comparison(a, comp::SJSym, b::Bool)
     comp == :(==) && return false
     comp == :(!=) && return true
     comp == :(===) && return false
     return false
 end
 
-_do_Comparison(a::Qsym, comp::Symbol, b::Bool) = nothing
-_do_Comparison(a::Qsym, comp::SJSym, b::T) where {T<:Number} = nothing
+@headdispatch _do_Comparison(a::Qsym, comp::Symbol, b::Bool) = nothing
+@headdispatch _do_Comparison(a::Qsym, comp::SJSym, b::T) where {T<:Number} = nothing
 
-function _do_Comparison(a, comp::SJSym, b::T) where T<:Number
+@headdispatch function _do_Comparison(a, comp::SJSym, b::T) where T<:Number
     comp == :(==) && return false
     comp == :(!=) && return true
     comp == :(===) && return false
@@ -477,7 +477,7 @@ end
 
 # Note the asymmetry between this and previous method.
 # This one, at least, is correct. and catches 2 < b
-function _do_Comparison(a::T, comp::SJSym, b::SJSym) where T<:Number
+@headdispatch function _do_Comparison(a::T, comp::SJSym, b::SJSym) where T<:Number
     comp == :(==) && return false
     comp == :(!=) && return true
     comp == :(===) && return false
@@ -488,12 +488,12 @@ end
 # _do_Comparison{T<:Number, V<:Mxpr}(mx::V, comp::SJSym, n::T) = false
 
 # Fix bug in (a == b) != False in mxp_test.sj, and similar expressions
-function  _do_Comparison(mx::V, comp, n::T) where {T<:Bool, V<:Mxpr}
+@headdispatch function  _do_Comparison(mx::V, comp, n::T) where {T<:Bool, V<:Mxpr}
     comp == :(!=) && return true
     return false
 end
 
-function  _do_Comparison(mx::V, comp, n::T) where {T<:Number, V<:Mxpr}
+@headdispatch function  _do_Comparison(mx::V, comp, n::T) where {T<:Number, V<:Mxpr}
     if typeof(comp) != SJSym
         symerror("_do_Comparison: Comparing with $comp, of type ", typeof(comp))
     else
@@ -501,7 +501,7 @@ function  _do_Comparison(mx::V, comp, n::T) where {T<:Number, V<:Mxpr}
     end
 end
 
-_do_Comparison(a::Mxpr, comp::SJSym, b::String) = false
+@headdispatch _do_Comparison(a::Mxpr, comp::SJSym, b::String) = false
 
 # function _do_Comparison(a::Bool, comp::SJSym, b::Bool)
 #     comp == :(==) && return a == b
@@ -532,7 +532,7 @@ _do_Comparison(a::Mxpr, comp::SJSym, b::String) = false
 # Break them out into a function
 # NB. Mma leaves  a < a unevaluated.
 # This is probably good because a may be of a type for which there is no order
-function _do_Comparison(a::T, comp::SJSym, b::T) where T<:Qsym
+@headdispatch function _do_Comparison(a::T, comp::SJSym, b::T) where T<:Qsym
     (comp == :(==) || comp == :(>=) || comp == :(<=))  && return a == b ? true : nothing
     comp == :(!=) && return a == b ?  false : nothing
     comp == :(===) && return a == b
@@ -546,7 +546,7 @@ end
 #     return nothing
 # end
 
-function _do_Comparison(args...)
+@headdispatch function _do_Comparison(args...)
     symerror("No comparison for args ", args)
 end
 

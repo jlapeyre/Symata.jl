@@ -66,7 +66,7 @@ end
 function _separate_rules(args, kws; keylowercase=false)
     nargs = newargs()
     for i in 1:length(args)
-        if isa(args[i], Mxpr{:Rule})
+        if is_Mxpr(args[i], :Rule)
             length(args[i]) != 2 && error("Rule requires two arguments. " * length(args[i]) * " found.")
             k = translate_keyword(args[i][1])
             v = translate_keyword(args[i][2])

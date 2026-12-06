@@ -25,13 +25,13 @@
 # not traversed each time and replace new symbols on each call.
 # Or, push values onto a stack on entry and pop on exit.
 
-function localize_module!(mx::Mxpr{:Module})
+function localize_module!(mx::Mxpr)
     length(mx) != 2 && @error("Module: Module called with ", length(mx), " arguments, 2 arguments are expected")
     (locvars,body) = (mx[1],mx[2])
     (is_Mxpr(locvars) && symname(mhead(locvars)) == :List) ||
     symerror("Module: Local variable specification $locvars is not a list")
 #    body = is_Mxpr(body) && symname(mhead(body)) == :CompoundExpression ? body : mxpr(:CompoundExpression,Null,body)
-    body = isa(body,Mxpr{:CompoundExpression}) ? body : mxpr(:CompoundExpression,Null,body)
+    body = is_Mxpr(body, :CompoundExpression) ? body : mxpr(:CompoundExpression,Null,body)
     lvtab = Dict{Symbol,SJSym}()
     setlines = []
     for v in margs(locvars)
@@ -72,11 +72,11 @@ in the sense that nested calls to a Module are not supported.
 @mkapprule Module  :nargs => 1:2
 
 # The following two are called if Module occurs outside a Set expression
-function do_Module(mx::Mxpr{:Module}, vars::Mxpr{:List}, body::Mxpr{:CompoundExpression})
+@headdispatch function do_Module(mx::Mxpr, vars::Mxpr{:List}, body::Mxpr{:CompoundExpression})
     localize_module!(mx)
 end
 
-function do_Module(mx::Mxpr{:Module}, vars::Mxpr{:List}, body)
+@headdispatch function do_Module(mx::Mxpr, vars::Mxpr{:List}, body)
     localize_module!(mxprcf(:Module,vars,mxprcf(:CompoundExpression, body)))
 end
 

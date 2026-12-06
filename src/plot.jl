@@ -61,7 +61,7 @@ end
     (nonkeywords, keyword_dict) = separate_rules(mx)
     listargs = Any[]
     for arg in nonkeywords
-        if isa(arg, Mxpr{:List})
+        if is_Mxpr(arg, :List)
             a = margs(arg)
             na = [ x for x in a ]  # force Array of specific type. Eg. Any[cos, sin] fails.
             push!(listargs, na)

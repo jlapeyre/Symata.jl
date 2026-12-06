@@ -205,7 +205,8 @@ macro mkapprule(inargs...)
     if haskey(specs, :nodefault)
         defaultmethod = ""
     else
-        defaultmethod = :($fns($mxarg, args...) = $defmx)
+        defaultmethod = :($fns(mx::Mxpr, args...) = $defmx)
+        string(fns) in HEAD_DISPATCHED && (defaultmethod = headdispatch_def(defaultmethod))
     end
     if VERBOSE_DOAP
         verbosedoap = :(println($headstr))
@@ -224,7 +225,7 @@ end
 # We have to write functions do_Headname that handle various argument numbers and types via Julia's multiple dispatch.
 # doap macro writes a do_Headname rule (a function)
 # For example:
-#    do_Headname(mx::Mxpr{:Headname},x,y)
+#    do_Headname(mx::Mxpr,x,y)
 # handles expressions Headname(x,y)
 # To write this rule, you call doap like this
 # @doap function Headname(x,y)
@@ -260,7 +261,7 @@ end
 @doap function Headname{T<:SomeType}(x,y::T) = ...
 ```
 
-These macros write methods that look like this: `do_Headname(mx::Mxpr{:Headname},x,y) ...`
+These macros write methods that look like this: `do_Headname(mx::Mxpr,x,y) ...`
 Note that this means you must not make a conflicting definition or use of `mx` in the body of @doap.
 """
 macro olddoap(func)
@@ -302,7 +303,7 @@ macro doap(ex)
     dict = MacroTools.splitdef(ex)
     quotename = QuoteNode(dict[:name])
     dict[:name] = Symbol("do_", dict[:name])
-    pushfirst!(dict[:args], :(mx::Mxpr{$quotename}))
+    pushfirst!(dict[:args], :(mx::Mxpr))
     # The following broke mysteriously, with error message "dict undefined" in combinedef.
     # So, we follow MacroTools docs and construct the function by hand.
     # This is probably a Julia 1.7-dev bug. It may be fixed soon.
@@ -312,6 +313,7 @@ macro doap(ex)
                               $(dict[:kwargs]...))::$rtype where {$(dict[:whereparams]...)}
       $(dict[:body].args...)
       end)
+    string(dict[:name]) in HEAD_DISPATCHED && return esc(headdispatch_def(newfunc))
     return :(($(esc(newfunc))))
 end
 
@@ -326,7 +328,7 @@ apprules(x) = x
 # 165 ns instead of 15, Julia 1.13).
 function apply_builtin(@nospecialize(mx::Mxpr))
     h = mx.head
-    h isa Symbol || return do_GenHead(mx, h)     # only Mxpr{GenHead} has a non-symbol head
+    h isa Symbol || return do_GenHead(mx, h)
     f = get(BUILTIN_RULES, h, nothing)
     f === nothing ? mx : f(mx)
 end
@@ -347,13 +349,13 @@ Out(2) = [f(x),f(y),f(z)]
 "Currying" was added to Mma in 2014
 """ currying
 
-do_GenHead(mx,h) = mx
+@headdispatch do_GenHead(mx,h) = mx
 
 # Head is a Julia function. Apply it to the arguments
 # We use invokelatest always, which is very slow.
 # NOTE: In the case of Functions, mx.head == f
 # So, f is redundant.
-function do_GenHead(mx, f::Function)
+@headdispatch function do_GenHead(mx, f::Function)
     return Base.invokelatest(mx.head, margs(mx)...)
 #    return (mx.head)(margs(mx)...)  # causes function too new error
 end
@@ -367,14 +369,18 @@ end
 #     mxpr(mhead(head),margs(head)...,copy(margs(mx))...)
 # end
 
+# `do_X(mx, arg1) = mx`, through @headdispatch if do_X is in HEAD_DISPATCHED.
+function _curry_default(doname)
+    def = :(($doname)(mx, arg1) = mx)
+    string(doname) in HEAD_DISPATCHED ? headdispatch_def(def) : def
+end
+
 macro curry_first(fname)
     doname = Symbol("do_", string(fname))
     qname = QuoteNode(fname)
     esc(quote
-        function ($(doname))(mx,arg1)
-            mx
-        end
-        function do_GenHead(mx,head::Mxpr{$(qname)})
+        $(_curry_default(doname))
+        @headdispatch function do_GenHead(mx,head::Mxpr{$(qname)})
             mxpr(mhead(head),margs(head)...,copy(margs(mx))...)
         end
     end)
@@ -384,10 +390,8 @@ macro curry_second(fname)
     doname = Symbol("do_", string(fname))
     qname = QuoteNode(fname)
     esc(quote
-        function ($(doname))(mx,arg1)
-            mx
-        end
-        function do_GenHead(mx,head::Mxpr{$(qname)})
+        $(_curry_default(doname))
+        @headdispatch function do_GenHead(mx,head::Mxpr{$(qname)})
             args = copy(margs(mx))
             mxpr(mhead(head),args[1],margs(head)...,args[2:end]...)
         end
@@ -398,10 +402,8 @@ macro curry_last(fname)
     doname = Symbol("do_", string(fname))
     qname = QuoteNode(fname)
     esc(quote
-        function ($(doname))(mx,arg1)
-            mx
-        end
-        function do_GenHead(mx,head::Mxpr{$(qname)})
+        $(_curry_default(doname))
+        @headdispatch function do_GenHead(mx,head::Mxpr{$(qname)})
             mxpr(mhead(head),copy(margs(mx))...,margs(head)...)
         end
     end)
@@ -411,10 +413,8 @@ macro curry_split(fname)
     doname = Symbol("do_", string(fname))
     qname = QuoteNode(fname)
     esc(quote
-        function ($(doname))(mx,arg1)
-            mx
-        end
-        function do_GenHead(mx,head::Mxpr{$(qname)})
+        $(_curry_default(doname))
+        @headdispatch function do_GenHead(mx,head::Mxpr{$(qname)})
             mxpr(mhead(head),margs(head)[1],copy(margs(mx))...,margs(head)[2])
         end
     end)

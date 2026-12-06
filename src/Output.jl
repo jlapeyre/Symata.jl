@@ -6,13 +6,13 @@ for use at the REPL, and for other purposes, such as writing to files.
 """
 module SymataIO
 
-import Symata: Mxpr, SJSym, SSJSym, ListT, TimesT, PowerT,
+import Symata: Mxpr, SJSym, SSJSym, is_Mxpr,
        getsym, symname, mhead, margs,  getoptype, mtojsym, newargs, mapmargs,
        mxpr, mxprcf, Infinity, getkerneloptions, unicode_output, Qsym,
        CurrentContext, wrapout, using_unicode_output, comparison_translation,
        symnumerator, symdenominator, FormatJL
 
-import Symata: print_with_function_to_string
+import Symata: print_with_function_to_string, @headdispatch
 
 const infix_with_space = Dict( :&& => true , :|| => true, :| => true)
 
@@ -82,7 +82,7 @@ fullform(x) = fullform(stdout, x, juliafullformdata)
 mmafullform(io::IO, x) = fullform(io, x, mmafullformdata)
 mmafullform(x) = mmafullform(stdout, x)
 
-function Base.show(io::IO, mx::Mxpr{:FullForm})
+@headdispatch function Base.show(io::IO, mx::Mxpr{:FullForm})
     fullform(io, mx[1], juliafullformdata)
 end
 
@@ -262,7 +262,7 @@ function show_rational(io::IO, x::Rational)
 end
 
 # Yes, it is REPL.REPLCompletions.latex_symbols
-function Base.show(io::IO, x::Mxpr{:Subscript})
+@headdispatch function Base.show(io::IO, x::Mxpr{:Subscript})
     if using_unicode_output()
         try
             s1 = string(x[1].x) # unwrap symbol
@@ -321,7 +321,7 @@ function show_complexrational(io::IO, z::Complex{Rational{T}}) where T<:Integer
     end
 end
 
-function  Base.show(io::IO, mx::Mxpr{:DirectedInfinity})
+@headdispatch function  Base.show(io::IO, mx::Mxpr{:DirectedInfinity})
     if length(mx) == 0
         show_symbol(io, :ComplexInfinity)
     elseif mx[1] == 1
@@ -346,11 +346,11 @@ end
 
 # For Holdform, arguments are not evaluated, as in Hold.
 # But, in addition, Holdform is not printed.
-function Base.show(io::IO, s::Mxpr{:HoldForm})
+@headdispatch function Base.show(io::IO, s::Mxpr{:HoldForm})
     Base.show(io,s[1])
 end
 
-function Base.show(io::IO, s::Mxpr)
+@headdispatch function Base.show(io::IO, s::Mxpr)
     if getoptype(mhead(s)) == :binary
         return show_binary(io,s)
     elseif getoptype(mhead(s)) == :infix
@@ -359,7 +359,7 @@ function Base.show(io::IO, s::Mxpr)
     show_prefix_function(io,s)
 end
 
-function Base.show(io::IO, mx::Mxpr{:Comparison})
+@headdispatch function Base.show(io::IO, mx::Mxpr{:Comparison})
     args = margs(mx)
     for i in 1:length(args)-1
         Base.show(io, outsym(args[i]))
@@ -370,7 +370,7 @@ end
 
 
 function show_prefix_function(io::IO, mx::Mxpr)
-    if ! isa(mx,ListT)
+    if ! is_Mxpr(mx, :List)
         mh = mhead(mx)
         wantparen::Bool = false
         if isa(mh,Mxpr)
@@ -427,7 +427,7 @@ function show_binary(io::IO, mx::Mxpr)
     end
 end
 
-function Base.show(io::IO, mx::Mxpr{:Part})
+@headdispatch function Base.show(io::IO, mx::Mxpr{:Part})
     args = margs(mx)
     Base.show(io,args[1])
     print(io,"[")
@@ -440,7 +440,7 @@ function Base.show(io::IO, mx::Mxpr{:Part})
 end
 
 # unary minus
-function Base.show(io::IO, mx::Mxpr{:Minus})
+@headdispatch function Base.show(io::IO, mx::Mxpr{:Minus})
     arg = mx.args[1]
     if isa(arg,Number) || isa(arg,SJSym)
         print(io,"-")
@@ -452,18 +452,18 @@ function Base.show(io::IO, mx::Mxpr{:Minus})
     end
 end
 
-function Base.show(io::IO, mx::Mxpr{:Plus})
+@headdispatch function Base.show(io::IO, mx::Mxpr{:Plus})
     args = margs(mx)
     if length(args) < 1
         error("show: can't show Plus with no args.")
     end
     Base.show(io,args[1])
     for i in 2:length(args)
-        if isa(args[i],Mxpr{:Minus})
+        if is_Mxpr(args[i], :Minus)
             print(io, " - ")
             Base.show(io,(args[i]).args[1])
         else
-            if isa(args[i], TimesT) && typeof(args[i][1])  <:Union{AbstractFloat,Integer} && args[i][1] < 0
+            if is_Mxpr(args[i], :Times) && typeof(args[i][1])  <:Union{AbstractFloat,Integer} && args[i][1] < 0
                 show_infix(io, args[i], true)
             else
                 print(io, " + ")
@@ -485,7 +485,7 @@ function show_infix(io::IO, mx::Mxpr, spaceminus::Bool)
     # so we can copy output to input.
 #    if mhead(mx) == :Times sepsym = " " end # not a sym. Maybe we should make them all strings
     startind = 1
-    if isa(mx,TimesT) && ! isempty(args)
+    if is_Mxpr(mx, :Times) && ! isempty(args)
         a1 = args[1]
         if a1 == -1
             print(io, spaceminus ? " - " : "-")
@@ -497,7 +497,7 @@ function show_infix(io::IO, mx::Mxpr, spaceminus::Bool)
                 print(io, a1)
             end
             # Juxtaposition only for symbols: 2x, but 2*3^(1/2)
-            if length(args) > 1 && isa(args[2],Union{Number,PowerT})
+            if length(args) > 1 && (isa(args[2], Number) || is_Mxpr(args[2], :Power))
                 print(io, spc, sepsym, spc)
             end
             startind = 2
@@ -531,30 +531,30 @@ function show_infix(io::IO, mx::Mxpr, spaceminus::Bool)
     end
 end
 
-function Base.show(io::IO, mx::Mxpr{:Blank})
+@headdispatch function Base.show(io::IO, mx::Mxpr{:Blank})
     print(io,"_")
     if length(mx) > 0
         Base.show(io,mx[1])
     end
 end
 
-function Base.show(io::IO, mx::Mxpr{:BlankSequence})
+@headdispatch function Base.show(io::IO, mx::Mxpr{:BlankSequence})
     print(io,"__")
     if length(mx) > 0
         Base.show(io,mx[1])
     end
 end
 
-function Base.show(io::IO, mx::Mxpr{:BlankNullSequence})
+@headdispatch function Base.show(io::IO, mx::Mxpr{:BlankNullSequence})
     print(io,"___")
     if length(mx) > 0
         Base.show(io,mx[1])
     end
 end
 
-function Base.show(io::IO, mx::Mxpr{:Pattern})
+@headdispatch function Base.show(io::IO, mx::Mxpr{:Pattern})
     Base.show(io,mx[1])
-    if isa(mx[2],Mxpr{:Blank})
+    if is_Mxpr(mx[2], :Blank)
         Base.show(io,mx[2])
     else
         print(io,"::(")
@@ -563,7 +563,7 @@ function Base.show(io::IO, mx::Mxpr{:Pattern})
     end
 end
 
-function Base.show(io::IO, mx::Mxpr{:Element})
+@headdispatch function Base.show(io::IO, mx::Mxpr{:Element})
     if using_unicode_output()
         show_binary(io,mx)
     else

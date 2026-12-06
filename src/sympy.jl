@@ -663,7 +663,7 @@ function sjtopy(args...)
     (res...,)
 end
 
-function _sjtopy(z::Complex)
+@headdispatch function _sjtopy(z::Complex)
     @sjdebug(3,"complex ", z)
     if real(z) == 0
         res = mxpr(:Times, :I, imag(z))
@@ -674,13 +674,13 @@ function _sjtopy(z::Complex)
 end
 
 ## FIXME: this can probably be simplified, but we we would need to test it.
-function _sjtopy(mx::Mxpr{:List})
+@headdispatch function _sjtopy(mx::Mxpr{:List})
     @sjdebug(3,"List ", mx)
     return pylist(_sjtopy(x) for x in mx.args)
 end
 
 # For now all infinities are mapped to one of two infinities
-function _sjtopy(mx::Mxpr{:DirectedInfinity})
+@headdispatch function _sjtopy(mx::Mxpr{:DirectedInfinity})
     @sjdebug(3,"Infinity ", mx)
     if mx == ComplexInfinity
         sympy.zoo
@@ -695,7 +695,7 @@ end
 
 ### Equal
 
-function _sjtopy(mx::Mxpr{:Equal})
+@headdispatch function _sjtopy(mx::Mxpr{:Equal})
     if length(mx) == 2
         sympy.Eq(_sjtopy(mx[1]),_sjtopy(mx[2]))
     else
@@ -705,7 +705,7 @@ end
 
 ### Part  (defined in parts.jl)
 
-function get_part_one_ind(pyobj::Py, ind)
+@headdispatch function get_part_one_ind(pyobj::Py, ind)
     if pyhead(pyobj) == :Tuple
         return pyany(pyobj[ind - 1])  # Python indices start at 0
     end
@@ -777,10 +777,10 @@ end
 
 ### HypergeometricPFQ
 
-do_HypergeometricPFQ(mx::Mxpr{:HypergeometricPFQ}, p::Mxpr{:List}, q::Mxpr{:List}, z::W) where {W<:AbstractFloat} =
+@headdispatch do_HypergeometricPFQ(mx::Mxpr, p::Mxpr{:List}, q::Mxpr{:List}, z::W) where {W<:AbstractFloat} =
     eval_hypergeometric(mx,p,q,z)
 
-do_HypergeometricPFQ(mx::Mxpr{:HypergeometricPFQ}, p::Mxpr{:List}, q::Mxpr{:List}, z::Complex{W}) where {W<:AbstractFloat} =
+@headdispatch do_HypergeometricPFQ(mx::Mxpr, p::Mxpr{:List}, q::Mxpr{:List}, z::Complex{W}) where {W<:AbstractFloat} =
     eval_hypergeometric(mx,p,q,z)
 
 function eval_hypergeometric(mx, p, q, z)
@@ -804,7 +804,7 @@ end
 Meijer G function.
 """
 
-function do_MeijerG(mx::Mxpr{:MeijerG}, p::Mxpr{:List}, q::Mxpr{:List}, z)
+@headdispatch function do_MeijerG(mx::Mxpr, p::Mxpr{:List}, q::Mxpr{:List}, z)
     mxc = copy(mx)
     mxc[1] = (p[1],p[2])
     mxc[2] = (q[1],q[2])
@@ -819,7 +819,7 @@ function do_MeijerG(mx::Mxpr{:MeijerG}, p::Mxpr{:List}, q::Mxpr{:List}, z)
     end
 end
 
-function _sjtopy(mx::Mxpr{:MeijerG})
+@headdispatch function _sjtopy(mx::Mxpr{:MeijerG})
     @sjdebug(3,"MeijerG ", mx)
     pyhead = mx_to_py_dict[mhead(mx)]
     p = mx[1]
@@ -828,10 +828,10 @@ function _sjtopy(mx::Mxpr{:MeijerG})
     pyhead((_sjtopy(p[1]), _sjtopy(p[2])), (_sjtopy(q[1]), _sjtopy(q[2])), _sjtopy(z))
 end
 
-do_MeijerG(mx::Mxpr{:MeijerG}, p::Mxpr{:List}, q::Mxpr{:List}, z::W) where {W<:AbstractFloat} =
+@headdispatch do_MeijerG(mx::Mxpr, p::Mxpr{:List}, q::Mxpr{:List}, z::W) where {W<:AbstractFloat} =
     eval_meijerg(mx,p,q,z)
 
-do_MeijerG(mx::Mxpr{:MeijerG}, p::Mxpr{:List}, q::Mxpr{:List}, z::Complex{W}) where {W<:AbstractFloat} =
+@headdispatch do_MeijerG(mx::Mxpr, p::Mxpr{:List}, q::Mxpr{:List}, z::Complex{W}) where {W<:AbstractFloat} =
     eval_meijerg(mx,p,q,z)
 
 function eval_meijerg(mx, p, q, z)
@@ -850,14 +850,14 @@ end
 
 #### Tuple
 
-function _sjtopy(t::Tuple)
+@headdispatch function _sjtopy(t::Tuple)
     @sjdebug(3,"Tuple ", t)
     (map(_sjtopy,t)...,)
 end
 
 
 ## Sympy functions are called here.
-function _sjtopy(mx::Mxpr)
+@headdispatch function _sjtopy(mx::Mxpr)
     @sjdebug(3,"Mxpr ", mx)
     if mhead(mx) in keys(mx_to_py_dict)
         @sjdebug(1,"In mx_to_py_dict ", mx, " pyhead ", mx_to_py_dict[mhead(mx)] )
@@ -877,7 +877,7 @@ end
 
 # mx is a julia Symbol.
 # We create a sympy symbol, unless it has already been created
-function _sjtopy(mx::Symbol)
+@headdispatch function _sjtopy(mx::Symbol)
     @sjdebug(3,"Symbol ", mx)
     if haskey(mx_to_py_dict,mx)
         @sjdebug(1,"In mx_to_py_dixt ", mx)
@@ -953,23 +953,23 @@ end
 
 @doap Min() = Infinity
 
-_sjtopy(mx::Rational{T}) where {T<:Integer} = sympy.Rational(numerator(mx),denominator(mx))
+@headdispatch _sjtopy(mx::Rational{T}) where {T<:Integer} = sympy.Rational(numerator(mx),denominator(mx))
 
-_sjtopy(mx::Number) = topy(mx)
+@headdispatch _sjtopy(mx::Number) = topy(mx)
 
-function _sjtopy(s::Qsym)
+@headdispatch function _sjtopy(s::Qsym)
     f = sympy.Function("_context")
     f(_sjtopy(s.context),_sjtopy(s.name))
 end
 
 # For our LaplaceTransform code, (etc.)
-_sjtopy(a::Array{T,1}) where {T} =  pylist(_sjtopy(x) for x in a)
-_sjtopy(expr::Py) = expr
-_sjtopy(x::AbstractString) =  x
+@headdispatch _sjtopy(a::Array{T,1}) where {T} =  pylist(_sjtopy(x) for x in a)
+@headdispatch _sjtopy(expr::Py) = expr
+@headdispatch _sjtopy(x::AbstractString) =  x
 
 # Default conversion. Don't error, but only warn. Then return x so that we
 # can capture and inspect it.
-function _sjtopy(x)
+@headdispatch function _sjtopy(x)
     @symwarn("sjtopy: Unable to convert $x from Symata to SymPy")
     return x
 end
@@ -1069,7 +1069,7 @@ end
 
 @mkapprule PyDoc :nargs => 1
 
-function do_PyDoc(mx::Mxpr{:PyDoc},sym)
+function do_PyDoc(mx::Mxpr,sym)
     try eval(Meta.parse("println(sympy.$(string(sym)).__doc__)"))
     catch
         Null

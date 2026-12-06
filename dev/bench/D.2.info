@@ -1,0 +1,6 @@
+commit bf9fa04
+date 2026-12-06
+time 1796576934
+subject Regenerate src/precompile.jl after D.2
+julia 1.13.4
+run 2026-12-06

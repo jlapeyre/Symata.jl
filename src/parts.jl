@@ -11,19 +11,19 @@ posnegi(x,a) = a
 
 # This *is* used. Eg 1[0] --> Integer
 # FIXME: throw Symata error, not Julia
-function get_part_one_ind(x, ind::Integer)
+@headdispatch function get_part_one_ind(x, ind::Integer)
     ind != 0 && throw(BoundsError("part specification $ind is longer than the depth of the object."))
     return head(x)
 end
 
-function get_part_one_ind(texpr::V,ind::Integer) where V<:Union{Mxpr,Array}
+@headdispatch function get_part_one_ind(texpr::V,ind::Integer) where V<:Union{Mxpr,Array}
     ind = posnegi(texpr,ind)
     texpr = ind == 0 ? mhead(texpr) : texpr[ind]
     return texpr
 end
-get_part_one_ind(texpr::Dict,tind) = texpr[tind]  # Part 0 can't return "Dict" because it could be a key.
-get_part_one_ind(texpr::Tuple,tind) = texpr[tind]
-function get_part_one_ind(texpr::Mxpr,tind::Mxpr{:Span})
+@headdispatch get_part_one_ind(texpr::Dict,tind) = texpr[tind]  # Part 0 can't return "Dict" because it could be a key.
+@headdispatch get_part_one_ind(texpr::Tuple,tind) = texpr[tind]
+@headdispatch function get_part_one_ind(texpr::Mxpr,tind::Mxpr{:Span})
     spanargs = margs(tind)
     lsp = length(spanargs)
     if lsp == 2
@@ -194,11 +194,8 @@ end
 ## setpart! is intended for dev code where negative indices won't appear. But, it is probably not
 ## necessary to have setpart!
 ##
-## A complication arises because the head (Head) of an Mxpr cannot be changed because the head is
-## also in the type Mxpr{sym}. If the head needs to be changed, a copy must be made. The exception
-## is if the head is not a symbol. In this case, the type is Mxpr{GenHead}. The head is always stored
-## in a field as well. It is possible, but undesirable for the type and field disagree.
-## This is why the previous level expression is stored in setpart2!
+## Changing the head (part 0) makes a new expression (mxprnewhead), which must be stored in the
+## expression one level up. This is why the previous level expression is stored in setpart2!
 function setpart2!(mx::Mxpr, val, inds...)
     ex = mx
     exlast = ex
@@ -377,7 +374,7 @@ operator form of `Extract`.
 
 @doap function Extract(expr, p::ListT)
     isa(p[1],Integer) && return expr[margs(p)...]
-    ! isa(p[1],ListT) && symerror("Extract: Bad part specification ", p)
+    ! is_Mxpr(p[1], :List) && symerror("Extract: Bad part specification ", p)
     nargs = newargs(length(p))
     for i in 1:length(p)
         nargs[i] = expr[margs(p[i])...]
@@ -387,7 +384,7 @@ end
 
 @doap function Extract(expr, p::ListT, h)
     isa(p[1],Integer) && return mxpr(h,expr[margs(p)...])
-    ! isa(p[1],ListT) && symerror("Extract: Bad part specification ", p)
+    ! is_Mxpr(p[1], :List) && symerror("Extract: Bad part specification ", p)
     nargs = newargs(length(p))
     for i in 1:length(p)
         nargs[i] = mxpr(h,expr[margs(p[i])...])
@@ -472,14 +469,14 @@ Define function `op(expr)` that returns `ReplaceAll(expr,rule)`.
     if listoflistsq(rs)
         maplist( r ->  _doreplaceall(mx,expr,r), rs)
     else
-        _doreplaceall(mx,expr,rs::Mxpr{:List})
+        _doreplaceall(mx,expr,rs::Mxpr)
     end
 end
 
-function _doreplaceall(mx,expr,rs::Mxpr{:List})
+function _doreplaceall(mx,expr,rs::Mxpr)
     rsa = Array{Any}(undef, 0)
     for i in 1:length(rs)
-        if isa(rs[i],Rules)
+        if is_Mxpr(rs[i], (:Rule, :RuleDelayed))
             push!(rsa, rs[i])
         else
             @symwarn("ReplaceAll expected Rule  got ", rs[i])
@@ -506,14 +503,14 @@ end
 perform `ReplaceAll(expr,rules)` repeatedly until `expr` no longer changes.
 """
 
-@doap ReplaceRepeated(expr,r::T; kws...) where {T<:Rules} = replacerepeated(expr,r; kws...)
+@doap ReplaceRepeated(expr,r::Rules; kws...) = replacerepeated(expr,r; kws...)
 
 ## FIXME: use get to get keywords
-#function do_ReplaceRepeated(mx::Mxpr{:ReplaceRepeated},expr,rs::Mxpr{:List}; kws...)
+#function do_ReplaceRepeated(mx::Mxpr,expr,rs::Mxpr{:List}; kws...)
 @doap function ReplaceRepeated(expr,rs::Mxpr{:List}; kws...)
     rsa = Array{Any}(undef, 0)
     for r in rs
-        if isa(r,Rules)
+        if is_Mxpr(r, (:Rule, :RuleDelayed))
             push!(rsa, r)
         else
             @symwarn("ReplaceRepeated expected Rule, got ", r)

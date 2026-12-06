@@ -183,7 +183,7 @@ end
 ### Tr
 
 # assumes we have a matrix
-matrixdims(m::ListT) = (length(m), length(m[1]))
+matrixdims(m::Mxpr) = (length(m), length(m[1]))
 
 @mkapprule Tr
 

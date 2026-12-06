@@ -177,7 +177,7 @@ function mpow(x,y)
 #    @show (x,y)
     _mpow(x,y)
 end
-function _mpow(x::Number, y::Number)
+@headdispatch function _mpow(x::Number, y::Number)
     try
         x^y
     catch e
@@ -193,7 +193,7 @@ function _ipow(x::Int, n::Int)
     _narrow(big(x)^n)
 end
 
-function _mpow(x::Rational,y::Integer)
+@headdispatch function _mpow(x::Rational,y::Integer)
     y == 0 && return 1
     x == 0 && return y > 0 ? 0 : ComplexInfinity
     if y < 0
@@ -207,34 +207,34 @@ function _mpow(x::Rational,y::Integer)
     end
     _ratsimp(_narrowbig(x^y))
 end
-function _mpow(x::Irrational, n::Number)
+@headdispatch function _mpow(x::Irrational, n::Number)
     n >= 0 && return x^n
     (x1,n1) = promote(x,n)
     x1^n1
 end
 
-_mpow(x,y) =  mxpr(:Power, x, y)
+@headdispatch _mpow(x,y) =  mxpr(:Power, x, y)
 
-function _mpow(x::Integer, y::V) where V<:AbstractFloat
+@headdispatch function _mpow(x::Integer, y::V) where V<:AbstractFloat
     x >= 0 && return convert(V,x)^y
     res = convert(Complex{V},x)^y
     imag(res) == 0 && return real(res)
     res
 end
 
-_mpow(x::Complex{T},y::V) where {T<:Integer,V<:AbstractFloat} = convert(Complex{V},x)^y
-_mpow(x::Integer, y::Integer) = y >= 0 ? _narrowbig(x^y) : x == 0 ? ComplexInfinity : _ratsimp(_narrowbig(1//(x^(-y))))
-function _mpow(x::Int, y::Int)
+@headdispatch _mpow(x::Complex{T},y::V) where {T<:Integer,V<:AbstractFloat} = convert(Complex{V},x)^y
+@headdispatch _mpow(x::Integer, y::Integer) = y >= 0 ? _narrowbig(x^y) : x == 0 ? ComplexInfinity : _ratsimp(_narrowbig(1//(x^(-y))))
+@headdispatch function _mpow(x::Int, y::Int)
     y >= 0 && return _ipow(x, y)
     x == 0 && return ComplexInfinity
     p = _ipow(x, -y)
     (p isa Int && p != typemin(Int)) ? _ratsimp(1//p) : _ratsimp(_narrow(1//big(p)))
 end
-_mpow(x::AbstractFloat, y::Integer) = y >= 0 ? x^y : x == 0 ? ComplexInfinity : x^y
-_mpow(x::Symata.Mxpr{:DirectedInfinity}, y::T) where {T<:Real} = y > 0 ? x : 0
-_mpow(x::Symata.Mxpr{:DirectedInfinity}, y::Complex{T}) where {T<:Real} = y.re > 0 ? x : 0
+@headdispatch _mpow(x::AbstractFloat, y::Integer) = y >= 0 ? x^y : x == 0 ? ComplexInfinity : x^y
+@headdispatch _mpow(x::Symata.Mxpr{:DirectedInfinity}, y::T) where {T<:Real} = y > 0 ? x : 0
+@headdispatch _mpow(x::Symata.Mxpr{:DirectedInfinity}, y::Complex{T}) where {T<:Real} = y.re > 0 ? x : 0
 # could be more efficient: cospi(exp) + im * sinpi(exp)
-_mpow(b::T,exp::V) where {T<:AbstractFloat,V<:Number} = b < 0 ? (cospi(exp) + im * sinpi(exp)) * abs(b)^exp : b^exp
+@headdispatch _mpow(b::T,exp::V) where {T<:AbstractFloat,V<:Number} = b < 0 ? (cospi(exp) + im * sinpi(exp)) * abs(b)^exp : b^exp
 
 # FIXME: This code and function do_Power{T<:Integer}(mx::Mxpr{:Power},b::T,e::Rational)
 # in apprules are in conflict.
@@ -243,7 +243,7 @@ _mpow(b::T,exp::V) where {T<:AbstractFloat,V<:Number} = b < 0 ? (cospi(exp) + im
 # We could research how to do this instead of rolling our own. But, this seems to
 # work.
 # function _mpow(x::T,y::Rational{V}) where {T<:Integer, V<:Integer}
-function _mpow(x::Integer, y::Rational{V}) where {V<:Integer}
+@headdispatch function _mpow(x::Integer, y::Rational{V}) where {V<:Integer}
     x == 1 && return x
     local gotneg::Bool
     if x < 0
@@ -306,7 +306,7 @@ end
 
 # The following expression will call this method:  (-27/64)^(2/3) == 9/16*((-1)^(2/3))
 # Also called by Norm([1,I/2])
-_mpow(x::Rational{T}, y::Rational{V}) where {T<:Integer, V<:Integer} =  mxpr(:Times,mpow(x.num,y), mxpr(:Power,mpow(x.den,y), -1))
+@headdispatch _mpow(x::Rational{T}, y::Rational{V}) where {T<:Integer, V<:Integer} =  mxpr(:Times,mpow(x.num,y), mxpr(:Power,mpow(x.den,y), -1))
 
 ### Code below handles z^n for z complex and n real.
 
@@ -317,7 +317,7 @@ _divide_pow(x::T,y::T) where {T<:Integer} = x//y
 _divide_pow(x::Complex{T},y::T) where {T<:Integer} = x//y
 _divide_pow(x::Complex{Rational{T}},y::Rational{T}) where {T<:Integer} = x//y
 
-_mpow(base::Complex{T}, expt::V) where {T<:Real,V<:Union{AbstractFloat, Integer}} = _cpow(base, expt)
+@headdispatch _mpow(base::Complex{T}, expt::V) where {T<:Real,V<:Union{AbstractFloat, Integer}} = _cpow(base, expt)
 function _cpow(base::Complex{T}, expt::V) where {T<:Real,V<:Union{AbstractFloat, Integer}}
     expt >= 0 && return base^expt
     if expt == -one(expt)
@@ -338,7 +338,7 @@ end
 
 # Complex{Int}^Int that may overflow is computed in BigInt. |z| <= |re| + |im| < 2^b, so the
 # parts of z^n are less than 2^(b*n). A negative power also computes abs2(z)^|n| < 2^(2*b*|n|).
-function _mpow(z::Complex{Int}, n::Int)
+@headdispatch function _mpow(z::Complex{Int}, n::Int)
     b = 64 - leading_zeros(Base.uabs(z.re) + Base.uabs(z.im))
     an = Base.uabs(n)
     (an <= 62 && (n < 0 ? 2 : 1) * b * an <= 62) && return _cpow(z, n)
@@ -346,7 +346,7 @@ function _mpow(z::Complex{Int}, n::Int)
 end
 
 # Complex{Rational{Int}} powers overflow easily and are rare: compute them in BigInt.
-_mpow(z::Complex{Rational{Int}}, n::Int) = _ratsimp(_narrow(_cpow(Complex{Rational{BigInt}}(z), n)))
+@headdispatch _mpow(z::Complex{Rational{Int}}, n::Int) = _ratsimp(_narrow(_cpow(Complex{Rational{BigInt}}(z), n)))
 
 #### mabs
 

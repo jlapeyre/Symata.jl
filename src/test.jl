@@ -106,10 +106,10 @@ Print each test before running it.
 # kws not yet implemented in @doap. Should be easy now that we use MacroTools
 #@doap Tests(;kws...) = run_testsuite(kws...)
 
-do_Tests(mx::Mxpr{:Tests};kws...) = run_testsuite()
+do_Tests(mx::Mxpr;kws...) = run_testsuite()
 
 ## TODO: need a way to assert type Bool
-function do_Tests(mx::Mxpr{:Tests}, s::String; PrintTests=false, LogFile=false)
+function do_Tests(mx::Mxpr, s::String; PrintTests=false, LogFile=false)
     test_type = PrintTests ? SymataPlainPrintTest() : SymataPlainTest()
     println("Running test $s")
     logfile = LogFile ? LogFile : ""  # currently not implemented
