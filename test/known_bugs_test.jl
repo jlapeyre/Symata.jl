@@ -28,12 +28,6 @@ sjtry(f, s) = try f(symparseeval(s)) catch; false end
     @test_broken sjtry(==(big(2)^100), "2^100")
     @test_broken sjtry(==(big(10)^19), "10^18 * 10")
 
-    # With is not implemented: its arguments are evaluated, so With([b = 2], b + 1) assigns b
-    # globally and returns With([2], 3).
-    @test_broken sjtry(==(3), "With([bkw = 2], bkw + 1)")
-    @test_broken sjtry(==(:bkw), "bkw")
-    symparseeval("ClearAll(bkw)")
-
     ## Rule order (dev/core.md, stage C.3). Not fixed by the reduced C.3.
 
     # Plus combines terms before user rules run, so a rule for Plus(u, u) never fires.

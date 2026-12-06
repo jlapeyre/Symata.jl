@@ -337,6 +337,9 @@ redesign.
   so.
 - `Function(x, body)(arg)` (function.jl): localize `x`, `setsymval` it to the argument (a global
   assignment), evaluate the body.
+- `With([x = v], body)` (module.jl) evaluates `v`, substitutes it for `x` in the held body
+  (not inside an inner `Function`, `Module` or `With` that binds `x`), and evaluates the result.
+  Nothing is assigned. `x := v` substitutes `v` unevaluated.
 - Iterators are scoped two different ways. `Table` saves the iterator symbol's value, assigns
   each value, and restores it (dynamic scope, like Mma's `Block`). `Do` renames the iterator to a
   new global symbol, substitutes it into a deep copy of the body, and deletes it afterwards
@@ -521,8 +524,9 @@ Found in a review on 2026-12-05; recorded in `test/known_bugs_test.jl`.
 - Integers overflow silently (`2^100` is `0`) unless `BigIntInput(True)`. An old design
   choice (Julia `Int` semantics). Mma promotes to bignums. Fix: overflow-checked arithmetic in
   `arithmetic.jl` and `sortorderless.jl` that promotes to `BigInt`.
-- `With` is not implemented. `With([b = 2], b + 1)` assigns `b` globally. Only `substcopy`
-  knows its form. `Block` is part of stage E.
+- `With` was not implemented: `With([b = 2], b + 1)` assigned `b` globally. Done (branch
+  `with`): it evaluates the values and substitutes them into the held body with the hygienic
+  `substcopy` used for rule right-hand sides (section 8). `Block` is part of stage E.
 
 ## File map
 
