@@ -318,6 +318,72 @@ function nestwhile(mx, f, x, test, mmin, m, maxit, n, islist)
     islist ? mxpra(:List, results) : results[end]
 end
 
+### Array
+
+@sjdoc Array """
+    Array(f, n)
+
+return the list `[f(1), ..., f(n)]`.
+
+    Array(f, n, r)
+
+return the list `[f(r), ..., f(r + n - 1)]`.
+
+    Array(f, n, [a, b])
+
+return a list of `n` elements `f(v)`, with `v` taking equally spaced values from `a` to `b`.
+
+    Array(f, [n1, n2, ...])
+
+return a nested list of dimensions `[n1, n2, ...]` with elements `f(i1, i2, ...)`. The third
+argument may be an origin `r` for all indices, or a list of origins or ranges `[a, b]`, one
+for each dimension.
+"""
+
+@mkapprule Array :nargs => 2:3
+
+# The values one index takes: from origin r, or n values from a to b.
+array_index_values(n, r::Integer) = Any[r + k for k in 0:n-1]
+function array_index_values(n, ab::Mxpr)
+    is_Mxpr(ab, :List) && length(ab) == 2 || return nothing
+    a, b = ab[1], ab[2]
+    n == 1 && return Any[a]
+    step = doeval(mxpr(:Times, mxpr(:Plus, b, mxpr(:Times, -1, a)), mxpr(:Power, n - 1, -1)))
+    Any[doeval(mxpr(:Plus, a, mxpr(:Times, k, step))) for k in 0:n-1]
+end
+array_index_values(n, x) = nothing
+
+array_dims(n::Integer) = n >= 0 ? [Int(n)] : nothing
+array_dims(l::Mxpr) =
+    is_Mxpr(l, :List) && all(x -> isa(x, Integer) && x >= 0, margs(l)) ? Int[margs(l)...] : nothing
+array_dims(x) = nothing
+
+@doap Array(f, dims) = do_Array(mx, f, dims, 1)
+
+@doap function Array(f, dims, origin)
+    ds = array_dims(dims)
+    ds === nothing && return mx
+    origins = if isa(dims, Integer) || ! is_Mxpr(origin, :List)
+        fill(origin, length(ds))
+    else
+        length(origin) == length(ds) || return mx
+        margs(origin)
+    end
+    vals = [array_index_values(ds[d], origins[d]) for d in eachindex(ds)]
+    any(isnothing, vals) && return mx
+    array_build(f, vals, 1, Vector{Any}(undef, length(ds)))
+end
+
+function array_build(f, vals, d, idx)
+    d > length(vals) && return nw_apply(f, idx...)
+    args = newargs(length(vals[d]))
+    for (i, v) in enumerate(vals[d])
+        idx[d] = v
+        args[i] = array_build(f, vals, d + 1, idx)
+    end
+    mxpra(:List, args)
+end
+
 ### Range
 
 @sjdoc Range """
