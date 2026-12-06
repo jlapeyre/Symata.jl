@@ -501,6 +501,13 @@ downvalues), and the handler dispatches on argument types as now.
   `if head(x) === :X` or a small helper.
 - Can be staged: first route the loop's `apprules` call through a table (keeping `Mxpr{T}`), then
   remove the type parameter.
+- Measured 2026-12-06 (Julia 1.13). Dispatch is not the cost: `apprules(mx)` takes 10-50 ns,
+  the same as a `Dict` lookup of a handler and calling it. The cost is construction:
+  `Mxpr{h}(...)` with `h` known only at run time takes 166 ns, against 29 ns with a constant
+  head (an untyped struct with the same fields: 28 ns). Counting constructions on the
+  `bench_core.jl` expressions, removing the parameter would save about 2% (`Map(x -> x + 1,
+  ...)`, `x + y + z`), 3% (`Expand`), 9-12% (`Do`, `Table`, `g(50)`), 17% (`ReplaceAll` on
+  1000 terms). So the first step alone gains nothing; the gain comes with the second.
 - Data structures: consider Dictionaries.jl for tables that are mostly iterated (rule tables,
   listings), and keep Base `Dict` where insertions, deletions and single lookups dominate. The
   `Main` symbol table is of the second kind: a lookup on nearly every evaluation step, and 60k
