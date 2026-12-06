@@ -165,6 +165,8 @@ symbol name is bound to.
 * `attr` stores the `Attributes` of the symbol.
 * `downvalues`, `upvalues` store Symata code defining
 up and down values.
+* `cdownvalues`, `cupvalues` store the same rules with their patterns compiled
+for matching. They are rebuilt whenever the rules change.
 * `age` the time of the last modification measured in
 passes through the evaluation sequence.
 * `definition` "function" definitions associated with
@@ -175,6 +177,8 @@ mutable struct SSJSym{T}  <: AbstractSJSym
     attr::SJSymAttrs
     downvalues::SJSymDVs
     upvalues::SJSymDVs
+    cdownvalues::SJSymDVs  # downvalues with patterns compiled by `compile_rule`. Same order.
+    cupvalues::SJSymDVs    # upvalues with patterns compiled by `compile_rule`. Same order.
     age::UInt64
     definition::Mxpr
 end
@@ -375,7 +379,7 @@ end
 # Form of these functions depend on whether the symbol name is a type parameter
 # or a field
 
-ssjsym(s::Symbol) = SSJSym{Any}(Any[s],newattributes(),newdownvalues(),newupvalues(),0,NullMxpr)
+ssjsym(s::Symbol) = SSJSym{Any}(Any[s],newattributes(),newdownvalues(),newupvalues(),newdownvalues(),newupvalues(),0,NullMxpr)
 
 # Hmm. Careful, this only is the name if the symbol evaluates to itself
 """
@@ -399,11 +403,6 @@ So `syname` is the identity.
 """
 symname(s::SJSym) = s
 symname(s::Qsym) = s.name
-
-## Typed SJ Symbols. Only experimental
-
-#@inline ssjsym{T<:DataType}(s::Symbol,dT::T) = SSJSym{dT}(zero(dT),newattributes(),newdownvalues(),newupvalues(),0,NullMxpr)
-@inline ssjsym(s::Symbol,dT::DataType) = SSJSym{dT}(zero(dT),newattributes(),newdownvalues(),newupvalues(),0,NullMxpr)
 
 # intended to be used from within Julia, or quoted julia. not used anywhere in code
 # @inline sjval(s::SJSym) = getssym(s).val[1]
@@ -570,6 +569,7 @@ function set_downvalue(mx::Mxpr, s::SS, val)
     isnewrule && push!(s.downvalues,val)
     set_downvalue_def(val[1],mx)
     sort!(s.downvalues,lt=isless_patterns)
+    s.cdownvalues = map(compile_rule, s.downvalues)
     s.age = increvalage()
 end
 
@@ -584,10 +584,13 @@ end
 
 function clear_downvalues(s::SJSym)
     clear_downvalue_definitions(s)
-    getssym(s).downvalues = Array{Any}(undef, 0)
+    ss = getssym(s)
+    ss.downvalues = newdownvalues()
+    ss.cdownvalues = newdownvalues()
 end
 
 downvalues(s::SJSymbol) = getssym(s).downvalues
+compiled_downvalues(s::SJSymbol) = getssym(s).cdownvalues
 
 function jlistdownvaluedefs(sym::SJSymbol)
     s = getssym(sym)
@@ -616,10 +619,12 @@ function set_upvalue(mx, ins::SJSym,val)
     isnewrule && push!(s.upvalues,val)
     set_upvalue_def(val[1], mx)
     # How to sort upvalues ?
+    s.cupvalues = map(compile_rule, s.upvalues)
     s.age = increvalage()
 end
 
 upvalues(s::SJSym) = getssym(s).upvalues
+compiled_upvalues(s::SJSym) = getssym(s).cupvalues
 has_upvalues(s::SJSym) = length(upvalues(s)) > 0
 
 function clear_upvalue_definitions(sym::SJSym)
@@ -633,7 +638,9 @@ end
 
 function clear_upvalues(s::SJSym)
     clear_upvalue_definitions(s)
-    getssym(s).upvalues = Array{Any}(undef, 0)
+    ss = getssym(s)
+    ss.upvalues = newupvalues()
+    ss.cupvalues = newupvalues()
 end
 
 function jlistupvaluedefs(sym::SJSym)
