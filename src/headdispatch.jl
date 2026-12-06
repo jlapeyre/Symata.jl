@@ -26,6 +26,7 @@
 #   keyword arguments first.
 # - In `do_X`, the first argument is the expression being evaluated, whose head is `X`. It is
 #   not tagged, and `mx::Mxpr{:X}` there just means `mx::Mxpr`.
+# - A docstring before the macro call documents the rewritten method (`_hd_f_n`).
 # - For a function owned by another module (`Base.show`), the entry methods are typed with
 #   the method's argument types with heads removed (`Base.show(io::IO, x::Mxpr)`), so that
 #   Symata does not take over the function for other types.
@@ -69,6 +70,25 @@ const HEAD_DISPATCHED = Set{String}([
     "any_expt", "canonexpr_orderless!", "collectordered!", "compactsumlike!", "distribute_minus_one",
     "distribute_minus_one_a", "do_canon_power!", "jslexless", "lessblanknoname", "mulpowers",
     "numeric_coefficient", "numeric_expt", "numsfirst!", "whichinfinity",
+    # other files
+    "Base.show", "_do_Comparison", "_get_pattern_names", "_mpow", "_pushfacs!", "_replaceall",
+    "_sjtopy", "_surd", "_upset_one", "coefficient", "coefficient_free1", "do_Abs",
+    "do_BinarySearch", "do_Cases", "do_Collect", "do_Compile", "do_ComposeList", "do_Conjugate",
+    "do_ConstantArray", "do_Counts", "do_DateList", "do_Dot", "do_Element", "do_Extract",
+    "do_Factorial", "do_Flatten", "do_FromCharacterCode", "do_GenHead", "do_Help", "do_HypergeometricPFQ",
+    "do_IntegerPartitions", "do_ListQ", "do_Log", "do_Map", "do_Mean", "do_MeijerG",
+    "do_Module", "do_NIntegrate", "do_Norm", "do_Not", "do_Numerator", "do_PermutationQ",
+    "do_Power", "do_Random", "do_RandomInteger", "do_ReleaseHold", "do_Replace", "do_ReplaceAll",
+    "do_ReplaceRepeated", "do_Riffle", "do_Save", "do_Set", "do_SetAttributes", "do_Sign",
+    "do_Solve", "do_Sort", "do_Split", "do_StringJoin", "do_SymataCall", "do_Total",
+    "do_Tr", "do_Transpose", "do_VectorQ", "do_With", "do_expand_power", "doexpand",
+    "dogenhead", "evalifdelayed", "find_numerator", "fix_integrate_piecewise", "get_part_one_ind", "is_ComplexInfinity",
+    "is_Infintity", "latex_display", "latex_needsparen", "latex_string", "list_to_conditional_expression", "listoflistsofpredq",
+    "listoflistsofsamelengthpredq", "listoflistsofsamelengthq", "listofpredq", "listq", "make_level_specification", "make_sjiter",
+    "make_sjitera", "makerat", "matrixq", "maybeflatten", "mulfacs",
+    "mxpr_to_expr", "pow_sign", "replace", "replaceall", "replaceonepart", "replacepart",
+    "ruleq", "sequencespec", "setdelayed", "sortless", "substcopy", "tolist",
+    "vectorq", "will_print_minus",
 ])
 
 # Type aliases that stand for expressions with given heads (defined in mxpr.jl).
@@ -96,7 +116,10 @@ function hd_new_entry!(key, haskw::Bool)
     return true
 end
 
-_ismxpr(T) = T === :Mxpr || T == :(Symata.Mxpr)
+_ismxpr(T) = T === :Mxpr || T == :(Symata.Mxpr) || T == _SG(:Mxpr)
+
+# Names in the generated code refer to Symata, so that the macro works in submodules too.
+_SG(s::Symbol) = GlobalRef(Symata, s)
 
 _mentions_mxpr(T) = _ismxpr(T) || (T isa Symbol && haskey(HD_ALIASES, T)) ||
     (T isa Expr && any(_mentions_mxpr, T.args))
@@ -117,8 +140,8 @@ end
 # non-`Mxpr` value is accepted).
 function _hd_type(T)
     h = _curlyhead(T)
-    h !== nothing && return (:Mxpr, Symbol[h], false)
-    T isa Symbol && haskey(HD_ALIASES, T) && return (:Mxpr, HD_ALIASES[T], false)
+    h !== nothing && return (_SG(:Mxpr), Symbol[h], false)
+    T isa Symbol && haskey(HD_ALIASES, T) && return (_SG(:Mxpr), HD_ALIASES[T], false)
     if T isa Expr && T.head === :curly && T.args[1] === :Union
         heads = Symbol[]
         others = Any[]
@@ -132,7 +155,7 @@ function _hd_type(T)
             end
         end
         isempty(heads) && return (T, nothing, true)
-        newT = isempty(others) ? :Mxpr : :(Union{Mxpr, $(others...)})
+        newT = isempty(others) ? _SG(:Mxpr) : :(Union{$(_SG(:Mxpr)), $(others...)})
         return (newT, heads, !isempty(others))
     end
     (T isa Expr && _mentions_mxpr(T) && !(T.head === :curly && T.args[1] === :Union)) &&
@@ -141,9 +164,9 @@ function _hd_type(T)
 end
 
 function _tagtype(heads, nonmxpr)
-    heads === nothing && return :HeadTag
-    tags = Any[:(Head{$(QuoteNode(h))}) for h in heads]
-    nonmxpr && push!(tags, :NoHead)
+    heads === nothing && return _SG(:HeadTag)
+    tags = Any[:($(_SG(:Head)){$(QuoteNode(h))}) for h in heads]
+    nonmxpr && push!(tags, _SG(:NoHead))
     length(tags) == 1 ? tags[1] : :(Union{$(tags...)})
 end
 
@@ -180,7 +203,7 @@ function headdispatch_def(def::Expr)
             h = _curlyhead(atype)
             if h !== nothing
                 string(h) == short[4:end] || error("@headdispatch: first argument of $short has head $h")
-                atype = :Mxpr
+                atype = _SG(:Mxpr)
             end
             push!(positional, (aname, atype))
             push!(tags, nothing)
@@ -194,11 +217,11 @@ function headdispatch_def(def::Expr)
     haskw = !isempty(d[:kwargs])
     kwfwd = haskw ? [Expr(:parameters, :(kw...))] : []
     names = [p[1] for p in positional]
-    regs = [:(register_headtag($(QuoteNode(h)))) for h in unique(alltags)]
+    regs = [:($(_SG(:register_headtag))($(QuoteNode(h)))) for h in unique(alltags)]
     va = Symbol("_hd_", short, "_va")
     newargs = [:($(p[1])::$(p[2])) for p in positional]
     if vararg !== nothing
-        any(t -> !(t === nothing || t === :HeadTag), tags) && error("@headdispatch: a varargs method may not name a head: $def")
+        any(t -> !(t === nothing || t == _SG(:HeadTag)), tags) && error("@headdispatch: a varargs method may not name a head: $def")
         push!(newargs, Expr(:..., :($(vararg[1])::$(vararg[2]))))
         d2 = copy(d); d2[:name] = va; d2[:args] = newargs
         k = length(positional)
@@ -206,8 +229,8 @@ function headdispatch_def(def::Expr)
         key = (fstr, :va, k)
         entry = :($name($(kwfwd...), $(enames...), rest...) = $va($(kwfwd...), $(enames...), rest...))
         return quote
-            $(MacroTools.combinedef(d2))
-            if hd_new_entry!($(QuoteNode(key)), $haskw)
+            Core.@__doc__ $(MacroTools.combinedef(d2))
+            if $(_SG(:hd_new_entry!))($(QuoteNode(key)), $haskw)
                 $entry
             end
         end
@@ -218,24 +241,27 @@ function headdispatch_def(def::Expr)
     tagargs = [:(::$(tags[i])) for i in tagpos]
     d2 = copy(d); d2[:name] = inner; d2[:args] = vcat(tagargs, newargs)
     enames = [Symbol("a", i) for i in 1:n]
-    tagcalls = [:(headtag($(enames[i]))) for i in tagpos]
+    tagcalls = [:($(_SG(:headtag))($(enames[i]))) for i in tagpos]
     if owned
         eargs = enames
         key = (fstr, n)
     else
         eargs = [:($(enames[i])::$(positional[i][2])) for i in 1:n]
-        key = (fstr, n, Tuple(string(p[2]) for p in positional))
+        key = (fstr, n, Tuple(replace(string(p[2]), "Symata." => "") for p in positional))
     end
     anytags = [:(::Any) for _ in tagpos]
     quote
         $(regs...)
-        $(MacroTools.combinedef(d2))
-        if hd_new_entry!($(QuoteNode(key)), $haskw)
+        Core.@__doc__ $(MacroTools.combinedef(d2))
+        if $(_SG(:hd_new_entry!))($(QuoteNode(key)), $haskw)
             $name($(kwfwd...), $(eargs...)) = $inner($(kwfwd...), $(tagcalls...), $(enames...))
             $inner($(kwfwd...), $(anytags...), $(enames...)) = $va($(kwfwd...), $(enames...))
         end
     end
 end
+
+# "@headdispatch " if `fname` is in `HEAD_DISPATCHED`, else "". For methods built from strings.
+hdprefix(fname::AbstractString) = fname in HEAD_DISPATCHED ? "@headdispatch " : ""
 
 """
     @headdispatch function definition
@@ -267,7 +293,7 @@ function check_headdispatch()
             entries = [k for k in keys(HD_ENTRIES) if k[1] == fstr && length(k) == 3]
             esigs = [Tuple{typeof(f), (Core.eval(Symata, Meta.parse(t)) for t in k[3])...} for k in entries]
             for m in methods(f)
-                m.module === Symata || continue
+                (m.module === Symata || parentmodule(m.module) === Symata) || continue
                 any(s -> m.sig <: s && m.sig != s, esigs) && push!(bad, m)
             end
         end

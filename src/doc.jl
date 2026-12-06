@@ -419,16 +419,16 @@ match "Set" case-independently.
 
 @doap Help() = print_doc("Help")
 
-function do_Help(mx::Mxpr{:Help}, r::Mxpr{:Rule})
+@headdispatch function do_Help(mx::Mxpr, r::Mxpr{:Rule})
     if r[1] == :All && r[2] == true
         print_all_docs()
     end
     return Null
 end
 
-do_Help(mx::Mxpr{:Help},args...) =  print_doc(args...)
+@headdispatch do_Help(mx::Mxpr,args...) =  print_doc(args...)
 
-function do_Help(mx::Mxpr{:Help}, r::T) where T<:Regex
+@headdispatch function do_Help(mx::Mxpr, r::T) where T<:Regex
     print_matching_topics(r)
     return nothing
 end

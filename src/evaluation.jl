@@ -585,6 +585,7 @@ end
 # If a Throw, Break or Continue happens (is_unwinding()), the remaining arguments are left
 # unevaluated: meval discards the result.
 function meval_arguments(@nospecialize(mx::Mxpr))
+    mx.head === :List && return meval_arguments_list(mx)
     nhead = doeval(mhead(mx))
     is_unwinding() && return mx
     local nargs::MxprArgs
@@ -635,7 +636,7 @@ end
 
 ## We do meval_arguments specially for List, in order to remove occurrences of Nothing
 ## TODO We probably need to worry about Unevaluated, etc. here.
-function meval_arguments(mx::Mxpr{:List})
+function meval_arguments_list(mx::Mxpr)
     nhead = :List
     local nargs::MxprArgs
     mxargs::MxprArgs = margs(mx)

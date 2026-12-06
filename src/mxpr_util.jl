@@ -22,9 +22,9 @@ returns a Syamta list with elements in `a`. If `a` is already
 of type `MxprArgs`, a copy is *not* made. If `a` is of type `ListT`,
 `tolist` is the identity.
 """
-tolist(a::AbstractArray) = MListA(tomargs(a))
-tolist(p::Pair) = MListA(MxprArgType[first(p), last(p)])
-tolist(a::ListT) = a
+@headdispatch tolist(a::AbstractArray) = MListA(tomargs(a))
+@headdispatch tolist(p::Pair) = MListA(MxprArgType[first(p), last(p)])
+@headdispatch tolist(a::ListT) = a
 
 ### TODO: decide whether this copies or not.
 """
@@ -70,11 +70,11 @@ end
 
 
 """
-   maplist(f, ls::ListT)
+   maplist(f, ls::Mxpr)
 
 maps `f` over `ls`, returning a `ListT`
 """
-function maplist(f, ls::ListT)
+function maplist(f, ls::Mxpr)
     nargs = newargs(ls)
     for (i,x) in enumerate(ls)
         nargs[i] = f(x)

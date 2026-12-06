@@ -26,7 +26,7 @@ mergesyms(MinusInfinity,:nothing)
 mergesyms(ComplexInfinity,:nothing)
 
 
-function Base.convert(::Type{AbstractFloat}, mx::Mxpr{:DirectedInfinity})
+function Base.convert(::Type{AbstractFloat}, mx::Mxpr)
     if length(mx) == 1
         margs(mx)[1] == 1 && return Inf
         margs(mx)[1] == -1 && return -Inf
@@ -34,7 +34,7 @@ function Base.convert(::Type{AbstractFloat}, mx::Mxpr{:DirectedInfinity})
     symerror("Can't convert ", wrapout(mx), " to float.") # symerror already does wrapout
 end
 
-function Base.AbstractFloat(mx::Mxpr{:DirectedInfinity})
+function Base.AbstractFloat(mx::Mxpr)
     if length(mx) == 1
         margs(mx)[1] == 1 && return Inf
         margs(mx)[1] == -1 && return -Inf

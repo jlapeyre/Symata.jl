@@ -12,17 +12,17 @@
 # args field of the Mxpr each time named access is used, rather
 # getting the args once and then indexing directly into them.
 
-base(p::Mxpr{:Power}) = p[1]
-expt(p::Mxpr{:Power}) = p[2]
-exponent(p::Mxpr{:Power}) = p[2]
+base(p::Mxpr) = p[1]
+expt(p::Mxpr) = p[2]
+exponent(p::Mxpr) = p[2]
 
-expr(p::Mxpr{:Part}) = p[1]
-indices(p::Mxpr{:Part}) = (a = margs(p); view(a,2:length(a)))
+expr(p::Mxpr) = p[1]
+indices(p::Mxpr) = (a = margs(p); view(a,2:length(a)))
 
 # We used these a bit
-terms(s::Mxpr{:Plus}) = margs(s)
-factors(p::Mxpr{:Times}) = margs(p)
+terms(s::Mxpr) = margs(s)
+factors(p::Mxpr) = margs(p)
 
-lhs(r::RulesT) = r[1]
-rhs(r::RulesT) = r[2]
+lhs(r::Mxpr) = r[1]
+rhs(r::Mxpr) = r[2]
 

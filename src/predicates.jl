@@ -5,13 +5,12 @@ is_SJSym(x) = isa(x,SJSym)
 
 is_Mxpr(x) = isa(x,Mxpr)
 
-## I think we should prefer isa(Mxpr{:Sym}) here
-is_Mxpr(mx::Mxpr{T},s::Symbol) where {T} = T == s
-is_Mxpr(x,s::Symbol) = false
+# True if `x` is an expression with head `s`.
+is_Mxpr(x, s::Symbol) = x isa Mxpr && x.head === s
 
 ## Ruleq or ruleq ? need lc somewhere to signify it is lower level
-ruleq(x::Mxpr{:Rule}) = true
-ruleq(x) = false
+@headdispatch ruleq(x::Mxpr{:Rule}) = true
+@headdispatch ruleq(x) = false
 
 # we could generate some of these with a loop and eval
 Base.isempty(mx::Mxpr) = isempty(margs(mx))
@@ -44,11 +43,11 @@ atomq(x) = ! isa(x,Mxpr)
 is_Indeterminate(x::Symbol) = x == Indeterminate
 is_Indeterminate(x) = false
 
-is_Infintity(x) = false
-is_Infintity(mx::Mxpr{:DirectedInfinity}) = ! isempty(mx) && mx[1] == 1 ? true : false
+@headdispatch is_Infintity(x) = false
+@headdispatch is_Infintity(mx::Mxpr{:DirectedInfinity}) = ! isempty(mx) && mx[1] == 1 ? true : false
 
-is_ComplexInfinity(x) = false
-is_ComplexInfinity(mx::Mxpr{:DirectedInfinity}) =  isempty(mx) ? true : false
+@headdispatch is_ComplexInfinity(x) = false
+@headdispatch is_ComplexInfinity(mx::Mxpr{:DirectedInfinity}) =  isempty(mx) ? true : false
 
 # use hasConstant
 # is_Constant(x::Symbol) = get_attribute(x, :Constant)
@@ -69,36 +68,36 @@ is_blankxxx(x) = isa(x,BlankXXX)
 
 ## These are equivalent to a single isa, but they can be used directly as predicate functions to
 ## supply as arguments
-listq(x::Mxpr{:List}) = true
-listq(x) = false
+@headdispatch listq(x::Mxpr{:List}) = true
+@headdispatch listq(x) = false
 integerq(x::Integer) = true
 integerq(x) = false
 
-listofpredq(x::Mxpr{:List},pred) = isempty(x) ? false : all(pred,x)
-listofpredq(x,pred) = false
-listoflistsq(x::Mxpr{:List}) = listofpredq(x,listq)
+@headdispatch listofpredq(x::Mxpr{:List},pred) = isempty(x) ? false : all(pred,x)
+@headdispatch listofpredq(x,pred) = false
+listoflistsq(x::Mxpr) = listofpredq(x,listq)
 
-function listoflistsofsamelengthq(x::Mxpr{:List})
+@headdispatch function listoflistsofsamelengthq(x::Mxpr{:List})
     listoflistsq(x) || return false
     n = symlength(x[1])
     all( a -> symlength(a) == n, x)
 end
-listoflistsofsamelengthq(x) = false
+@headdispatch listoflistsofsamelengthq(x) = false
 
-listofintegersq(x::Mxpr{:List}) = listofpredq(x,integerq)  ## maybe we should not define this
+listofintegersq(x::Mxpr) = listofpredq(x,integerq)  ## maybe we should not define this
 
-listoflistsofpredq(x::Mxpr{:List},pred) = all(a -> listofpredq(a,pred), x)
-listoflistsofpredq(x) = false # maybe not necessary, but maybe the compiler needs help ?
+@headdispatch listoflistsofpredq(x::Mxpr{:List},pred) = all(a -> listofpredq(a,pred), x)
+@headdispatch listoflistsofpredq(x) = false # maybe not necessary, but maybe the compiler needs help ?
 
 """
     listoflistsofsamelengthpredq(x,pred)
 
 true if x is List of Lists of same length with predq giving true on all elements.
 """
-function listoflistsofsamelengthpredq(x::Mxpr{:List},pred)
+@headdispatch function listoflistsofsamelengthpredq(x::Mxpr{:List},pred)
     listoflistsofsamelengthq(x) && listoflistsofpredq(x,pred)
 end
-listoflistsofsamelengthpredq(x) = false
+@headdispatch listoflistsofsamelengthpredq(x) = false
 
 ####  Symata Predicates
 
@@ -111,7 +110,7 @@ listoflistsofsamelengthpredq(x) = false
 
 return `True` if `x` is a numerical constant.
 """
-do_ConstantQ(mx::Mxpr{:ConstantQ}, x) = isConstant(x)
+do_ConstantQ(mx::Mxpr, x) = isConstant(x)
 
 ### AtomQ
 
@@ -168,7 +167,7 @@ is more recent than the timestamp of `m`. This is for diagnostics.
 
 return true if `N(expr)` would return a number.
 """
-do_NumericQ(mx::Mxpr{:NumericQ}, x) = is_Numeric(x)
+do_NumericQ(mx::Mxpr, x) = is_Numeric(x)
 is_Numeric(x) = false
 is_Numeric(x::Number) = true
 is_Numeric(x::Symbol) = isConstant(x)
@@ -255,7 +254,7 @@ Otherwise, return the input expression.
 
 return `True` if and only if `list` is a permutation of the integers from `1` through `Length(list)`.
 """
-do_PermutationQ(mx::Mxpr{:PermutationQ}, lst::Mxpr{:List}) =  all(t -> typeof(t) <: Union{Integer,AbstractFloat}, margs(lst)) && isperm(margs(lst))
+@headdispatch do_PermutationQ(mx::Mxpr, lst::Mxpr{:List}) =  all(t -> typeof(t) <: Union{Integer,AbstractFloat}, margs(lst)) && isperm(margs(lst))
 
 ### VectorQ
 
@@ -271,8 +270,8 @@ return `True` if `x` is a `List`, none of whose elements is a `List`.
 return `True` if `x` is a vector, all of whose elements satisfy the predicate `test`.
 For example, `VectorQ(expr, IntegerQ)` returns `True` if `x` is a vector of `Integers`.
 """
-vectorq(x::Mxpr{:List}) = all( t -> (! isa(t,Mxpr{:List})), margs(x))
-vectorq(x::Mxpr{:List}, test) = isa(test,Function) ? all(t -> test(t), margs(x)) : all(t ->doeval(mxpr(test,t)), margs(x))
+@headdispatch vectorq(x::Mxpr{:List}) = all( t -> (! isa(t,Mxpr{:List})), margs(x))
+@headdispatch vectorq(x::Mxpr{:List}, test) = isa(test,Function) ? all(t -> test(t), margs(x)) : all(t ->doeval(mxpr(test,t)), margs(x))
 @doap VectorQ(x) = false
 @doap VectorQ(x::Mxpr{:List}) = vectorq(x)
 @doap VectorQ(x::Mxpr{:List}, test) = vectorq(x,test)
@@ -294,21 +293,21 @@ return `True` if `test` applied to each element of the matrix `m`.
 """
 @doap MatrixQ(args...) = matrixq(args...)
 
-function matrixq(x::Mxpr{:List})
+@headdispatch function matrixq(x::Mxpr{:List})
     a = margs(x)
     length(a) < 1 && return false
     len = symlength(a[1])
     all(t -> ( symlength(t) == len && vectorq(t) ), a)
 end
 
-function matrixq(x::Mxpr{:List},test)
+@headdispatch function matrixq(x::Mxpr{:List},test)
     a = margs(x)
     length(a) < 1 && return false
     len = symlength(a[1])
     all(t -> ( symlength(t) == len && vectorq(t,test) ), a)
 end
-matrixq(x) = false
-matrixq(x,test) = false
+@headdispatch matrixq(x) = false
+@headdispatch matrixq(x,test) = false
 
 ### TrueQ
 

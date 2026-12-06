@@ -11,19 +11,19 @@ posnegi(x,a) = a
 
 # This *is* used. Eg 1[0] --> Integer
 # FIXME: throw Symata error, not Julia
-function get_part_one_ind(x, ind::Integer)
+@headdispatch function get_part_one_ind(x, ind::Integer)
     ind != 0 && throw(BoundsError("part specification $ind is longer than the depth of the object."))
     return head(x)
 end
 
-function get_part_one_ind(texpr::V,ind::Integer) where V<:Union{Mxpr,Array}
+@headdispatch function get_part_one_ind(texpr::V,ind::Integer) where V<:Union{Mxpr,Array}
     ind = posnegi(texpr,ind)
     texpr = ind == 0 ? mhead(texpr) : texpr[ind]
     return texpr
 end
-get_part_one_ind(texpr::Dict,tind) = texpr[tind]  # Part 0 can't return "Dict" because it could be a key.
-get_part_one_ind(texpr::Tuple,tind) = texpr[tind]
-function get_part_one_ind(texpr::Mxpr,tind::Mxpr{:Span})
+@headdispatch get_part_one_ind(texpr::Dict,tind) = texpr[tind]  # Part 0 can't return "Dict" because it could be a key.
+@headdispatch get_part_one_ind(texpr::Tuple,tind) = texpr[tind]
+@headdispatch function get_part_one_ind(texpr::Mxpr,tind::Mxpr{:Span})
     spanargs = margs(tind)
     lsp = length(spanargs)
     if lsp == 2
@@ -472,11 +472,11 @@ Define function `op(expr)` that returns `ReplaceAll(expr,rule)`.
     if listoflistsq(rs)
         maplist( r ->  _doreplaceall(mx,expr,r), rs)
     else
-        _doreplaceall(mx,expr,rs::Mxpr{:List})
+        _doreplaceall(mx,expr,rs::Mxpr)
     end
 end
 
-function _doreplaceall(mx,expr,rs::Mxpr{:List})
+function _doreplaceall(mx,expr,rs::Mxpr)
     rsa = Array{Any}(undef, 0)
     for i in 1:length(rs)
         if isa(rs[i],Rules)
@@ -509,7 +509,7 @@ perform `ReplaceAll(expr,rules)` repeatedly until `expr` no longer changes.
 @doap ReplaceRepeated(expr,r::T; kws...) where {T<:Rules} = replacerepeated(expr,r; kws...)
 
 ## FIXME: use get to get keywords
-#function do_ReplaceRepeated(mx::Mxpr{:ReplaceRepeated},expr,rs::Mxpr{:List}; kws...)
+#function do_ReplaceRepeated(mx::Mxpr,expr,rs::Mxpr{:List}; kws...)
 @doap function ReplaceRepeated(expr,rs::Mxpr{:List}; kws...)
     rsa = Array{Any}(undef, 0)
     for r in rs

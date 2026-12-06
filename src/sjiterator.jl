@@ -41,13 +41,13 @@ end
 # We can make this a bona fide exception
 itererror(mx) = symerror(mx, " does not have the form of an iterator.")
 
-make_sjiter(x) = itererror(x)
+@headdispatch make_sjiter(x) = itererror(x)
 
-function make_sjiter(mx::Mxpr{:List})
+@headdispatch function make_sjiter(mx::Mxpr{:List})
     make_sjiter(mx,margs(mx))
 end
 
-function make_sjiter(mx,args::Array{T,1}) where T
+@headdispatch function make_sjiter(mx,args::Array{T,1}) where T
     len = length(args)
     len < 1 && itererror(mx)
     if len == 1
@@ -128,13 +128,13 @@ end
 itererrora(a::T,s::AbstractString) where {T<:Array} = symerror(mxpr(:List,a), " does not have the form of a (single variable) iterator. ",s)
 itererrora(mx::Mxpr,s::AbstractString) = symerror(mx, " does not have the form of a (single variable) iterator. ",s)
 
-make_sjitera(x) = itererrora(x)
+@headdispatch make_sjitera(x) = itererrora(x)
 
-function make_sjitera(mx::Mxpr{:List})
+@headdispatch function make_sjitera(mx::Mxpr{:List})
     make_sjiter(margs(mx))
 end
 
-function make_sjitera(args::Array{T,1}) where T
+@headdispatch function make_sjitera(args::Array{T,1}) where T
     len = length(args)
     len < 1 && itererrora(args)
     if len == 1

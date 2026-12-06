@@ -42,7 +42,9 @@ return the arguments of the sympy expression `pyobj`.
 concatenate arguments of expressions with the same `Head`, returning an expression with the same `Head`.
 """
 
-@doap function Join(args::Mxpr{T}...) where T
+@doap function Join(args::Mxpr...)
+    h = mhead(args[1])
+    all(x -> mhead(x) == h, args) || return mx    # all heads must be the same
     nargs = newargs()
     foreach( x -> append!(nargs,margs(x)), args)
     mxpra(mhead(args[1]),nargs)
@@ -564,10 +566,10 @@ the terms in `Plus` and `Times`, which ignores case first, so that `a < A < b < 
 # The order used by Sort. Symbols are in the same order as in Orderless
 # expressions (a < A < b < B). Real numbers are compared by value. Lists are
 # shorter first, then compared element by element.
-sortless(x::Real, y::Real) = isless(x, y)
-sortless(x::AbstractString, y::AbstractString) = isless(x, y)
-sortless(x::SJSym, y::SJSym) = jsisless(x, y)
-function sortless(x::ListT, y::ListT)
+@headdispatch sortless(x::Real, y::Real) = isless(x, y)
+@headdispatch sortless(x::AbstractString, y::AbstractString) = isless(x, y)
+@headdispatch sortless(x::SJSym, y::SJSym) = jsisless(x, y)
+@headdispatch function sortless(x::ListT, y::ListT)
     length(x) != length(y) && return length(x) < length(y)
     for (a, b) in zip(margs(x), margs(y))
         sortless(a, b) && return true
@@ -575,7 +577,7 @@ function sortless(x::ListT, y::ListT)
     end
     return false
 end
-sortless(x, y) = jslexless(x, y)
+@headdispatch sortless(x, y) = jslexless(x, y)
 
 @doap Sort(expr::Mxpr{:List}) = mxpr(:List,sort(margs(expr), lt=sortless))
 @doap Sort(a::AbstractArray) = sort(a)

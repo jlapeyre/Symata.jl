@@ -362,7 +362,7 @@ function write_julia_numeric_rule(jf, sjf, types...)
                                     for i in 1:length(types)], ", ")
     callargs = join(AbstractString[ "x" * string(i) for i in 1:length(types)], ", ")
 #    appstr = "do_$sjf{$annot}(mx::Mxpr{:$sjf},$protargs) = $jf($callargs)"
-    appstr = "do_$sjf(mx::Mxpr{:$sjf},$protargs) where {$annot} = $(julia_function_name(jf))($callargs)"
+    appstr = hdprefix("do_$sjf") * "do_$sjf(mx::Mxpr,$protargs) where {$annot} = $(julia_function_name(jf))($callargs)"
     eval(Meta.parse(appstr))
 end
 
@@ -392,7 +392,7 @@ end
 # Handle functions that do *not* fall back on SymPy
 function do_common(sjf)
     aprs = "@builtin apprules(mx::Mxpr{:$sjf}) = do_$sjf(mx,margs(mx)...)"
-    aprs1 = "do_$sjf(mx::Mxpr{:$sjf},x...) = mx"
+    aprs1 = hdprefix("do_$sjf") * "do_$sjf(mx::Mxpr,x...) = mx"
     evalmath(Meta.parse(aprs))
     evalmath(Meta.parse(aprs1))
     set_attribute(Symbol(sjf),:Protected)
@@ -416,7 +416,7 @@ function write_sympy_apprule(sjf, sympyf, nargs::Int)
         end
     cstr = join(callargs, ", ")
     sstr = join(sympyargs, ", ")
-    aprpy = "function do_$sjf(mx::Mxpr{:$sjf},$cstr)
+    aprpy = hdprefix("do_$sjf") * "function do_$sjf(mx::Mxpr,$cstr)
                try
                  (sympy.$sympyf($sstr) |> pytosj)
                catch e
@@ -430,7 +430,7 @@ end
 
 function set_up_sympy_default(sjf, sympyf)
     aprs = "@builtin apprules(mx::Mxpr{:$sjf}) = do_$sjf(mx,margs(mx)...)"
-    aprs1 = "function do_$sjf(mx::Mxpr{:$sjf},x...)
+    aprs1 = hdprefix("do_$sjf") * "function do_$sjf(mx::Mxpr,x...)
                try
                  (sympy.$sympyf(map(sjtopy,x)...) |> pytosj)
                catch
@@ -720,13 +720,13 @@ give precision as defined by the effective number of bits in the mantissa.
 #apprules(mx::Mxpr{:Precision}) = do_Precision(mx,margs(mx)...)
 
 # TODO: mkapprule should write the correct default rule if keywords are present
-do_Precision(mx::Mxpr{:Precision},args...; kws...) = mx
+do_Precision(mx::Mxpr,args...; kws...) = mx
 
-function do_Precision(mx::Mxpr{:Precision},x::AbstractFloat; Binary=false)
+function do_Precision(mx::Mxpr,x::AbstractFloat; Binary=false)
     Binary ? precision(x) : round(Int,precision(x) * log10(2))
 end
 
-function do_Precision(mx::Mxpr{:Precision}; Binary=false)
+function do_Precision(mx::Mxpr; Binary=false)
     pr = precision(BigFloat)
     Binary ? pr : round(Int,pr * log10(2))
 end
@@ -769,9 +769,9 @@ return `[Abs(z),Arg(z)]`.
 # Implementation not complete. eg  Im(a + I *b) --> Im(a) + Re(b)
 
 # do_Re{T<:Real}(mx::Mxpr{:Re}, x::Complex{T}) = real(x)
-# do_Re(mx::Mxpr{:Re}, x::Real) = x
+# do_Re(mx::Mxpr, x::Real) = x
 
-# function do_Re(mx::Mxpr{:Re}, m::Mxpr{:Times})
+# function do_Re(mx::Mxpr, m::Mxpr{:Times})
 #     f = m[1]
 #     return is_imaginary_integer(f) ? do_Re_imag_int(m,f) : mx
 # end
@@ -788,9 +788,9 @@ return `[Abs(z),Arg(z)]`.
 # end
 
 # do_Im{T<:Real}(mx::Mxpr{:Im}, x::Complex{T}) = imag(x)
-# do_Im(mx::Mxpr{:Im}, x::Real) = zero(x)
+# do_Im(mx::Mxpr, x::Real) = zero(x)
 
-# function do_Im(mx::Mxpr{:Im}, m::Mxpr{:Times})
+# function do_Im(mx::Mxpr, m::Mxpr{:Times})
 #     f = m[1]
 #     return is_imaginary_integer(f) ? do_Im_imag_int(m,f) : mx
 # end
@@ -820,8 +820,8 @@ The conversion is done when the expression is parsed, so it is much faster than 
 # mkapprule requires that the first parameter do_Complex be annotated with the Mxpr type.
 
 @mkapprule Complex
-do_Complex(mx::Mxpr{:Complex},a::T,b::T) where {T<:Number} = complex(a,b)
-do_Complex(mx::Mxpr{:Complex},a::T) where {T<:Number} = complex(a)
+do_Complex(mx::Mxpr,a::T,b::T) where {T<:Number} = complex(a,b)
+do_Complex(mx::Mxpr,a::T) where {T<:Number} = complex(a)
 
 @sjdoc Rational """
     Rational(a,b), or a/b
@@ -832,7 +832,7 @@ expression is parsed, so it is much faster than `a/b`.
 
 # Same here. But we need to use mdiv to reduce rationals to ints if possible.
 @mkapprule Rational
-do_Rational(mx::Mxpr{:Rational},a::Number,b::Number) = mdiv(a,b)
+do_Rational(mx::Mxpr,a::Number,b::Number) = mdiv(a,b)
 
 #### Rationalize
 
@@ -847,18 +847,18 @@ return an approximation differing from `x` by no more than `tol`.
 """
 
 @mkapprule Rationalize
-do_Rationalize(mx::Mxpr{:Rationalize},x::AbstractFloat) = rationalize(x)
-do_Rationalize(mx::Mxpr{:Rationalize},x::AbstractFloat,tol::Number) = rationalize(x,tol=float(tol))
-function do_Rationalize(mx::Mxpr{:Rationalize},x::Symbolic)
+do_Rationalize(mx::Mxpr,x::AbstractFloat) = rationalize(x)
+do_Rationalize(mx::Mxpr,x::AbstractFloat,tol::Number) = rationalize(x,tol=float(tol))
+function do_Rationalize(mx::Mxpr,x::Symbolic)
     r = doeval(mxpr(:N,x))  # we need to redesign do_N so that we can call it directly. See above
     return isa(r,AbstractFloat) ? do_Rationalize(mx,r) : x
 end
-function do_Rationalize(mx::Mxpr{:Rationalize},x::Symbolic,tol::Number)
+function do_Rationalize(mx::Mxpr,x::Symbolic,tol::Number)
     ndig = round(Int,-log10(tol))      # This is not quite correct.
     r = doeval(mxpr(:N,x,ndig))  # we need to redesign do_N so that we can call it directly. See above.
     return isa(r,AbstractFloat) ? do_Rationalize(mx,r,tol) : x
 end
-do_Rationalize(mx::Mxpr{:Rationalize},x) = x
+do_Rationalize(mx::Mxpr,x) = x
 
 #### Numerator
 
@@ -868,16 +868,16 @@ do_Rationalize(mx::Mxpr{:Rationalize},x) = x
 return the numerator of `expr`.
 """
 
-@builtin apprules(mx::Mxpr{:Numerator}) = do_Numerator(mx::Mxpr{:Numerator},margs(mx)...)
-do_Numerator(mx::Mxpr{:Numerator},args...) = mx
+@builtin apprules(mx::Mxpr{:Numerator}) = do_Numerator(mx::Mxpr,margs(mx)...)
+@headdispatch do_Numerator(mx::Mxpr,args...) = mx
 
-do_Numerator(mx::Mxpr{:Numerator},x::Rational) = numerator(x)
-do_Numerator(mx::Mxpr{:Numerator},x) = x
-function do_Numerator(mx::Mxpr{:Numerator},x::Mxpr{:Power})
+@headdispatch do_Numerator(mx::Mxpr,x::Rational) = numerator(x)
+@headdispatch do_Numerator(mx::Mxpr,x) = x
+@headdispatch function do_Numerator(mx::Mxpr,x::Mxpr{:Power})
     find_numerator(x)
 end
 
-function do_Numerator(mx::Mxpr{:Numerator},m::Mxpr{:Times})
+@headdispatch function do_Numerator(mx::Mxpr,m::Mxpr{:Times})
     nargsn = newargs()
     args = margs(m)
     for i in 1:length(args)
@@ -896,17 +896,17 @@ function do_Numerator(mx::Mxpr{:Numerator},m::Mxpr{:Times})
     return mxpr(mhead(m),nargsn)
 end
 
-find_numerator(x::Rational) = numerator(x)
-find_numerator(x::Mxpr{:Power}) = pow_sign(x,expt(x)) > 0 ? x : 1
+@headdispatch find_numerator(x::Rational) = numerator(x)
+@headdispatch find_numerator(x::Mxpr{:Power}) = pow_sign(x,expt(x)) > 0 ? x : 1
 
-function pow_sign(x, texpt::Mxpr{:Times})
+@headdispatch function pow_sign(x, texpt::Mxpr{:Times})
     fac = texpt[1]
     return is_Number(fac) && fac < 0 ? -1 : 1
 end
 
-pow_sign(x, texpt::Number) = texpt < 0 ? -1 : 1
-pow_sign(x, texpt) = 1
-find_numerator(x) = x
+@headdispatch pow_sign(x, texpt::Number) = texpt < 0 ? -1 : 1
+@headdispatch pow_sign(x, texpt) = 1
+@headdispatch find_numerator(x) = x
 
 ### Chop
 
@@ -921,8 +921,8 @@ set small floating point numbers in `expr` to zero.
 
 set floating point numbers smaller in magnitude than `eps` in `expr` to zero.
 """
-do_Chop(mx::Mxpr{:Chop}, x) = zchop(x)
-do_Chop(mx::Mxpr{:Chop}, x, zeps) = zchop(x,zeps)
+do_Chop(mx::Mxpr, x) = zchop(x)
+do_Chop(mx::Mxpr, x, zeps) = zchop(x,zeps)
 const chop_eps = 1e-14
 zchop(x::T, eps=chop_eps) where {T<:AbstractFloat} = abs(x) > eps ? x : 0  # don't follow abstract type
 zchop(x::T, eps=chop_eps) where {T<:Number} = x
@@ -963,11 +963,11 @@ end
 # TODO: handle 3rd argument
 #### Mod
 @mkapprule  Mod  :nargs => 2
-do_Mod(mx::Mxpr{:Mod}, x::T, y::V) where {T<:Integer, V<:Integer} = mod1(x,y)
+do_Mod(mx::Mxpr, x::T, y::V) where {T<:Integer, V<:Integer} = mod1(x,y)
 
 #### DivRem
 @mkapprule  DivRem  :nargs => 2
-do_DivRem(mx::Mxpr{:DivRem}, x::T, y::V) where {T<:Integer, V<:Integer} = mxprcf(:List,divrem(x,y)...)
+do_DivRem(mx::Mxpr, x::T, y::V) where {T<:Integer, V<:Integer} = mxprcf(:List,divrem(x,y)...)
 
 
 #### Abs
@@ -988,7 +988,7 @@ end
 
 # The following code may be useful, but it is not complete
 # # Abs(x^n) --> Abs(x)^n  for Real n
-function do_Abs(mx::Mxpr{:Abs}, pow::Mxpr{:Power})
+@headdispatch function do_Abs(mx::Mxpr, pow::Mxpr{:Power})
      doabs_pow(mx,base(pow),expt(pow))
 end
 
@@ -999,7 +999,7 @@ function doabs_pow(mx,b,e)
     mx[1] |> sjtopy |> sympy.Abs |> pytosj
 end
 
-# do_Abs(mx::Mxpr{:Abs},prod::Mxpr{:Times}) = do_Abs(mx,prod,prod[1])
+# do_Abs(mx::Mxpr,prod::Mxpr{:Times}) = do_Abs(mx,prod,prod[1])
 
 # #doabs(mx,prod,s::Symbol)
 
@@ -1039,7 +1039,7 @@ end
 
 @mkapprule Sign :nargs => 1
 
-do_Sign(mx::Mxpr{:Sign}, x::Number) = sign_number(x)
+@headdispatch do_Sign(mx::Mxpr, x::Number) = sign_number(x)
 
 function sign_number(z::Complex{T}) where T<:Real
     av = mpow(real(z*conj(z)),-1//2)
@@ -1048,12 +1048,12 @@ end
 
 sign_number(x::Real) = convert(Int,sign(x))
 
-function do_Sign(mx::Mxpr{:Sign}, x)
+@headdispatch function do_Sign(mx::Mxpr, x)
     x |> sjtopy |> sympy.sign |> pytosj
 end
 
 # SymPy does not do Sign((I+1)*a), so we catch this case here.
-function do_Sign(mx::Mxpr{:Sign}, x::Mxpr{:Times})
+@headdispatch function do_Sign(mx::Mxpr, x::Mxpr{:Times})
     length(x) == 0 && return 1
     x1 = x[1]
     if isa(x1,Number)
@@ -1063,10 +1063,10 @@ function do_Sign(mx::Mxpr{:Sign}, x::Mxpr{:Times})
     end
 end
 
-# do_Sign(mx::Mxpr{:Sign}, x) = mx
+# do_Sign(mx::Mxpr, x) = mx
 
 # # Maybe each symbol should be a type. Like irrational or Mxpr
-# function do_Sign(mx::Mxpr{:Sign}, x::SJSym)
+# function do_Sign(mx::Mxpr, x::SJSym)
 #     x == :Pi && return 1
 #     x == :E && return 1
 #     x == :EulerGamma && return 1
@@ -1077,7 +1077,7 @@ end
 
 @mkapprule LowerGamma
 
-do_LowerGamma(mx::Mxpr{:LowerGamma}, a, z) =  mxpr(:Gamma,a) - mxpr(:Gamma,a,z)
+do_LowerGamma(mx::Mxpr, a, z) =  mxpr(:Gamma,a) - mxpr(:Gamma,a,z)
 
 @sjdoc LowerGamma """
     LowerGamma(a,z)
@@ -1364,19 +1364,19 @@ end
     return _surd(mx,x,n)
 end
 
-function _surd(mx,x::Real,n)
+@headdispatch function _surd(mx,x::Real,n)
     x >= 0 && return mpow(x,1//n)
     mminus(mpow(-x,1//n))
 end
 
-function _surd(mx,x::Complex,n)
+@headdispatch function _surd(mx,x::Complex,n)
     @symwarn("Surd::preal: The parameter I should be real valued")
     mx
 end
 
-_surd(mx,x,n) = mx
+@headdispatch _surd(mx,x,n) = mx
 
-function _surd(mx,x::TimesT,n)
+@headdispatch function _surd(mx,x::TimesT,n)
     length(x) < 2 && return mx
     isa(x[1],Real) && return mxpr(:Surd,x[1],n) * mxpr(:Surd, mxpr(:Times, x[2:end]...),n)
     mx
@@ -1386,7 +1386,7 @@ end
 
 @mkapprule Power :nargs => 2
 
-do_Power(mx::Mxpr{:Power}, b::Symbolic, n::Integer) = n == 1 ? b : n == 0 ? one(n) : mx
+@headdispatch do_Power(mx::Mxpr, b::Symbolic, n::Integer) = n == 1 ? b : n == 0 ? one(n) : mx
 
 @doap Power(b::SJSym, expt) = b == :E ? dopowerE(mx, expt) : mx
 
@@ -1408,34 +1408,34 @@ function dopowerE(mx, expt)
 end
 
 # Don't handle this yet.
-do_Power(mx::Mxpr{:Power},   b::Complex{T},expt::Rational{V}) where {T<:Integer,V<:Integer} = mx
-do_Power(mx::Mxpr{:Power},   b::Complex{T},expt::Complex{Rational{V}}) where {T<:Integer,V<:Integer} = mx
+@headdispatch do_Power(mx::Mxpr,   b::Complex{T},expt::Rational{V}) where {T<:Integer,V<:Integer} = mx
+@headdispatch do_Power(mx::Mxpr,   b::Complex{T},expt::Complex{Rational{V}}) where {T<:Integer,V<:Integer} = mx
 
-do_Power(mx::Mxpr{:Power},   b::T,expt::V) where {T<:Number,V<:Number} = mpow(b,expt)
+@headdispatch do_Power(mx::Mxpr,   b::T,expt::V) where {T<:Number,V<:Number} = mpow(b,expt)
 
 # For some reason, we need this integer rule. For instance for (a^2)^2 --> a^4
-do_Power(mx::Mxpr{:Power}, b::Mxpr{:Power}, exp::T) where {T<:Integer} = mpow(base(b), mmul(exp,expt(b)))
-do_Power(   mx::Mxpr{:Power}, b::Mxpr{:Power}, exp::T) where {T<:Real} = mpow(base(b), mmul(exp,expt(b)))
+@headdispatch do_Power(mx::Mxpr, b::Mxpr{:Power}, exp::T) where {T<:Integer} = mpow(base(b), mmul(exp,expt(b)))
+@headdispatch do_Power(   mx::Mxpr, b::Mxpr{:Power}, exp::T) where {T<:Real} = mpow(base(b), mmul(exp,expt(b)))
 
-do_Power(mx::Mxpr{:Power},   b::Mxpr{:Power}, exp) = is_Number(expt(b)) ? mpow(base(b), mmul(expt(b),exp)) : mx
+@headdispatch do_Power(mx::Mxpr,   b::Mxpr{:Power}, exp) = is_Number(expt(b)) ? mpow(base(b), mmul(expt(b),exp)) : mx
 
-do_Power(mx::Mxpr{:Power},   b::SJSym,expt::Complex{T}) where {T<:AbstractFloat} = b == :E ? exp(expt) : mx
+@headdispatch do_Power(mx::Mxpr,   b::SJSym,expt::Complex{T}) where {T<:AbstractFloat} = b == :E ? exp(expt) : mx
 
-do_Power(mx::Mxpr{:Power},   b::Mxpr{:DirectedInfinity},expt::T) where {T<:Integer} = mpow(b,expt)
-do_Power(mx::Mxpr{:Power},   b::Mxpr{:DirectedInfinity},expt::T) where {T<:Number} = mpow(b,expt)
+@headdispatch do_Power(mx::Mxpr,   b::Mxpr{:DirectedInfinity},expt::T) where {T<:Integer} = mpow(b,expt)
+@headdispatch do_Power(mx::Mxpr,   b::Mxpr{:DirectedInfinity},expt::T) where {T<:Number} = mpow(b,expt)
 
-function do_Power(mx::Mxpr{:Power},b::T,expt::V) where {T<:Integer, V<:Rational}
+@headdispatch function do_Power(mx::Mxpr,b::T,expt::V) where {T<:Integer, V<:Rational}
     mpow(b,expt)
 end
 
-do_Power(mx,b,e) = mx
+@headdispatch do_Power(mx,b,e) = mx
 
 
 ### // (Rational)
 
 @builtin apprules(mx::Mxpr{://}) = makerat(mx,mx[1],mx[2])
-makerat(mx::Mxpr{://},n::T,d::T) where {T<:Number} = n//d
-makerat(mx,n,d) = mx
+@headdispatch makerat(mx::Mxpr{://},n::T,d::T) where {T<:Number} = n//d
+@headdispatch makerat(mx,n,d) = mx
 
 ### BI
 

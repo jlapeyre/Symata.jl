@@ -12,7 +12,7 @@ import Symata: Mxpr, SJSym, SSJSym, ListT, TimesT, PowerT,
        CurrentContext, wrapout, using_unicode_output, comparison_translation,
        symnumerator, symdenominator, FormatJL
 
-import Symata: print_with_function_to_string
+import Symata: print_with_function_to_string, @headdispatch
 
 const infix_with_space = Dict( :&& => true , :|| => true, :| => true)
 
@@ -82,7 +82,7 @@ fullform(x) = fullform(stdout, x, juliafullformdata)
 mmafullform(io::IO, x) = fullform(io, x, mmafullformdata)
 mmafullform(x) = mmafullform(stdout, x)
 
-function Base.show(io::IO, mx::Mxpr{:FullForm})
+@headdispatch function Base.show(io::IO, mx::Mxpr{:FullForm})
     fullform(io, mx[1], juliafullformdata)
 end
 
@@ -262,7 +262,7 @@ function show_rational(io::IO, x::Rational)
 end
 
 # Yes, it is REPL.REPLCompletions.latex_symbols
-function Base.show(io::IO, x::Mxpr{:Subscript})
+@headdispatch function Base.show(io::IO, x::Mxpr{:Subscript})
     if using_unicode_output()
         try
             s1 = string(x[1].x) # unwrap symbol
@@ -321,7 +321,7 @@ function show_complexrational(io::IO, z::Complex{Rational{T}}) where T<:Integer
     end
 end
 
-function  Base.show(io::IO, mx::Mxpr{:DirectedInfinity})
+@headdispatch function  Base.show(io::IO, mx::Mxpr{:DirectedInfinity})
     if length(mx) == 0
         show_symbol(io, :ComplexInfinity)
     elseif mx[1] == 1
@@ -346,11 +346,11 @@ end
 
 # For Holdform, arguments are not evaluated, as in Hold.
 # But, in addition, Holdform is not printed.
-function Base.show(io::IO, s::Mxpr{:HoldForm})
+@headdispatch function Base.show(io::IO, s::Mxpr{:HoldForm})
     Base.show(io,s[1])
 end
 
-function Base.show(io::IO, s::Mxpr)
+@headdispatch function Base.show(io::IO, s::Mxpr)
     if getoptype(mhead(s)) == :binary
         return show_binary(io,s)
     elseif getoptype(mhead(s)) == :infix
@@ -359,7 +359,7 @@ function Base.show(io::IO, s::Mxpr)
     show_prefix_function(io,s)
 end
 
-function Base.show(io::IO, mx::Mxpr{:Comparison})
+@headdispatch function Base.show(io::IO, mx::Mxpr{:Comparison})
     args = margs(mx)
     for i in 1:length(args)-1
         Base.show(io, outsym(args[i]))
@@ -427,7 +427,7 @@ function show_binary(io::IO, mx::Mxpr)
     end
 end
 
-function Base.show(io::IO, mx::Mxpr{:Part})
+@headdispatch function Base.show(io::IO, mx::Mxpr{:Part})
     args = margs(mx)
     Base.show(io,args[1])
     print(io,"[")
@@ -440,7 +440,7 @@ function Base.show(io::IO, mx::Mxpr{:Part})
 end
 
 # unary minus
-function Base.show(io::IO, mx::Mxpr{:Minus})
+@headdispatch function Base.show(io::IO, mx::Mxpr{:Minus})
     arg = mx.args[1]
     if isa(arg,Number) || isa(arg,SJSym)
         print(io,"-")
@@ -452,7 +452,7 @@ function Base.show(io::IO, mx::Mxpr{:Minus})
     end
 end
 
-function Base.show(io::IO, mx::Mxpr{:Plus})
+@headdispatch function Base.show(io::IO, mx::Mxpr{:Plus})
     args = margs(mx)
     if length(args) < 1
         error("show: can't show Plus with no args.")
@@ -531,28 +531,28 @@ function show_infix(io::IO, mx::Mxpr, spaceminus::Bool)
     end
 end
 
-function Base.show(io::IO, mx::Mxpr{:Blank})
+@headdispatch function Base.show(io::IO, mx::Mxpr{:Blank})
     print(io,"_")
     if length(mx) > 0
         Base.show(io,mx[1])
     end
 end
 
-function Base.show(io::IO, mx::Mxpr{:BlankSequence})
+@headdispatch function Base.show(io::IO, mx::Mxpr{:BlankSequence})
     print(io,"__")
     if length(mx) > 0
         Base.show(io,mx[1])
     end
 end
 
-function Base.show(io::IO, mx::Mxpr{:BlankNullSequence})
+@headdispatch function Base.show(io::IO, mx::Mxpr{:BlankNullSequence})
     print(io,"___")
     if length(mx) > 0
         Base.show(io,mx[1])
     end
 end
 
-function Base.show(io::IO, mx::Mxpr{:Pattern})
+@headdispatch function Base.show(io::IO, mx::Mxpr{:Pattern})
     Base.show(io,mx[1])
     if isa(mx[2],Mxpr{:Blank})
         Base.show(io,mx[2])
@@ -563,7 +563,7 @@ function Base.show(io::IO, mx::Mxpr{:Pattern})
     end
 end
 
-function Base.show(io::IO, mx::Mxpr{:Element})
+@headdispatch function Base.show(io::IO, mx::Mxpr{:Element})
     if using_unicode_output()
         show_binary(io,mx)
     else

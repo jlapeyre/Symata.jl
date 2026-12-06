@@ -91,13 +91,13 @@ gives the definite integral.
 
 #apprules(mx::Mxpr{:Integrate}) = do_Integrate(mx,margs(mx)...)
 # Works for exp with one variable. Is supposed to integrate wrt all vars., but gives error instead.
-function do_Integrate(mx::Mxpr{:Integrate},expr)
+function do_Integrate(mx::Mxpr,expr)
     pymx = sjtopy(expr)
     pyintegral = sympy.integrate(pymx)
     return pytosj(pyintegral)
 end
 
-function do_Integrate(mx::Mxpr{:Integrate}, expr, varspecs...)
+function do_Integrate(mx::Mxpr, expr, varspecs...)
     pymx = sjtopy(expr)
     pyvarspecs = varspecs_to_tuples_of_sympy(collect(varspecs))
     pyintegral = sympy.integrate(pymx,pyvarspecs...)
@@ -105,14 +105,14 @@ function do_Integrate(mx::Mxpr{:Integrate}, expr, varspecs...)
     sjres
 end
 
-function do_Integrate_kws(mx::Mxpr{:Integrate}, kws, expr)
+function do_Integrate_kws(mx::Mxpr, kws, expr)
     pymx = sjtopy(expr)
     pyintegral = sympy.integrate(pymx; pykws(kws)...)
     return pytosj(pyintegral)
 end
 
 # We annotate Dict here to fix BoundsError bug in Integrate(x)
-function do_Integrate_kws(mx::Mxpr{:Integrate}, kws::T, expr, varspecs...) where T<:Dict
+function do_Integrate_kws(mx::Mxpr, kws::T, expr, varspecs...) where T<:Dict
     pymx = sjtopy(expr)
     pyvarspecs = varspecs_to_tuples_of_sympy(collect(varspecs))
     pyintegral = sympy.integrate(pymx,pyvarspecs...; pykws(kws)...)
@@ -134,8 +134,8 @@ register_sjfunc_pyfunc("Integrate", "integrate")
 
 ## Sympy returns the unevaluated form as the last member of Piecewise. Mma does not do this.
 ## In Symata it causes an infinite evaluation loop. So we remove these final forms for Integrate and Sum
-fix_integrate_piecewise(y,x) = x
-function fix_integrate_piecewise(mxprtype, mx::Mxpr{:Piecewise})
+@headdispatch fix_integrate_piecewise(y,x) = x
+@headdispatch function fix_integrate_piecewise(mxprtype, mx::Mxpr{:Piecewise})
     isempty(mx) && return mx
     length(mx) < 2 && return mx
     last = mx[end]
@@ -146,8 +146,8 @@ function fix_integrate_piecewise(mxprtype, mx::Mxpr{:Piecewise})
     return length(mx) == 1 ? mx[1] : mx
 end
 
-list_to_conditional_expression(mx::ListT) = mxpra(:ConditionalExpression, margs(mx))
-list_to_conditional_expression(mx) = mx
+@headdispatch list_to_conditional_expression(mx::ListT) = mxpra(:ConditionalExpression, margs(mx))
+@headdispatch list_to_conditional_expression(mx) = mx
 
 ### LaplaceTransform
 
@@ -231,7 +231,7 @@ sums over `x` from `a` to `b`.
 
 @builtin apprules(mx::Mxpr{:Sum}) = do_Sum(mx,margs(mx)...)
 
-function do_Sum(mx::Mxpr{:Sum}, expr, varspecs...)
+function do_Sum(mx::Mxpr, expr, varspecs...)
     ## FIXME: only evaluate expr here if the range of the sum is infinite.
     pymx = sjtopy(doeval(expr))
     pyvarspecs = varspecs_to_tuples_of_sympy(reverse(collect(varspecs))) # Symata and Mma use the same convention for position of inner loop
@@ -255,7 +255,7 @@ the product of `expr` over `x` from `a` to `b`.
 
 @builtin apprules(mx::Mxpr{:Product}) = do_Product(mx,margs(mx)...)
 
-function do_Product(mx::Mxpr{:Product}, expr, varspecs...)
+function do_Product(mx::Mxpr, expr, varspecs...)
     pymx = sjtopy(expr)
     pyvarspecs = varspecs_to_tuples_of_sympy(collect(varspecs))
     pysum = sympy.product(pymx,pyvarspecs...)
@@ -274,7 +274,7 @@ give the Taylor series expansion of `expr`.
 
 @builtin apprules(mx::Mxpr{:Series}) = do_Series(mx,margs(mx)...)
 
-function do_Series(mx::Mxpr{:Series}, expr, varspecs...)
+function do_Series(mx::Mxpr, expr, varspecs...)
     pymx = sjtopy(expr)
     pyspec = []
     for dspec in margs(mx)[2:end]    # Following is more than necessary. Also, maybe we could use tuples instead of lists
@@ -425,7 +425,7 @@ but likely to be slower.
 
 @builtin apprules(mx::Mxpr{:FullSimplify}) = do_FullSimplify(mx)
 
-function do_FullSimplify(mx::Mxpr{:FullSimplify})
+function do_FullSimplify(mx::Mxpr)
     funcs = pylist([sympy.simplify, sympy.expand, sympy.fu, sympy.powsimp, sympy.sqrtdenest])
     objective = pybuiltins.eval("lambda x: len(str(x))", pydict())
     megasimp = sympy.strategies.tree.greedy((funcs, funcs), objective)
@@ -590,9 +590,9 @@ by SymPy are automatically converted to Symata expressions.
 
 @builtin apprules(mx::Mxpr{:ToSymata}) = do_ToSymata(mx,margs(mx)...)
 
-do_ToSymata(mx::Mxpr{:ToSymata}, s::Symbol) = setfixed(_pytosj(symval(s)))
-do_ToSymata(mx::Mxpr{:ToSymata}, e::Py) = setfixed(_pytosj(e))
-do_ToSymata(mx::Mxpr{:ToSymata}, x) = x
+do_ToSymata(mx::Mxpr, s::Symbol) = setfixed(_pytosj(symval(s)))
+do_ToSymata(mx::Mxpr, e::Py) = setfixed(_pytosj(e))
+do_ToSymata(mx::Mxpr, x) = x
 
 #### PossibleClosedForm
 
@@ -604,9 +604,9 @@ do_ToSymata(mx::Mxpr{:ToSymata}, x) = x
 attempts to find an exact formula for the floating point number `x`.
 """
 
-do_PossibleClosedForm(mx::Mxpr{:PossibleClosedForm},x::AbstractFloat) =  x |> topy |> mpmath.identify |> sympy.sympify |> pytosj
+do_PossibleClosedForm(mx::Mxpr,x::AbstractFloat) =  x |> topy |> mpmath.identify |> sympy.sympify |> pytosj
 
-function do_PossibleClosedForm(mx::Mxpr{:PossibleClosedForm}, args...)
+function do_PossibleClosedForm(mx::Mxpr, args...)
     kws = Dict()
     nargs = sjtopy_kw(mx,kws)
     pyargs = sjtopy(nargs...)

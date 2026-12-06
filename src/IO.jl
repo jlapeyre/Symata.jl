@@ -110,7 +110,7 @@ read and evaluate Symata expressions from file `filename`.
     Try putting empty lines between expressions if you get errors on reading.
 """
 
-do_Get(mx::Mxpr{:Get}, fname::T) where {T<:AbstractString} =  read_Symata_file(fname)
+do_Get(mx::Mxpr, fname::T) where {T<:AbstractString} =  read_Symata_file(fname)
 
 ### ReadString
 
@@ -122,7 +122,7 @@ do_Get(mx::Mxpr{:Get}, fname::T) where {T<:AbstractString} =  read_Symata_file(f
 reads `filename` and returns the contents as a `String`.
 """
 
-do_ReadString(mx::Mxpr{:ReadString}, fname::T) where {T<:AbstractString} = readstring(fname)
+do_ReadString(mx::Mxpr, fname::T) where {T<:AbstractString} = readstring(fname)
 
 # Write Symata expression as strings that can be used as input to define
 # objects and properties.
@@ -160,7 +160,7 @@ end
 
 ## FIXME: The correct way is not this way. Instead  Definition(f) does not evaluate to anything.
 ## rather displaying the form Definition(f) prints the definitions
-function do_Definition(mx::Mxpr{:Definition}, sym::SymString)
+function do_Definition(mx::Mxpr, sym::SymString)
     write_definition(stdout, sym)
     Null
 end
@@ -217,8 +217,8 @@ append definitions associated with the objects in `list` to `filename`.
 `Save` writes definitions given by `Definition`.
 """
 
-do_Save(mx::Mxpr{:Save}, fname::T, sym::SJSym) where {T<:AbstractString} = save_definition(fname, [sym])
-do_Save(mx::Mxpr{:Save}, fname::T, syms::Mxpr{:List}) where {T<:AbstractString} = save_definition(fname, margs(syms))
+@headdispatch do_Save(mx::Mxpr, fname::T, sym::SJSym) where {T<:AbstractString} = save_definition(fname, [sym])
+@headdispatch do_Save(mx::Mxpr, fname::T, syms::Mxpr{:List}) where {T<:AbstractString} = save_definition(fname, margs(syms))
 
 function save_definition(fname, syms)
     io = open(fname, "a")  # check stuff !
@@ -242,7 +242,7 @@ opens a file, runs a command, etc. The arguments are passed to Julia `open`.
 The Julia methods that take array arguments are not implemented.
 """
 
-do_Open(mx::Mxpr{:Open}, args...) = open(args...)
+do_Open(mx::Mxpr, args...) = open(args...)
 
 ### Close
 
@@ -254,7 +254,7 @@ do_Open(mx::Mxpr{:Open}, args...) = open(args...)
 closes the `IO` stream `str`.
 """
 
-do_Close(mx::Mxpr{:Close}, str::T) where {T<:IO} = (close(str); Null)
+do_Close(mx::Mxpr, str::T) where {T<:IO} = (close(str); Null)
 
 
 ### STDOUT, STDERR.  These two symbols are set it client_symata.jl after the REPL is created.
@@ -304,7 +304,7 @@ returns the second to last output.
 
 @sjseealso(Out, Clear)
 
-function do_Out(mx::Mxpr{:Out}, n::Integer)
+function do_Out(mx::Mxpr, n::Integer)
     if is_isymata_mode()
         haskey(Jupyter.cell_outputs, n) ? doeval(Jupyter.cell_outputs[n]) : :Null
     else
@@ -314,7 +314,7 @@ end
 
 @doap Out() = doeval(get_output_by_line(-1))
 
-do_Out(mx::Mxpr{:Out}, x) = :Null
+do_Out(mx::Mxpr, x) = :Null
 
 ### In
 

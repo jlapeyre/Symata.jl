@@ -426,8 +426,8 @@ for (fn, sym) in ((:ShowSymPyDocs, :show_sympy_docs), (:ReturnSymPy, :return_sym
     fns = string(fn)
     ssym = string(sym)
     @eval begin
-        ($fnf)(mx::Mxpr{Symbol($fns)}, v::Bool) = v ? setkerneloptions(Symbol($ssym), true) : setkerneloptions(Symbol($ssym), false)
-        ($fnf)(mx::Mxpr{Symbol($fns)}) = getkerneloptions(Symbol($ssym))
+        ($fnf)(mx::Mxpr, v::Bool) = v ? setkerneloptions(Symbol($ssym), true) : setkerneloptions(Symbol($ssym), false)
+        ($fnf)(mx::Mxpr) = getkerneloptions(Symbol($ssym))
     end
 end
 
@@ -436,7 +436,7 @@ for (fn, sym) in ((:SymPyError, :sympy_error),)
     fns = string(fn)
     ssym = string(sym)
     @eval begin
-        ($fnf)(mx::Mxpr{Symbol($fns)}) = getkerneloptions(Symbol($ssym))
+        ($fnf)(mx::Mxpr) = getkerneloptions(Symbol($ssym))
     end
 end
 

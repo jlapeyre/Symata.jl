@@ -82,9 +82,9 @@ const lrparen = " \\right) "
 const LLISTL = " \\left[ "
 const LLISTR = " \\right] "
 
-latex_needsparen(x) = needsparen(x)
+@headdispatch latex_needsparen(x) = needsparen(x)
 
-latex_needsparen(mx::Mxpr{:Power}) = _latex_needsparen_power(base(mx),expt(mx))
+@headdispatch latex_needsparen(mx::Mxpr{:Power}) = _latex_needsparen_power(base(mx),expt(mx))
 _latex_needsparen_power(base,expt) =  symlength(base) > 1
 _latex_needsparen_power(base::Number,expt) =  base < 0
 
@@ -114,16 +114,16 @@ function latex_symbol(opt, s::Symbol)
 end
 
 # opt is meant to pass options. It is unused at the moment.
-function latex_display(x)
+@headdispatch function latex_display(x)
     opt = nothing
     MyLaTeXString("\$\$ " * latex_string(opt,x) *  " \$\$")
 end
 
 # show will print this correctly
-latex_display(mx::Mxpr{:FullForm}) = mx
+@headdispatch latex_display(mx::Mxpr{:FullForm}) = mx
 
 ## Strip the wrapper.... hmmm print InputForm// or something ?
-latex_display(mx::Mxpr{:InputForm}) = length(mx) > 0 ? mx[1] : Null
+@headdispatch latex_display(mx::Mxpr{:InputForm}) = length(mx) > 0 ? mx[1] : Null
 
 
 #### LaTeXString
@@ -146,14 +146,14 @@ end
 # TODO: an all cases we should use takebuf_string(buf) for efficiency rather
 # than s *= "new text". Some functions below already use takebuf_string
 
-latex_string(opt, x) = string(x)
+@headdispatch latex_string(opt, x) = string(x)
 
 ## Hmm. real floats print 'Short' without this line. But, complex floats need this.
-latex_string(opt, x::AbstractFloat) = string(wrapout(x))
+@headdispatch latex_string(opt, x::AbstractFloat) = string(wrapout(x))
 
-latex_string(opt, s::String) =  latex_text("\"" * s * "\"")
+@headdispatch latex_string(opt, s::String) =  latex_text("\"" * s * "\"")
 
-function latex_string(opt, s::Mxpr)
+@headdispatch function latex_string(opt, s::Mxpr)
     if getoptype(mhead(s)) == :binary
         return latex_string_binary(opt, s)
     elseif getoptype(mhead(s)) == :infix
@@ -164,7 +164,7 @@ end
 
 # This will not be called if FullForm is the toplevel expression.
 # Here, FullForm will be converted to a string, as in Plain style and then wrapped in math mode text macro.
-latex_string(opt, mx::Mxpr{:FullForm}) = latex_text(mx)
+@headdispatch latex_string(opt, mx::Mxpr{:FullForm}) = latex_text(mx)
 
 
 latex_text(s) =  "\\text{" * string(s)  * "}"
@@ -200,15 +200,15 @@ function latex_string_prefix_function(opt, mx::Mxpr)
     String(take!(buf))
 end
 
-will_print_minus(x::Number) = x < 0
-will_print_minus(x) = false
-function will_print_minus(mx::TimesT)
+@headdispatch will_print_minus(x::Number) = x < 0
+@headdispatch will_print_minus(x) = false
+@headdispatch function will_print_minus(mx::TimesT)
     isempty(mx) && return false
     isa(mx[1],Number) && return mx[1] < 0
 end
 
 
-function latex_string(opt, mx::Mxpr{:Plus})
+@headdispatch function latex_string(opt, mx::Mxpr{:Plus})
     terms = margs(mx) # why does terms(mx) not work ?
     if isempty(terms)
         error("show: can't display Plus with no terms.")
@@ -232,7 +232,7 @@ function latex_string(opt, mx::Mxpr{:Plus})
     s
 end
 
-function latex_string(opt, mx::Mxpr{:Element})
+@headdispatch function latex_string(opt, mx::Mxpr{:Element})
     buf = IOBuffer()
     if latex_needsparen(mx)  print(buf, llparen)  end
     print(buf, latex_string(opt, mx[1]) * " \\in " * latex_string(opt,mx[2]))
@@ -240,7 +240,7 @@ function latex_string(opt, mx::Mxpr{:Element})
     String(take!(buf))
 end
 
-function latex_string(opt, mx::Mxpr{:Power})
+@headdispatch function latex_string(opt, mx::Mxpr{:Power})
     buf = IOBuffer()
     latex_needsparen(mx) ? print(buf, llparen, latex_string(opt, base(mx)), lrparen) : print(buf,latex_string(opt, base(mx)))
     print(buf, "^{" * latex_string(opt, exponent(mx)) * "}")
@@ -315,8 +315,8 @@ function latex_string_factors(opt, buf,facs,  spaceminus)
 end
 
 # LaTeX does not put spaces between factors. But, Symata has multicharacter symbols, so we need spaces to distinguish them
-latex_string(opt, mx::Mxpr{:Times})  = latex_string(opt, mx, false)
-function latex_string(opt, mx::Mxpr{:Times}, spaceminus::Bool)
+@headdispatch latex_string(opt, mx::Mxpr{:Times})  = latex_string(opt, mx, false)
+@headdispatch function latex_string(opt, mx::Mxpr{:Times}, spaceminus::Bool)
     (other, negpows, rationals) = separate_negative_powers(factors(mx))
     buf = IOBuffer()
     if ( isempty(negpows) && isempty(rationals) )
@@ -339,16 +339,16 @@ function latex_string(opt, mx::Mxpr{:Times}, spaceminus::Bool)
     String(take!(buf))
 end
 
-function latex_string(opt, x::WORational)
+@headdispatch function latex_string(opt, x::WORational)
     r = x.x
     latex_string(opt, r)
 end
 
-function latex_string(opt, z::Rational{T}) where T<:Real
+@headdispatch function latex_string(opt, z::Rational{T}) where T<:Real
     "\\frac{" * latex_string(opt, numerator(z)) * "}{" * latex_string(opt, denominator(z)) * "}"
 end
 
-function latex_string(opt, x::WOComplexRational)
+@headdispatch function latex_string(opt, x::WOComplexRational)
     z = x.x
     s = ""
     if real(z) != 0
@@ -363,13 +363,13 @@ function latex_string(opt, x::WOComplexRational)
 end
 
 # We display real part if it is 0.0
-function latex_string(opt, x::WOComplexReal)
+@headdispatch function latex_string(opt, x::WOComplexReal)
     z = x.x
     latex_string(opt, real(z)) * " + " * latex_string(opt, imag(z)) * Ilatexstring()
 end
 
 # Do not display real part if it is 0
-function latex_string(opt, x::WOComplexInteger)
+@headdispatch function latex_string(opt, x::WOComplexInteger)
     z = x.x
     s = ""
     if real(z) != 0
@@ -389,7 +389,7 @@ function latex_string(opt, x::WOComplexInteger)
     s
 end
 
-function  latex_string(opt, mx::Mxpr{:DirectedInfinity})
+@headdispatch function  latex_string(opt, mx::Mxpr{:DirectedInfinity})
     if length(mx) == 0
         latex_string_mathop(:ComplexInfinity)
     elseif mx[1] == 1
@@ -401,33 +401,33 @@ function  latex_string(opt, mx::Mxpr{:DirectedInfinity})
     end
 end
 
-function latex_string(opt, mx::Mxpr{:Subscript})
+@headdispatch function latex_string(opt, mx::Mxpr{:Subscript})
     latex_string(opt, mx[1]) * "_{" *
     join([latex_string(opt, mx[i]) for i in 2:length(mx)], ",") *
     "}"
 end
 
-latex_string(opt, s::SSJSym) = latex_string(opt, symname(s))
+@headdispatch latex_string(opt, s::SSJSym) = latex_string(opt, symname(s))
 
-function latex_string(opt, s::WOSymbol)
+@headdispatch function latex_string(opt, s::WOSymbol)
     latex_string(opt, s.x)
 end
 
-function latex_string(opt, s::Symbol)
+@headdispatch function latex_string(opt, s::Symbol)
 #    ms = mtojsym(s)
     ms = s
     haskey(symbol_to_latex_table, ms) ? symbol_to_latex_table[ms] : latex_string_mathop(ms)
 end
 
-function latex_string(opt, v::WOBool)
+@headdispatch function latex_string(opt, v::WOBool)
     v.x ? latex_text(:True) : latex_text(:False)
 end
 
-function latex_string(opt, t::DataType)
+@headdispatch function latex_string(opt, t::DataType)
     latex_text(t)
 end
 
-function latex_string(opt, mx::Mxpr{:Comparison})
+@headdispatch function latex_string(opt, mx::Mxpr{:Comparison})
     join([latex_string(opt, outsym(x)) for x in margs(mx)], " \\, " )
 end
 
@@ -492,7 +492,7 @@ function latex_string_infix(opt, mx::Mxpr)
 end
 
 
-function latex_string(opt, mx::Mxpr{:Blank})
+@headdispatch function latex_string(opt, mx::Mxpr{:Blank})
     s = latex_text("_")
     if length(mx) > 0
         s *= latex_string(opt, mx[1])
@@ -500,7 +500,7 @@ function latex_string(opt, mx::Mxpr{:Blank})
     s
 end
 
-function latex_string(opt, mx::Mxpr{:BlankSequence})
+@headdispatch function latex_string(opt, mx::Mxpr{:BlankSequence})
     s = latex_text("__")
     if length(mx) > 0
         s *= latex_string(opt, mx[1])
@@ -508,7 +508,7 @@ function latex_string(opt, mx::Mxpr{:BlankSequence})
     s
 end
 
-function latex_string(opt, mx::Mxpr{:BlankNullSequence})
+@headdispatch function latex_string(opt, mx::Mxpr{:BlankNullSequence})
     s = latex_text("___")
     if length(mx) > 0
         s *= latex_string(opt, mx[1])
@@ -516,7 +516,7 @@ function latex_string(opt, mx::Mxpr{:BlankNullSequence})
     s
 end
 
-function latex_string(opt, mx::Mxpr{:Pattern})
+@headdispatch function latex_string(opt, mx::Mxpr{:Pattern})
     s = latex_string(opt, mx[1])
     if is_Mxpr(mx[2],:Blank)
         s *= latex_string(opt, mx[2])
@@ -526,7 +526,7 @@ function latex_string(opt, mx::Mxpr{:Pattern})
     s
 end
 
-function latex_string(opt, qs::Qsym)
+@headdispatch function latex_string(opt, qs::Qsym)
     s = ""
     if qs.context != CurrentContext.name
         s *= latex_string(opt, qs.context) * "."
@@ -536,7 +536,7 @@ end
 
 # For Holdform, arguments are not evaluated, as in Hold.
 # But, in addition, Holdform is not printed.
-latex_string(opt, mx::Mxpr{:HoldForm}) = latex_string(opt, mx[1])
+@headdispatch latex_string(opt, mx::Mxpr{:HoldForm}) = latex_string(opt, mx[1])
 
 
 function integral_limits_string(opt, varrange)
@@ -552,7 +552,7 @@ function infinitessimal_string(opt, varrange)
 end
 
 ## FIXME, print the conditions somehow
-function latex_string(opt, mx::Mxpr{:Integrate})
+@headdispatch function latex_string(opt, mx::Mxpr{:Integrate})
     buf = IOBuffer()
     integrand = latex_string(opt, mx[1])
     nconds = mxpr_count_heads(mx,:Rule)  # won't catch RuleDelayed
@@ -580,7 +580,7 @@ function sum_limits_string(opt, varrange)
     end
 end
 
-function latex_string(opt, mx::Mxpr{:Sum})
+@headdispatch function latex_string(opt, mx::Mxpr{:Sum})
     buf = IOBuffer()
     summand = latex_string(opt, mx[1])
     if length(mx) == 2  # single summation

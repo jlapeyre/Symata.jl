@@ -281,14 +281,14 @@ function get_pattern_names(ex)
     return names
 end
 
-_get_pattern_names(names,x) = nothing
+@headdispatch _get_pattern_names(names,x) = nothing
 
-function _get_pattern_names(names, b::Mxpr{:Pattern})
+@headdispatch function _get_pattern_names(names, b::Mxpr{:Pattern})
     push!(names,b[1])
     symlength(b) > 1 && _get_pattern_names(names, b[2])
 end
 
-function _get_pattern_names(names,mx::Mxpr)
+@headdispatch function _get_pattern_names(names,mx::Mxpr)
     for arg in margs(mx)
         _get_pattern_names(names,arg)
     end

@@ -485,8 +485,8 @@ returns `[f1(x),f2(f1(x)),...]`.
     mxpra(:List,nargs)
 end
 
-evalifdelayed(r::Mxpr{:Rule}) = rhs(r)
-evalifdelayed(r::Mxpr{:RuleDelayed}) = doeval(rhs(r))
+@headdispatch evalifdelayed(r::Mxpr{:Rule}) = rhs(r)
+@headdispatch evalifdelayed(r::Mxpr{:RuleDelayed}) = doeval(rhs(r))
 
 ### ReplacePart
 
@@ -505,7 +505,7 @@ function replacepart1(mx,expr,arg)
     replacepart(mx,nexpr,arg)
 end
 
-function replacepart(mx,expr,rule::RulesT)
+@headdispatch function replacepart(mx,expr,rule::RulesT)
     _rhs = evalifdelayed(rule)
     if listofpredq(lhs(rule), integerq)
        expr = replaceonepart(mx,expr,lhs(rule),evalifdelayed(rule))
@@ -517,14 +517,14 @@ function replacepart(mx,expr,rule::RulesT)
     expr
 end
 
-function replacepart(mx,expr,arg::ListT)
+@headdispatch function replacepart(mx,expr,arg::ListT)
     if listofpredq(arg,ruleq)
         foreach( r -> (expr = replaceonepart(mx,expr,lhs(r),evalifdelayed(r))), arg)
     end
     expr
 end
 
-function replaceonepart(mx,expr,_lhs::Integer,_rhs)
+@headdispatch function replaceonepart(mx,expr,_lhs::Integer,_rhs)
     if _lhs == 0
         expr = mxprnewhead(expr,_rhs)
     else
@@ -533,7 +533,7 @@ function replaceonepart(mx,expr,_lhs::Integer,_rhs)
     expr
 end
 
-function replaceonepart(mx,expr,_lhs::ListT,_rhs)
+@headdispatch function replaceonepart(mx,expr,_lhs::ListT,_rhs)
     if ! listofpredq(_lhs,integerq)
         @symwarn("$_lhs is not a part specification")
         return mx

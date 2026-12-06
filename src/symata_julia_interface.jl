@@ -180,15 +180,15 @@ end
 mutable struct MtoEPlain <: AbstractMtoE
 end
 
-mxpr_to_expr(x, aux::AbstractMtoE) = x
+@headdispatch mxpr_to_expr(x, aux::AbstractMtoE) = x
 
 # Don't really want to do this with everything !
-function mxpr_to_expr(s::Symbol, aux::AbstractMtoE)
+@headdispatch function mxpr_to_expr(s::Symbol, aux::AbstractMtoE)
     s
 #    Symbol(lowercase(string(s)))
 end
 
-function mxpr_to_expr(s::Symbol,aux::MtoEPlain)
+@headdispatch function mxpr_to_expr(s::Symbol,aux::MtoEPlain)
     Symbol(lowercase(string(s)))  # only lowercase some
 end
 
@@ -215,12 +215,12 @@ function mtojsym_plain(s::Symbol)
     Symbol(lowercase(string(get(MTOJSYM_PLAIN, s, mtojsym(s)))))
 end
 
-function mxpr_to_expr(mx::Mxpr,aux::MtoECompile)
+@headdispatch function mxpr_to_expr(mx::Mxpr,aux::MtoECompile)
     head = mtojsym_compile(mhead(mx))
     mxpr_to_expr_body(head,mx,aux)
 end
 
-function mxpr_to_expr(mx::Mxpr{:Power}, aux::MtoECompile)
+@headdispatch function mxpr_to_expr(mx::Mxpr{:Power}, aux::MtoECompile)
     if mx[1] == :E
         #        return Expr(:call, :Exp, margs(mx)[2:end]...)
         return Expr(:call, :Exp, [mxpr_to_expr(x,aux) for x in margs(mx)[2:end]]...)
@@ -231,11 +231,11 @@ function mxpr_to_expr(mx::Mxpr{:Power}, aux::MtoECompile)
 end
 
 # convert List to Julia array
-function mxpr_to_expr(mx::Mxpr{:List},aux::MtoECompile)
+@headdispatch function mxpr_to_expr(mx::Mxpr{:List},aux::MtoECompile)
     Expr(:vect, [mxpr_to_expr(x,aux) for x in margs(mx)]...)
 end
 
-function mxpr_to_expr(mx::Mxpr,aux::MtoEPlain)
+@headdispatch function mxpr_to_expr(mx::Mxpr,aux::MtoEPlain)
     head = mtojsym_plain(mhead(mx))
     mxpr_to_expr_body(head,mx,aux)
 end

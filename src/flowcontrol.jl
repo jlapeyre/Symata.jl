@@ -86,7 +86,7 @@ Using `Increment(i)` is currently much faster than `i = i + 1` (but what about `
 # This is pretty fast: For(i=1, i<1000, Increment(i))
 # Note using 10^3 is much slower. Mma3.0 also is slower with 10^3
 
-function do_For(mx::Mxpr{:For}, start, test, incr)
+function do_For(mx::Mxpr, start, test, incr)
     doeval(start)
     while doeval(test) == true
         res = loopeval(incr)
@@ -95,7 +95,7 @@ function do_For(mx::Mxpr{:For}, start, test, incr)
     return Null
 end
 
-function do_For(mx::Mxpr{:For}, start, test, incr, body)
+function do_For(mx::Mxpr, start, test, incr, body)
     doeval(start)
     while doeval(test) == true
         res = loopeval(body)
@@ -124,14 +124,14 @@ return `Null` if `test` does not evaluate to `True`.
 evaluate `ubranch` if the truth value of `test` cannot be determined.
 """
 
-do_If(mxpr::Mxpr{:If}, test, tbranch) =  doeval(test) == true ? doeval(tbranch) : Null
+do_If(mxpr::Mxpr, test, tbranch) =  doeval(test) == true ? doeval(tbranch) : Null
 
-function do_If(mxpr::Mxpr{:If}, test, tbranch, fbranch)
+function do_If(mxpr::Mxpr, test, tbranch, fbranch)
     tres = doeval(test)
     return tres == true ? doeval(tbranch) : tres == false ? doeval(fbranch) : mxpr
 end
 
-function do_If(mxpr::Mxpr{:If}, test, tbranch, fbranch, ubranch)
+function do_If(mxpr::Mxpr, test, tbranch, fbranch, ubranch)
     tres = doeval(test)
     return tres == true ? doeval(tbranch) : tres == false ? doeval(fbranch) : doeval(ubranch)
 end
@@ -147,7 +147,7 @@ evaluates `test` then `body` in a loop until `test` does not return `True`.
 @mkapprule While :nargs => 1:2
 
 # TODO: Check for return and continue here too
-function do_While(mx::Mxpr{:While}, test)
+function do_While(mx::Mxpr, test)
     while true
         res = loopeval(test)
         res === BREAK && break
@@ -157,7 +157,7 @@ function do_While(mx::Mxpr{:While}, test)
     return Null
 end
 
-function do_While(mx::Mxpr{:While}, test, body)
+function do_While(mx::Mxpr, test, body)
     while doeval(test) == true
         res = loopeval(body)
         res === BREAK && break
@@ -176,7 +176,7 @@ exit the nearest enclosing `For`, `While`, or `Do` loop.
 
 @mkapprule Break
 
-function do_Break(mx::Mxpr{:Break})
+function do_Break(mx::Mxpr)
     set_flow(FLOW_BREAK)
     return Null
 end
@@ -209,7 +209,7 @@ expressions in the body.
 
 @mkapprule Continue
 
-function do_Continue(mx::Mxpr{:Continue})
+function do_Continue(mx::Mxpr)
     set_flow(FLOW_CONTINUE)
     return Null
 end

@@ -11,9 +11,9 @@ function _doexpand(x)
     return doexpand(mxpr(mhead(x),nargs))
 end
 
-doexpand(p::Mxpr{:Power}) = do_expand_power(p,base(p),expt(p))
+@headdispatch doexpand(p::Mxpr{:Power}) = do_expand_power(p,base(p),expt(p))
 
-function doexpand(prod::Mxpr{:Times})
+@headdispatch function doexpand(prod::Mxpr{:Times})
     a = margs(prod)
     len = length(a)
     @inbounds for i in 1:len
@@ -55,16 +55,16 @@ function doexpand(prod::Mxpr{:Times})
     return mxout
 end
 
-doexpand(mx) = mx
+@headdispatch doexpand(mx) = mx
 
-do_expand_power(p,b::Mxpr{:Plus}, n::Integer) =
+@headdispatch do_expand_power(p,b::Mxpr{:Plus}, n::Integer) =
     length(b) != 2 ? p : do_expand_binomial(p,b[1],b[2],n)
-do_expand_power(p,b,ex) = p
+@headdispatch do_expand_power(p,b,ex) = p
 
 do_expand_binomial(p,a, b, n::Integer) = expand_binomial(a,b,n)
 do_expand_binomial(a,b,n) = p
 
-function doexpand(s::Mxpr{:Plus})
+@headdispatch function doexpand(s::Mxpr{:Plus})
     args = margs(s)
     @inbounds for i in 1:length(args)
         args[i] = doexpand(args[i])
@@ -75,7 +75,7 @@ end
 ## expand product of two sums
 # a an b are the factors
 # In test cases, this is fast. later, canonicalizing each term is slowest thing.
-function mulfacs(a::Mxpr{:Plus},b::Mxpr{:Plus})
+@headdispatch function mulfacs(a::Mxpr{:Plus},b::Mxpr{:Plus})
     terms = newargs(length(a)*length(b))
     i = 0
     for ax in a.args
@@ -97,22 +97,22 @@ function mulfacs(a::Mxpr{:Plus},b::Mxpr{:Plus})
 end
 
 # Not the right way to do this. We need to expand each term, as well.
-mulfacs(a,b,c) = mulfacs(mulfacs(a,b),c)
-mulfacs(a,b,c,xs...) = mulfacs(mulfacs(mulfacs(a,b),c),xs...)
+@headdispatch mulfacs(a,b,c) = mulfacs(mulfacs(a,b),c)
+@headdispatch mulfacs(a,b,c,xs...) = mulfacs(mulfacs(mulfacs(a,b),c),xs...)
 
 # Should probably write this
 #function mulfacs(a::Mxpr{:Plus}, b::SJSym)
 #end
 
-function _pushfacs!(facs,mx::Mxpr{:Times})
+@headdispatch function _pushfacs!(facs,mx::Mxpr{:Times})
     append!(facs,margs(mx))
 end
 
-function _pushfacs!(facs,b)
+@headdispatch function _pushfacs!(facs,b)
     push!(facs,b)
 end
 
-function mulfacs(a::Mxpr{:Plus},b)
+@headdispatch function mulfacs(a::Mxpr{:Plus},b)
     terms = newargs(length(a))
     i = 0
     for ax in a.args
@@ -133,7 +133,7 @@ function mulfacs(a::Mxpr{:Plus},b)
     mx
 end
 
-function mulfacs(a, b::Mxpr{:Plus})
+@headdispatch function mulfacs(a, b::Mxpr{:Plus})
     mulfacs(b,a)
 end
 

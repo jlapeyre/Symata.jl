@@ -13,7 +13,7 @@ once per definition rather than on each attempt to apply the rule.
 compile_rule(r::Mxpr) = isa(r[1], CPattern) ? r : mxpr(mhead(r), compile_pattern(r[1]), r[2])
 
 # Try a compiled downvalue or upvalue
-trysymbolrule(mx::Mxpr, rd::Mxpr{:RuleDelayed}) = match_and_replace(mx, rd)
+trysymbolrule(mx::Mxpr, rd::Mxpr) = match_and_replace(mx, rd)
 
 #### DownValues
 
@@ -76,13 +76,13 @@ applyupvalues(x) = x
 #######  Replacing
 
 """
-    match_and_replace(ex, r::Rules)
+    match_and_replace(ex, r::Mxpr)
 
 if `ex` matches the lhs of rule `r`, return the rhs with the captures substituted.
 Otherwise return `false`. If the rhs is a `Condition`, the condition must evaluate to `True`;
 if it does not, matching continues with the next way that `ex` matches the lhs.
 """
-function match_and_replace(ex,r::Rules)
+function match_and_replace(ex,r::Mxpr)
     (lhs,rhs) = (r[1],r[2])
     cp = compile_pattern(lhs)
     st = MState(cp)
@@ -100,10 +100,10 @@ end
 
 # apply replacement rule r to expression ex
 # No level spec
-replace(ex, r::Rules) = replace_ptob(ex, compile_rule(r))
+@headdispatch replace(ex, r::Rules) = replace_ptob(ex, compile_rule(r))
 
 ## assume r has been compiled by compile_rule
-function replace_ptob(ex, r::Rules)
+function replace_ptob(ex, r::Mxpr)
     res = match_and_replace(ex,r)
     res === false ? (false,ex) : (true,res)
 end
@@ -113,7 +113,7 @@ mutable struct ReplaceData
 end
 
 # With level spec
-function replace(levelspec::LevelSpec, ex, r::Rules)
+@headdispatch function replace(levelspec::LevelSpec, ex, r::Rules)
     r = compile_rule(r)
     data = ReplaceData(r)
     action = LevelAction(data,
@@ -141,10 +141,10 @@ end
 
 #### ReplaceAll
 
-replaceall(ex,rule::Rules) = _replaceall(ex, compile_rule(rule))
+@headdispatch replaceall(ex,rule::Rules) = _replaceall(ex, compile_rule(rule))
 
 # `rule` has been compiled by `compile_rule`.
-function _replaceall(ex,rule::Rules)
+@headdispatch function _replaceall(ex,rule::Rules)
     # first try at current level
     res = match_and_replace(ex,rule)
     res !== false && return res  # return if we had success
@@ -160,10 +160,10 @@ end
 
 # Apply an array of rules. each subexpression is tested.
 # Continue after first match for each expression.
-replaceall(ex,rules::Array) = _replaceall(ex, map(compile_rule, rules))
+@headdispatch replaceall(ex,rules::Array) = _replaceall(ex, map(compile_rule, rules))
 
 # array needs to hold both Rule and RuleDelayed at once. `rules` have been compiled by `compile_rule`.
-function _replaceall(ex,rules::Array)
+@headdispatch function _replaceall(ex,rules::Array)
     if is_Mxpr(ex)
         args = margs(ex)
         nargs = newargs(length(args))
@@ -186,7 +186,7 @@ return a copy of `ex` with each symbol that is a pattern name bound in `st` repl
 value. The copy is built from new expressions, which are not marked as evaluated.
 The substituted values are not copied.
 """
-function substcopy(s::SJSym, st::MState)
+@headdispatch function substcopy(s::SJSym, st::MState)
     names = st.names
     @inbounds for i in eachindex(names)
         if names[i] === s
@@ -196,9 +196,9 @@ function substcopy(s::SJSym, st::MState)
     end
     s
 end
-substcopy(x::Union{Number,AbstractString}, cd) = x
-substcopy(x, cd) = deepcopy(x)
-function substcopy(mx::Mxpr, cd)
+@headdispatch substcopy(x::Union{Number,AbstractString}, cd) = x
+@headdispatch substcopy(x, cd) = deepcopy(x)
+@headdispatch function substcopy(mx::Mxpr, cd)
     a = margs(mx)
     na = newargs(length(a))
     @inbounds for i in eachindex(a)
@@ -223,7 +223,7 @@ function mask_names(st::MState, syms)
 end
 
 # Function(x, body), Function([x,y], body), or Function((x,y), body)
-function substcopy(mx::Mxpr{:Function}, st::MState)
+@headdispatch function substcopy(mx::Mxpr{:Function}, st::MState)
     length(mx) == 2 || return invoke(substcopy, Tuple{Mxpr,Any}, mx, st)
     params = mx[1]
     syms = isa(params, Symbol) ? [params] :
@@ -250,8 +250,8 @@ function substcopy_scoping(mx::Mxpr, st::MState)
     mxpr(mhead(mx), mxpra(:List, locals), substcopy(mx[2], mask_names(st, syms)))
 end
 
-substcopy(mx::Mxpr{:Module}, st::MState) = substcopy_scoping(mx, st)
-substcopy(mx::Mxpr{:With}, st::MState) = substcopy_scoping(mx, st)
+@headdispatch substcopy(mx::Mxpr{:Module}, st::MState) = substcopy_scoping(mx, st)
+@headdispatch substcopy(mx::Mxpr{:With}, st::MState) = substcopy_scoping(mx, st)
 
 
 ### ReplaceRepeated

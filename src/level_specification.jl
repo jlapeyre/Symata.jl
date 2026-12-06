@@ -35,18 +35,18 @@ LevelSpecAll() = LevelSpecAll(false)
 ## each leaf.
 
 # Form n.  levels 1 through n
-function make_level_specification(expr,n::Integer)
+@headdispatch function make_level_specification(expr,n::Integer)
     if n < 0 n += depth(expr) end
     LevelSpecToDepth(n)
 end
 
 # Form [n] or [m,n]  level n only, or levels m through n
-function make_level_specification(expr,spec::Mxpr{:List})
+@headdispatch function make_level_specification(expr,spec::Mxpr{:List})
     _make_level_specification(expr,spec,margs(spec)...)
 end
 
 # Form Infinity or else error. levels 1 through Infinity
-function make_level_specification(expr,x)
+@headdispatch function make_level_specification(expr,x)
     if x == Infinity     # could use singleton type
         return LevelSpecRange(1,depth(expr))
 #        return LevelSpecAll(false)
@@ -55,26 +55,26 @@ function make_level_specification(expr,x)
 end
 
 # Form [n]
-function _make_level_specification(expr,spec::Mxpr{:List}, n::Integer)
+function _make_level_specification(expr,spec::Mxpr, n::Integer)
     if n < 0 n += depth(expr) end
     LevelSpecAtDepth(n)
 end
 
 # Form [m,n]
-function _make_level_specification(expr, spec::Mxpr{:List}, start::Integer, stop::Integer)
+function _make_level_specification(expr, spec::Mxpr, start::Integer, stop::Integer)
     if start < 0 start += depth(expr) end
     if stop < 0 stop += depth(expr) end
     LevelSpecRange(start, stop)
 end
 
-function _make_level_specification(expr, spec::Mxpr{:List}, start::Integer, stop)
+function _make_level_specification(expr, spec::Mxpr, start::Integer, stop)
     stop != Infinity && symerror("Level specification $spec is not of the form n, [n], or [m, n].")
     d = depth(expr)
     if start < 0 start += d end
     LevelSpecRange(start,d)
 end
 
-function _make_level_specification(expr, spec::Mxpr{:List},args...)
+function _make_level_specification(expr, spec::Mxpr,args...)
     symerror("Level specification $spec is not of the form n, [n], or [m, n].")
 end
 
