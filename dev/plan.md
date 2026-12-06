@@ -87,3 +87,24 @@ and compiling to Julia. Each claim checked against tests before it goes in.
 Write it with the next registered release: the README on GitHub is read by people who install
 the registered version, so it should not advertise what only master has.
 
+
+## Mathematica syntax
+
+Consider accepting Mathematica syntax as input, in addition to (or instead of) the Julia-based
+syntax. Symata follows Mma's semantics closely, and Julia syntax fits its expressions poorly:
+no `/.`, `//.`, `/;`, `/@`, `@@`, `#`/`&`, `f @ x`, `x // f`, `<>`, `=.`; extra parentheses
+(`Module([y], (a; b))`, because `;` in a call starts keyword arguments); `_`?p`` for `_?p`.
+Options to look into:
+- Revive `jlapeyre/SymataSyntax.jl` (last updated 2020, Julia 0.7): a Mma-syntax shell inside
+  the Symata REPL, Jupyter support, reading files. It used the Python package Mathics to parse
+  and format.
+- A parser written in Julia, or adapted from an existing one, e.g. one of Richard Fateman's
+  Mma parsers (Common Lisp).
+- Short of that: better Julia-legal forms for the common Mma shorthands.
+
+## Builtins that differ from Mathematica on purpose
+
+`Trace()` switches tracing of evaluation on and off; Mma's `Trace(expr)` returns the evaluation
+steps. Keep Symata's for now. If we implement Mma's later, rename Symata's (e.g. `STrace`)
+rather than drop it. The same approach applies to other builtins whose Symata behavior we
+prefer to Mma's.
