@@ -1,0 +1,61 @@
+# Work plan
+
+What to do next, and in what order. Design and state of the core are in `core.md`; user-visible
+changes go in `../NEWS.md`.
+
+## Order
+
+1. Push master, check CI. Done 2026-12-06. No registry release for now: the notes accumulate
+   in `NEWS.md` and we register when it is worth it.
+2. Shifrin survey, rest of Ch. IV and Ch. V (below).
+3. Core stage E, scoping (`core.md` section 9), using what the survey finds.
+4. Move core-like functions from SymPy to Julia, first group (below).
+5. Notebooks: convert to Jupytext, then new material (below). Conversion can be done anytime;
+   new notebooks wait until after E so they show the new scoping too.
+6. Deferred performance work (`core.md`), then Shifrin Ch. VI.
+
+## Shifrin examples
+
+Book: L. Shifrin, *Mathematica Programming: An Advanced Introduction* (2008), in
+`dev/Shifrin2008.pdf` (not in git). `symata_test/shifrin_test.sj` covers pp. 26-121 and runs
+with every test run. The rest: Ch. IV to p. 214, Ch. V pp. 214-355, Ch. VI pp. 355-408.
+
+- Survey by chapter. Each example: works (becomes a test), wrong answer (recorded as a bug, see
+  below), or missing feature (wish list).
+- New examples go in a separate integration suite, run on request (script or environment
+  variable), not on every test run. Maybe an occasional CI job.
+- Bugs in code that E will change: record the failure, don't pin the current output.
+- Store short examples with page references, not text from the book.
+
+## SymPy to Julia
+
+Long-term goal: depend less on SymPy. Start with functions close to the core, those that
+rewrite expressions by rules rather than need deep algorithms. Parts, mapping, and pattern
+functions are already Julia.
+
+Currently SymPy, close to the core (first group, roughly in this order):
+- `Denominator`: SymPy `denom`, while `Numerator` is Julia. Small, and makes the pair consistent.
+- `Expand`: SymPy `expand`. A partial Julia version exists, `ExpandA` (`src/expanda.jl`,
+  powers and products of sums). Finish it, then make it `Expand`.
+- `D`: SymPy `diff`. Differentiation is rule-based: chain rule plus a table of derivatives of
+  builtin functions. Needs a representation of unevaluated derivatives (`Derivative`).
+- `Collect`, `CoefficientList`: SymPy. `Coefficient` is already Julia (with a SymPy method).
+
+Second group, needs a polynomial layer (multivariate polynomials, GCD) first; decide whether
+to write one or use a Julia package: `Together`, `Cancel`, `Apart`, `Factor`.
+
+Stay with SymPy for now: `Simplify` and the other simplifiers, `Integrate`, `Limit`, `Series`,
+`Sum`, `Product`, `Solve`, `DSolve`, transforms, most special functions.
+
+While both exist, SymPy can serve as a test oracle for the Julia versions.
+
+## Notebooks
+
+The ten notebooks in `TutorialNotebooks/` show what worked when they were written.
+- Keep them as Jupytext text files (`.jl` percent format) paired with the `.ipynb`, so they
+  can be edited and diffed as text; regenerate outputs by executing. No widgets are used, so
+  nothing is lost. (`tutorial_scripts/`, untracked, is an older nbconvert export.)
+- New material: a pattern matching notebook (Orderless/Flat matching, conditions, rule order);
+  more Shifrin examples (notebooks 04 and 10 already use some).
+- Choose examples that show what Symata does and present them economically. Stay with the kind
+  of topics already there; no application case studies (inventory, business, etc.).

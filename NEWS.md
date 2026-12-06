@@ -1,5 +1,8 @@
 # Symata.jl release notes
 
+User-visible changes, by release. Releases before 0.4.10 are described on the
+[GitHub releases page](https://github.com/jlapeyre/Symata.jl/releases).
+
 ## Unreleased (since 0.5.0)
 
 Mostly a rework of the core: pattern matcher, evaluation loop, flow control, and the representation
@@ -51,3 +54,71 @@ of expressions. Details of each stage are in `dev/core.md`, section 9.
 - Rule application and pattern matching are 2-25x faster than in 0.5.0, other benchmark cases
   mostly 1.5-3x. Applying an anonymous function (`Map(x -> x + 1, ...)`) is about 25% faster.
   See `dev/bench_log_rel.md`.
+
+## 0.5.0 (2026-12-05)
+
+### Breaking changes
+
+- Symata calls SymPy through PythonCall instead of PyCall. By default, CondaPkg installs a
+  private Python with SymPy and mpmath the first time Symata is loaded. To use another Python,
+  set `JULIA_PYTHONCALL_EXE`. The README has a recipe for a virtual environment.
+- `sympy`, `mpmath`, `sjtopy` and `ToSymPy` give `PythonCall.Py` objects instead of
+  `PyCall.PyObject`. `pytypeof` is now `PythonCall.pytype`.
+
+### Fixes
+
+- Numerical special functions computed by SpecialFunctions.jl, such as `Zeta(3.0)`,
+  `Erf(0.5)`, `BesselJ(1, 2.0)`, `PolyGamma` and `InverseErf`, failed. Renamed Julia functions
+  (`LogGamma`, `LogFactorial`, `LogBeta`, `ArcTan2`, `NextPow2`, `PrevPow2`) are mapped.
+- `BF("2.5")` and `BI("...")` failed.
+- `NIntegrate` accepts symbolic limits such as `Pi` and `Infinity`.
+- `Inverse`, `Eigenvectors` and `PrimePi` returned raw Python objects.
+- Removed a warning about extending `AbstractFloat` when precompiling on Julia 1.12 and later.
+
+### Performance
+
+- Evaluation that converts many expressions between Symata and SymPy is up to twice as fast.
+  Loading Symata takes about a second longer, mostly PythonCall and CondaPkg startup.
+
+## 0.4.12 (2026-12-05)
+
+- Jupyter: Symata mode works again with IJulia 1.30 or later. Before, every Symata cell hung. Shift-TAB now shows Symata documentation.
+- Fix `FloatFormat` and `BigFloatFormat`, broken in 0.4.10.
+- Fix `NIntegrate` of a compiled function that uses a variable set by `SetJ` (Julia 1.12 and later).
+- Fix TAB completion after an open parenthesis, as in `Simplify(Fact`.
+- Tutorial notebooks rerun and corrected, and renamed with numbers in reading order. README rewritten.
+
+## 0.4.11 (2026-12-05)
+
+- Fix printing of a negative coefficient times a power in a sum (`4 - 2*2^(1/2)` was shown as `4 - 22^(1/2)`).
+- An error raised by SymPy no longer aborts evaluation. The call that failed is left unevaluated with a warning.
+- `Sort` orders symbols the same way as `Plus` and `Times` (`a, A, b, B`).
+- Support Julia 1.14 (strip line numbers from toplevel expressions).
+
+## 0.4.10 (2026-12-05)
+
+Symata works again with current Julia and SymPy: tested on Julia 1.10 through 1.13 with SymPy 1.14, on Linux, macOS and Windows.
+
+### Breaking changes
+
+- Julia 1.10 is now the minimum supported version. Users of older Julia versions will keep getting Symata 0.4.9.
+
+### Bug fixes
+
+- Symata mode in the REPL works on current Julia, including tab completion and the dumb-terminal prompt.
+- Fixed `:>` (RuleDelayed), `./` (ReplaceAll), `.//` (ReplaceRepeated) and `.%` (Apply), which were no longer translated on Julia 1.6 and later.
+- Fixed `HeavisideTheta` and `LaplaceTransform` results with recent SymPy. `Log` of an equation no longer raises a SymPy error.
+- `Fibonacci(n, x)` and `LucasL(n, x)` work. The misspelled `Fibbonaci` is kept as an alias.
+- `N(BesselJZero(...))` no longer crashes.
+- `VersionInfo()` reports the correct Symata version.
+- Many smaller fixes.
+
+### Other changes
+
+- Dependencies updated to current versions; Formatting.jl replaced by Format.jl.
+- The test suite now fails if any Symata-language test fails. CI moved to GitHub Actions.
+- README rewritten; typos fixed throughout.
+
+### Closed issues
+- After fresh install, Symata throw me an error (#199)
+- Installation Failed (#200)
