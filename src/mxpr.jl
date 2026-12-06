@@ -91,7 +91,7 @@ mutable struct Mxpr{T}
     the `head` of the Symata expression.
     """
     head::Any  # making this Any instead of Symbol slows things a bit. hmmm. we should subtype
-    args::MxprArgT
+    args::MxprArgs
     fixed::Bool
     canon::Bool
     syms::FreeSyms
