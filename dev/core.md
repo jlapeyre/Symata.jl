@@ -152,17 +152,21 @@ allocates 245 kB, about 9 µs and 5 kB per level (1.26 ms and 530 kB before stag
 ## 4. Builtins: `@mkapprule` and `@doap` (apprules_core.jl)
 
 ```julia
-@mkapprule Cos nargs => 1        # defines apprules(mx::Mxpr{:Cos}) = do_Cos(mx, margs(mx)...)
+@mkapprule Cos nargs => 1        # registers BUILTIN_RULES[:Cos] = mx -> do_Cos(mx, margs(mx)...)
                                  # plus a fallback do_Cos(mx::Mxpr{:Cos}, args...) = mx
 @doap Cos(x::Number) = cos(x)    # defines do_Cos(mx::Mxpr{:Cos}, x::Number)
+@builtin apprules(mx::Mxpr{:Foo}) = ...   # a builtin rule written by hand; registered the same way
 ```
+
+The evaluation loop calls `apply_builtin(mx)`, which looks up the head in `BUILTIN_RULES`
+(a non-symbol head goes to `do_GenHead`). `apprules(x)` still works for other callers.
 
 - `@mkapprule` also sets the symbol `Protected`, registers it as a system symbol, records a doc
   string, generates an argument-count check (`nargs`), and handles options (`options => Dict(...)`,
   converted from trailing `Rule`s to Julia keyword arguments).
 - `apprules(x) = x` for heads with no builtin rule.
-- Dispatch is on the head (through the type parameter), then on argument types, by Julia multiple
-  dispatch. There are 269 `@mkapprule` calls, 492 `apprules` methods and 451 `do_*` functions.
+- Dispatch is on the head (a table lookup, since stage D.1), then on argument types, by Julia
+  multiple dispatch. There are 269 `@mkapprule` calls, 492 builtin rules and 451 `do_*` functions.
 - Non-symbol heads go to `do_GenHead(mx, head)`. Methods exist for `Function(...)` heads
   (function.jl), operator forms (`Map(f)(list)`, via `@curry_first` etc.), and Julia functions
   (`invokelatest`).
@@ -508,6 +512,24 @@ downvalues), and the handler dispatches on argument types as now.
   `bench_core.jl` expressions, removing the parameter would save about 2% (`Map(x -> x + 1,
   ...)`, `x + y + z`), 3% (`Expand`), 9-12% (`Do`, `Table`, `g(50)`), 17% (`ReplaceAll` on
   1000 terms). So the first step alone gains nothing; the gain comes with the second.
+  A cheaper alternative, if the second step stalls: cache a compiled constructor per head
+  (155 -> 44 ns), only for builtin heads, since compiling one for each new user head costs
+  milliseconds.
+
+D.1 done (branch `head-dispatch`): builtin rules are in `BUILTIN_RULES` (apprules_core.jl),
+registered by `@mkapprule` and `@builtin`; all 492 `apprules` methods on `Mxpr{:X}` were
+converted. Two findings on the way, both about Julia's dynamic dispatch:
+- A `@nospecialize` method next to another method of the same function (`apprules(x)`)
+  made every call dispatch slowly: 165 ns instead of 15. Hence the separate one-method
+  `apply_builtin`.
+- `length(res)` on an untyped `res` in `meval_apply_all_rules` cost about 1 µs per evaluation
+  on the `Throw` path (dispatch through `length`'s large method table). It was there on
+  master too. Replaced by `length(nmx.args)`. Other dynamic calls to Base functions with
+  large method tables (`length`, `==`, `getindex`) in the hot path may cost the same.
+
+Timings (Julia 1.13, master -> D.1): `bench_core.jl` 0-11% faster (`Map(x -> x + 1, ...)`
+66.6 -> 59.3 ms, `Table(f(i), ...)` 828 -> 742 µs), `bench_flow.jl` 6-25% faster (`Do` with
+`Continue` 4.60 -> 3.51 ms, `Table(fr(i), ...)` 6.96 -> 5.54 ms).
 - Data structures: consider Dictionaries.jl for tables that are mostly iterated (rule tables,
   listings), and keep Base `Dict` where insertions, deletions and single lookups dominate. The
   `Main` symbol table is of the second kind: a lookup on nearly every evaluation step, and 60k
