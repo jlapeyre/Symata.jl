@@ -71,6 +71,7 @@ add each attribute in `list`  to the list of attributes for `sym`.
 function check_set_attributes(sym::SJSymbol, attr::SJSym)
     checkprotect(sym)
     set_attribute(sym,attr)
+    getssym(sym).age = increvalage()   # expressions containing `sym` must be evaluated again
     Null
 end
 
@@ -87,17 +88,26 @@ end
 @doap SetAttributes(sym::SJSymbol, attr::SJSym) = set_attributes(sym,attr)
 @doap SetAttributes(syms::Mxpr{:List}, attr::SJSym) = set_attributes(margs(syms),attr)
 @doap SetAttributes(sym::SJSymbol, attrs::Mxpr{:List}) = set_attributes(sym,margs(attrs))
+@doap SetAttributes(syms::Mxpr{:List}, attrs::Mxpr{:List}) = (foreach(s -> set_attributes(s, margs(attrs)), margs(syms)); Null)
 
 ### ClearAttributes
 
 @sjdoc ClearAttributes """
     ClearAttributes(sym,attr)
 
-removes `attr` from the list of attributes of symbol `sym`.
+removes `attr` from the list of attributes of symbol `sym`. `sym` and `attr` may also be lists.
 """
 @mkapprule ClearAttributes :nargs => 2
 
-@doap ClearAttributes(sym,attr) = (unset_attribute(sym,attr); Null)
+@doap function ClearAttributes(sym, attr)
+    syms = is_Mxpr(sym, :List) ? margs(sym) : (sym,)
+    attrs = is_Mxpr(attr, :List) ? margs(attr) : (attr,)
+    for s in syms, a in attrs
+        unset_attribute(s, a)
+        getssym(s).age = increvalage()
+    end
+    Null
+end
 
 ### Unprotect
 
@@ -527,6 +537,13 @@ end
 @headdispatch function do_Set(mx::Mxpr, lhs::Mxpr, rhs)
     # Set(Unevaluated(f(a)), v) assigns to f(a), as in Mma
     mhead(lhs) === :Unevaluated && length(lhs) == 1 && return doeval(mxpr(:Set, lhs[1], rhs))
+    # Attributes(f) = [a, b] replaces the attributes of f
+    if mhead(lhs) === :Attributes && length(lhs) == 1 && isa(lhs[1], SJSym)
+        s = lhs[1]
+        doeval(mxpr(:ClearAttributes, s, doeval(mxpr(:Attributes, s))))
+        doeval(mxpr(:SetAttributes, s, rhs))
+        return rhs
+    end
     warncheckprotect(lhs) || return rhs
     unsetfixed(rhs)
     # Next line. We don't want to evaluate lhs, it might have a value
