@@ -247,12 +247,22 @@ and `expr1` is a copy of `expr` with `var` replaced everywhere by `var1`.
 """
 function localize_variable(var,expr::Mxpr)
     sym = get_localized_symbol(var)  # not really necessary that named contains var
-    positions = find_positions(expr,var)
-    nexpr = deepcopy(expr)
-    for pos in positions
-        nexpr = setpart!(nexpr, sym, pos...)
-    end
-    (sym, nexpr)
+    (sym, replace_symbol(expr, var, sym))
+end
+
+# A copy of `ex` with the symbol `var` replaced by `sym` everywhere, heads included
+# (`y` in `Function(t, g(t, y))(x)` is in the head).
+replace_symbol(ex, var, sym) = ex
+replace_symbol(ex::Symbol, var, sym) = ex === var ? sym : ex
+function replace_symbol(ex::Mxpr, var, sym)
+    mxpra(replace_symbol(mhead(ex), var, sym), mapmargs(a -> replace_symbol(a, var, sym), margs(ex)))
+end
+
+# The same, for several symbols: `tab` maps each to its replacement.
+replace_symbols(ex, tab) = ex
+replace_symbols(ex::Symbol, tab) = get(tab, ex, ex)
+function replace_symbols(ex::Mxpr, tab)
+    mxpra(replace_symbols(mhead(ex), tab), mapmargs(a -> replace_symbols(a, tab), margs(ex)))
 end
 
 function localize_variable(var,expr::SJSym)
@@ -265,14 +275,8 @@ localize_variable(var,expr) = (get_localized_symbol(var), expr)
 
 function localize_variables(vars::Array,expr::Mxpr)
     syms = map(get_localized_symbol, vars)
-    nexpr = deepcopy(expr)
-    for (sym,var) in zip(syms,vars)
-        positions = find_positions(expr,var)
-        for pos in positions
-            setpart!(nexpr, sym, pos...)
-        end
-    end
-    (syms, nexpr)
+    tab = Dict{Any,Any}(zip(vars, syms))
+    (syms, replace_symbols(expr, tab))
 end
 
 function localize_variables(vars::Array,expr::SJSym)
