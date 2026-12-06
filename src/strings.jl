@@ -114,6 +114,38 @@ end
 @mkapprule DigitQ :nargs =>1
 @doap DigitQ(s::Union{Char,AbstractString}) = isdigit(s)
 
+### StringMatchQ
+
+@sjdoc StringMatchQ """
+    StringMatchQ(s, patt)
+
+return `True` if the whole string `s` matches `patt`. In the string `patt`, `*` matches any
+sequence of characters and `@` any sequence of characters other than upper-case letters,
+as in Mma. `patt` may also be a Julia `Regex`.
+"""
+@mkapprule StringMatchQ :nargs => 2
+
+@doap StringMatchQ(s::AbstractString, r::Regex) = occursin(Regex("^(?:" * r.pattern * ")\$"), s)
+@doap StringMatchQ(s::AbstractString, p::AbstractString) = occursin(mma_string_pattern(p), s)
+
+# Mma string pattern with wildcards * and @ to a Regex matching the whole string.
+function mma_string_pattern(p::AbstractString)
+    io = IOBuffer()
+    print(io, "^")
+    for c in p
+        if c == '*'
+            print(io, ".*")
+        elseif c == '@'
+            print(io, "[^A-Z]*")
+        else
+            c in "\\^\$.|?*+()[]{}" && print(io, '\\')
+            print(io, c)
+        end
+    end
+    print(io, "\$")
+    Regex(String(take!(io)), "s")
+end
+
 ### StringSplit
 
 @mkapprule StringSplit

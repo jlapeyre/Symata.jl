@@ -22,3 +22,11 @@ T LetterNumber(Characters("abcxyz")) == [1,2,3,24,25,26]
 T LetterNumber(Characters("AbCxYz")) == [1,2,3,24,25,26]
 
 ClearAll(a,b)
+
+# StringMatchQ with Mma wildcards
+T StringMatchQ("some", "*om*")
+T ! StringMatchQ("some", "*xx*")
+T StringMatchQ("a.b", "a.b")
+T ! StringMatchQ("axb", "a.b")
+T StringMatchQ("abc", "a@")
+T ! StringMatchQ("aBc", "a@")
