@@ -110,3 +110,10 @@ T Head(3.0 * π) == Float64
 
 
 T Apply(List, a___ + x) == List(x,a___)  # BlankNullSequence not implemented
+
+# Expressions with a compound head, f(g)(x), in a sum or product (was a Julia error)
+T Through((Sin/Cos)(x)) == Sin(x)*Power(Cos, -1)(x)
+T Times(f(h)(x), f(g)(x), a) == a*f(g)(x)*f(h)(x)
+T Sort([f(g)(x), h(x), 1, a, f(a)(x)]) == [1, a, h(x), f(a)(x), f(g)(x)]
+T f(g)(x) + f(g)(x) == 2*f(g)(x)
+ClearAll(f, g, h, a, x)

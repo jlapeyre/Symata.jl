@@ -93,6 +93,7 @@ Mostly a rework of the core: pattern matching, evaluation, and flow control.
 - `Sqrt(0)` and `0^(1/3)` stayed unevaluated (`0^(1/2)`); they are `0`. `0^(-1/2)` is `ComplexInfinity`.
 - `FixedPoint(f, expr, n)` applied `f` `n + 1` times.
 - `SameQ` treats machine floats that differ in at most their last seven binary digits as the same, as Mathematica does. So `FixedPoint` stops on iterations that alternate between two neighboring floats; before, they ran forever.
+- A sum or product containing an expression with a compound head, such as `Sin(x)*f(g)(x)`, raised a Julia error.
 
 ### New
 

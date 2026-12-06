@@ -216,13 +216,19 @@ jsisless(a::Symbol, b::Symbol) = (r = casecmp(a,b); r == 0 ? cmp(a,b) > 0 : r < 
 # Otherwise repeat, comparing next-to-last elements, etc.
 # If all terms compared are equal, the shorter of
 # x and y is the least.
-# Expressions with different heads are ordered by head (symbol heads; a non-symbol head
-# counts as `GenHead`).
-_lexhead(h) = h isa Symbol ? h : GenHead
+# Expressions with different symbol heads are ordered by head. A symbol head comes before
+# a compound head, such as `f(g)` in `f(g)(x)`; two compound heads are compared as expressions.
 @headdispatch function jslexless(x::Mxpr, y::Mxpr)
-    hx = _lexhead(x.head)
-    hy = _lexhead(y.head)
-    hx === hy || return hx < hy
+    hx = x.head
+    hy = y.head
+    if hx isa Symbol && hy isa Symbol
+        hx === hy || return hx < hy
+    elseif hx isa Symbol || hy isa Symbol
+        return hx isa Symbol
+    else
+        jslexless(hx, hy) && return true
+        jslexless(hy, hx) && return false
+    end
     x === y && return false
     ax = margs(x)
     ay = margs(y)
