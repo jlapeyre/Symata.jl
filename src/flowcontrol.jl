@@ -390,6 +390,92 @@ end
     return mx
 end
 
+### Reap, Sow
+
+@sjdoc Sow """
+    Sow(e)
+
+give `e` to the innermost enclosing `Reap`, and return `e`.
+
+    Sow(e, tag)
+
+give `e` to the innermost enclosing `Reap` whose pattern matches `tag`. If `tag` is a list,
+sow `e` with each tag in the list.
+"""
+
+@sjdoc Reap """
+    Reap(expr)
+
+evaluate `expr` and return `[result, [list1, list2, ...]]`, where `list1`, ... hold the values
+sown by `Sow` during the evaluation, one list for each tag, in the order the tags were first used.
+
+    Reap(expr, patt)
+
+collect only values sown with tags matching `patt`. Others go to an enclosing `Reap`.
+
+    Reap(expr, patt, f)
+
+return `[result, [f(tag1, list1), ...]]`.
+"""
+
+mutable struct ReapFrame
+    patt::Any               # compiled pattern for the tags
+    tags::Vector{Any}
+    vals::Vector{Vector{Any}}
+end
+
+const REAP_STACK = ReapFrame[]
+
+@mkapprule Reap :nargs => 1:3
+@mkapprule Sow :nargs => 1:2
+
+@doap Reap(expr) = reap(expr, compile_pattern(mxpr(:Blank)), nothing)
+@doap Reap(expr, patt) = reap(expr, compile_pattern(patt), nothing)
+@doap Reap(expr, patt, f) = reap(expr, compile_pattern(patt), f)
+
+function reap(expr, jp, f)
+    frame = ReapFrame(jp, Any[], Vector{Any}[])
+    push!(REAP_STACK, frame)
+    local res
+    try
+        res = doeval(expr)
+    finally
+        pop!(REAP_STACK)
+    end
+    lists = newargs()
+    for (tag, vals) in zip(frame.tags, frame.vals)
+        lst = MListA(vals)
+        push!(lists, f === nothing ? lst : mxpr(f, tag, lst))
+    end
+    MList(res, MListA(lists))
+end
+
+@doap Sow(e) = sow(e, :None)
+@doap function Sow(e, tag)
+    if is_Mxpr(tag, :List)
+        foreach(t -> sow(e, t), margs(tag))
+    else
+        sow(e, tag)
+    end
+    e
+end
+
+function sow(e, tag)
+    for k in length(REAP_STACK):-1:1
+        frame = REAP_STACK[k]
+        cmatch(tag, frame.patt) || continue
+        i = findfirst(t -> sameq(t, tag), frame.tags)
+        if i === nothing
+            push!(frame.tags, tag)
+            push!(frame.vals, Any[e])
+        else
+            push!(frame.vals[i], e)
+        end
+        break
+    end
+    e
+end
+
 ### Catch
 
 @sjdoc Catch """

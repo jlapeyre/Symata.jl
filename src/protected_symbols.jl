@@ -8,7 +8,7 @@
 ## TODO: The use of arrays, vs. single elements and strings vs symbols is outdated
 ## set_sysattributes takes two args. either can be a string or a symbol or an array of strings or symbols.
 
-set_sysattributes(["Pattern", "SetJ", "SetAttributes", "ClearAttributes", "TimesBy", "AddTo", "Catch", "Unset"], :HoldFirst)
+set_sysattributes(["Pattern", "SetJ", "SetAttributes", "ClearAttributes", "TimesBy", "AddTo", "Catch", "Unset", "Reap"], :HoldFirst)
 
 ## Piecewise is also read protected in Mma
 set_sysattributes(["Module","LModule","With", "Clear", "ClearAll", "Condition", "HoldPattern", "HoldForm", "Hold",
