@@ -403,9 +403,16 @@ First backfill (2026-12-06, 0.5.0 to D.1): nothing is slower than 0.5.0. Rules a
 stage-by-stage comparisons missed:
 - C.2 made the plain loops 10-23% slower (`Do` 792 -> 903 µs, `Do` with `Continue` 3712 ->
   4569); `bench_flow.jl` did not exist yet. D.1 recovered part of it. Not investigated.
-- B made `ReplaceAll(prods, a * f(x_) => x)` slower than A (1286 -> 1737 µs; 1504 at D.1), and
-  `Count` (284 -> 519, back at C.1).
-- `Map(Function(x, x^2), ...)` 4890 µs at A, about 5500 since B.
+- The new matcher (run "Matcher", b7445ac; B adds the literal-number fix) made
+  `ReplaceAll(prods, a * f(x_) => x)` slower than A (1286 -> 1711 µs; 1504 at D.1). The rule
+  matches nothing (known bug: Flat, Orderless subset), so this times 200 failures. The old
+  matcher had no Flat or Orderless matching and failed at once on the argument count; the new
+  one tries every assignment, and for the Flat head `Times` wraps each subset of 2 and 3 of
+  the remaining arguments in a new `Times` to try against `f(x_)`, which cannot match a
+  `Times`. Possible fix: skip Flat grouping when the pattern has a literal head other than
+  the expression's.
+- `Count` 284 -> 519 at B, 279 at Matcher and 287 at C.1: probably a bad run.
+- `Map(Function(x, x^2), ...)` 4890 µs at A, 5400-6200 since the new matcher. Not investigated.
 - `Map(x -> x + 1, Range(10000))` varies 57-89 ms between runs (garbage collection: 60k
   temporary symbols); do not read trends from it.
 
