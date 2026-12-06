@@ -480,8 +480,9 @@ function apprules_catch_python(@nospecialize(mx))
     end
 end
 
-# ?? why the first test  ! is_canon(nmx). This must apparently always be satisfied.
+# nmx is newly built by meval_arguments, so it is never canonical. Check anyway.
 function meval_apply_all_rules(@nospecialize(nmx::Mxpr))
+    res = nmx
     if  ! is_canon(nmx)
         if isFlat(nmx) nmx = flatten(nmx) end
         if isListable(nmx) nmx = threadlistable(nmx) end
