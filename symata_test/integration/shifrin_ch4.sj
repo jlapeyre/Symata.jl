@@ -221,3 +221,130 @@ f(x_) := x^2
 T [f(7), 7 |> f] == [49, 49]
 T [f(f(f(f(2)))), 2 |> f |> f |> f |> f] == [65536, 65536]
 ClearAll(f)
+
+# pg 152
+ClearAll(f, g, a)
+f(x_) := IntegerPart(x)
+T [f(Pi), f(3/2), f(1)] == [3, 1, 1]
+g = IntegerPart
+T [g(Pi), g(3/2), g(1)] == [3, 1, 1]
+T DownValues(g) == []
+T OwnValues(g) == [HoldPattern(g) :> IntegerPart]
+a = 5
+Increment(a)
+T a == 6
+ourInc(x_) := Increment(x)
+T Head(ourInc(a)) == Increment
+ourInc1 = Increment
+ourInc1(a)
+T a == 7
+ClearAll(f, g, a, ourInc, ourInc1)
+# pg 153
+f(x_) := Sin(Cos(Exp(x)))
+T f(1) == Sin(Cos(E))
+T Abs(f(1.0) + 0.790567) < 10^(-6)
+ClearAll(f)
+f(x_String) := StringReverse(x)
+T f("madam I am Adam") == "madA ma I madam"
+# pg 154
+ClearAll(f, g, x)
+x = 5
+f(g(x_)) := x * g(x)
+T [f(Sin(x)), f(g(y)), f(g(elephant))] == [f(Sin(5)), y * g(y), elephant * g(elephant)]
+ClearAll(f, g, x)
+f(g_(x_)) := x * g(x)
+T [f(Sin(x)), f(g(y)), f(g(elephant))] == [x * Sin(x), y * g(y), elephant * g(elephant)]
+h(x_) := 1/x
+T [f(h(y)), f(Unevaluated(h(y)))] == [f(1/y), 1]
+# pg 155
+ClearAll(f, g, h, x)
+f(g_(x_)) := x(g)
+T [f(g(h)), f(f(g(h))), f(x)] == [h(g), g(h), f(x)]
+h(g) := "Changed"
+T [g(h), f(g(h)), f(f(g(h))), f(x)] == [g(h), "Changed", f("Changed"), f(x)]
+ClearAll(f, g, h)
+fact(0) = 1
+fact(n_Integer`Positive`) := n * fact(n - 1)
+T [fact(0), fact(5), fact(-2)] == [1, 120, fact(-2)]
+T Length(DownValues(fact)) == 2
+# pg 156, infinite iteration: see dev/shifrin_survey.md
+# pg 157, a self-destructive function
+z = 5
+f(x_) := (ClearAll(f); x)
+T f(z) == 5
+T DownValues(f) == []
+T f(z) == f(5)
+ClearAll(f, z)
+# pg 158
+f(x_) := Sin(x)
+T D(f(x), x) == Cos(x)
+T MemberQ(Solve(f(x) == 0, x), [x => 0])
+ClearAll(f)
+# pg 159, functions of several variables
+f(x_List) := Power(x[1], x[2])
+T [f([2, 3]), f([5, 2]), f([10, 3]), f(3, 4)] == [8, 25, 1000, f(3, 4)]
+ClearAll(f)
+f(Condition(x_List, Length(x) == 2)) := Power(x[1], x[2])
+T [f([1]), f([3, 4]), f([2, 3, 4])] == [f([1]), 81, f([2, 3, 4])]
+ClearAll(f)
+f([base_, power_]) := Power(base, power)
+T [f([1]), f([3, 4]), f([2, 3, 4])] == [f([1]), 81, f([2, 3, 4])]
+# pg 160
+ClearAll(f, a, b)
+f(x_, y_) := Power(x, y)
+T [f(1), f(2, 3), f(5, 2), f(1, 2, 3), f(a, b), f(1.5, 2.0), f(E, Pi)] == [f(1), 8, 25, f(1, 2, 3), a^b, 2.25, E^Pi]
+ClearAll(f)
+f(x_Integer, y_Integer) := Power(x, y)
+T [f(1), f(2, 3), f(5, 2), f(1, 2, 3), f(a, b), f(1.5, 2.0), f(E, Pi)] == [f(1), 8, 25, f(1, 2, 3), f(a, b), f(1.5, 2.0), f(E, Pi)]
+ClearAll(f)
+f(x_`NumberQ`, y_`NumberQ`) := Power(x, y)
+T [f(1), f(2, 3), f(5, 2), f(1, 2, 3), f(a, b), f(1.5, 2.0), f(E, Pi)] == [f(1), 8, 25, f(1, 2, 3), f(a, b), 2.25, f(E, Pi)]
+ClearAll(f)
+f(x_`NumericQ`, y_`NumericQ`) := Power(x, y)
+T [f(1), f(2, 3), f(5, 2), f(1, 2, 3), f(a, b), f(1.5, 2.0), f(E, Pi)] == [f(1), 8, 25, f(1, 2, 3), f(a, b), 2.25, E^Pi]
+ClearAll(f)
+# pg 161
+f(Condition(x_, NumericQ(x) && 1 <= x <= 3), y_`NumericQ`) := Power(x, y)
+T [f(1), f(2, 3), f(5, 2), f(1, 2, 3), f(a, b), f(1.5, 2.0), f(E, Pi)] == [f(1), 8, f(5, 2), f(1, 2, 3), f(a, b), 2.25, E^Pi]
+ClearAll(f)
+g(x_, y_) := Condition(x - y, x == y^2)
+T [g(1, 2), g(9, 3), g(a, b), g(a^2, a)] == [g(1, 2), 6, g(a, b), a^2 - a]
+ClearAll(g)
+g(x_`NumberQ`, y_`NumberQ`) := Condition(x - y, x == y^2)
+T [g(1, 2), g(9, 3), g(a, b), g(a^2, a)] == [g(1, 2), 6, g(a, b), g(a^2, a)]
+ClearAll(g)
+# pg 162
+grab(x_, n_) := Condition(Take(x, n), n <= Length(x))
+T [grab([1, 2, 3, 4, 5], 3), grab([1, 2, 3, 4, 5], 6)] == [[1, 2, 3], grab([1, 2, 3, 4, 5], 6)]
+T Head(grab([1, 2, 3, 4, 5], 2.5)) == Take
+ClearAll(grab)
+grab(x_List, n_Integer) := Condition(Take(x, n), n <= Length(x))
+T [grab([1, 2, 3, 4, 5], 2), grab(1, 5), grab([1, 2, 3, 4, 5], 2.5)] == [[1, 2], grab(1, 5), grab([1, 2, 3, 4, 5], 2.5)]
+grab(x__) := "Mistake in the type(s) of arguments"
+T [grab([1, 2, 3, 4, 5], 4), grab(1, 5)] == [[1, 2, 3, 4], "Mistake in the type(s) of arguments"]
+# pg 163
+T grab([1, 2, 3, 4, 5], -3) == [3, 4, 5]
+ClearAll(grab)
+# pg 164, StringJoin in place of Mma's <>
+findWordsWith(textwords_List, str_String) := Pick(textwords, Map(w -> StringMatchQ(w, StringJoin("*", str, "*")), textwords))
+wlist = ["Most", "of", "this", "Part", "assumes", "no", "specific", "prior", "knowledge", "of", "computer", "science",
+         "Nevertheless", "some", "of", "it", "ventures", "into", "some", "fairly", "complicated", "issues", "You", "can",
+         "probably", "ignore", "these", "issues", "unless", "they", "specifically", "affect", "programs", "you", "are", "writing"]
+T findWordsWith(wlist, "om") == ["computer", "some", "some", "complicated"]
+T findWordsWith(wlist, "ss") == ["assumes", "Nevertheless", "issues", "issues", "unless"]
+T findWordsWith(wlist, "th") == ["this", "Nevertheless", "these", "they"]
+findWordsWithSafer([textwords__String], str_String) := Pick([textwords], Map(w -> StringMatchQ(w, StringJoin("*", str, "*")), [textwords]))
+T findWordsWithSafer(wlist, "om") == ["computer", "some", "some", "complicated"]
+T Head(findWordsWithSafer([1, "a"], "om")) == findWordsWithSafer
+ClearAll(findWordsWith, findWordsWithSafer, wlist)
+# pg 165
+convertToDecimal(x_Integer, Condition(base_Integer, base < 10)) := Fold((u, v) -> base * u + v, 0, IntegerDigits(x))
+T [convertToDecimal(10001, 2), convertToDecimal(10001, 3)] == [17, 82]
+T Map(z -> convertToDecimal(z, 2), [100, 10, 1, 1011, 11101]) == [4, 2, 1, 11, 29]
+commonSequences(x_Integer, y_Integer, size_Integer) := Apply(Intersection, Map(z -> Partition(IntegerDigits(z), size, 1), [x, y]))
+nm1 = 12349086754356712345
+nm2 = 12378695435348712356
+T commonSequences(nm1, nm2, 3) == [[1, 2, 3], [3, 5, 6], [4, 3, 5], [5, 4, 3], [7, 1, 2]]
+T commonSequences(nm1, nm2, 4) == [[5, 4, 3, 5], [7, 1, 2, 3]]
+T commonSequences(nm1, nm2, 5) == []
+ClearAll(convertToDecimal, commonSequences, nm1, nm2)
