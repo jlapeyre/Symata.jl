@@ -136,6 +136,25 @@ function do_If(mxpr::Mxpr, test, tbranch, fbranch, ubranch)
     return tres == true ? doeval(tbranch) : tres == false ? doeval(fbranch) : doeval(ubranch)
 end
 
+### Switch
+
+@sjdoc Switch """
+    Switch(expr, form1, value1, form2, value2, ...)
+
+evaluate `expr`, then return the evaluated `value` following the first `form` that matches it.
+If no `form` matches, the `Switch` is left unevaluated.
+"""
+
+@mkapprule Switch
+
+function do_Switch(mx::Mxpr, x, rest...)
+    iseven(length(rest)) || return mx
+    for i in 1:2:length(rest)
+        cmatch(x, compile_pattern(rest[i])) && return doeval(rest[i + 1])
+    end
+    mx
+end
+
 ### While
 
 @sjdoc While """
