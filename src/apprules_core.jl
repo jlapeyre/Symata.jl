@@ -91,6 +91,58 @@ function get_arg_dict_options(args)
     return d
 end
 
+#### Builtin rules, by head
+
+# The builtin rule for head `h` is the function `BUILTIN_RULES[h]`, called with the expression.
+# `apprules(mx)` looks it up. A rule is written as a method on the head type and registered by
+# `@builtin` (or `@mkapprule`, which uses the same transformation).
+const BUILTIN_RULES = Dict{Symbol,Function}()
+
+# The head `h` in a signature argument `x::Mxpr{:h}`, or `nothing`.
+function _sighead(arg)
+    (arg isa Expr && arg.head === :(::) && length(arg.args) == 2) || return nothing
+    T = arg.args[2]
+    (T isa Expr && T.head === :curly && length(T.args) == 2 && T.args[1] === :Mxpr) || return nothing
+    h = T.args[2]
+    h isa QuoteNode && return h.value
+    (h isa Expr && h.head === :quote) && return h.args[1]
+    nothing
+end
+
+"""
+    builtin_def(def::Expr)
+
+Rewrite `apprules(mx::Mxpr{:h}) = body` (or the `function` form) as the definition of a function
+`apprules_h(mx::Mxpr)` with the same body, registered as `BUILTIN_RULES[:h]`. The result is
+meant to be escaped, and evaluated in Symata.
+"""
+function builtin_def(def::Expr)
+    (def.head === :(=) || def.head === :function) || error("@builtin: expected a method definition, got $def")
+    call, body = def.args
+    (call isa Expr && call.head === :call && length(call.args) == 2) ||
+        error("@builtin: expected apprules(mx::Mxpr{:Head}), got $call")
+    arg = call.args[2]
+    h = _sighead(arg)
+    h === nothing && error("@builtin: expected apprules(mx::Mxpr{:Head}), got $call")
+    fname = Symbol("apprules_", h)
+    argname = arg.args[1]
+    quote
+        function $fname($argname::Mxpr)
+            $body
+        end
+        BUILTIN_RULES[$(QuoteNode(h))] = $fname
+    end
+end
+
+"""
+    @builtin apprules(mx::Mxpr{:Head}) = body
+
+Define the builtin rule for expressions with head `Head`. See `builtin_def`.
+"""
+macro builtin(def)
+    esc(builtin_def(def))
+end
+
 # FIXME: we are relying on a bug that has been fixed
 # Change in macro hygiene on 0.6? #19587
 # Also, https://discourse.julialang.org/t/macro-problem-with-v0-6/1581
@@ -163,12 +215,12 @@ macro mkapprule(inargs...)
     esc(quote
         $verbosedoap
         set_sysattributes($headstr)
-        $apprulecall
+        $(builtin_def(apprulecall))
         $defaultmethod
         end)
 end
 
-# The macro mkapprule writes this function:  apprules(mx::Mxpr{:Headname}) = do_Headname(mx,margs(mx)...)
+# The macro mkapprule writes the builtin rule (see @builtin) `mx -> do_Headname(mx,margs(mx)...)`
 # We have to write functions do_Headname that handle various argument numbers and types via Julia's multiple dispatch.
 # doap macro writes a do_Headname rule (a function)
 # For example:
@@ -190,7 +242,7 @@ end
 
 Write a method defining a Symata rule for the symbol `Headname`.
 
-You first write a macro call  `@mkapprule Headname`, which writes the function  `apprules(mx::Mxpr{:Headname}) = do_Headname(mx,margs(mx)...)`
+You first write a macro call  `@mkapprule Headname`, which registers the builtin rule `mx -> do_Headname(mx,margs(mx)...)` (see `@builtin`)
 You then write functions `do_Headname` that handle various argument numbers and types via Julia's multiple dispatch.
 
 The macro @doap writes a method for the function `do_Headname`.
@@ -268,6 +320,18 @@ end
 # This is for a head that is (almost always) not a "system" symbol, but rather user defined.
 apprules(x) = x
 
+# Apply the builtin rule for the head of `mx`, if there is one. A head that is not a symbol
+# goes to `do_GenHead`. Keep `apply_builtin` a function with one method: a `@nospecialize`
+# method next to another one (as `apprules(x)`) makes every call dispatch slowly (about
+# 165 ns instead of 15, Julia 1.13).
+function apply_builtin(@nospecialize(mx::Mxpr))
+    h = mx.head
+    h isa Symbol || return do_GenHead(mx, h)     # only Mxpr{GenHead} has a non-symbol head
+    f = get(BUILTIN_RULES, h, nothing)
+    f === nothing ? mx : f(mx)
+end
+apprules(mx::Mxpr) = apply_builtin(mx)
+
 #### Currying
 
 @doc """
@@ -283,7 +347,6 @@ Out(2) = [f(x),f(y),f(z)]
 "Currying" was added to Mma in 2014
 """ currying
 
-apprules(mx::Mxpr{GenHead}) = do_GenHead(mx, mhead(mx))
 do_GenHead(mx,h) = mx
 
 # Head is a Julia function. Apply it to the arguments

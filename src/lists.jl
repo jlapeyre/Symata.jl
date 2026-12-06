@@ -200,7 +200,7 @@ This uses embedded Julia to create a typed `Array` and then unpacks it to a List
 """
 
 # Need to check for uprules for free symbols
-function apprules(mx::Mxpr{:Range})
+@builtin function apprules(mx::Mxpr{:Range})
     iter = make_sjitera(margs(mx))
     args = do_Range(iter)
     r = mxpra(:List,args)
@@ -358,7 +358,7 @@ function do_Range(iter::SJIterA3)
 end
 
 # Some is implemented here that is not in the new Range yet
-function apprules(mx::Mxpr{:OldRange})
+@builtin function apprules(mx::Mxpr{:OldRange})
     if length(mx) == 1
         n = mx[1]
         args = range_args1(n) # use function for optimization on type
@@ -514,7 +514,7 @@ Instances of `Nothing` as arguments to `List` are removed.
 returns a list of the keys in `Dict` `d`.
 """
 
-apprules(mx::Mxpr{:Keys}) = do_keys(mx,mx[1])
+@builtin apprules(mx::Mxpr{:Keys}) = do_keys(mx,mx[1])
 do_keys(mx, d::AbstractDict) = mxpr(:List,collect(Any,keys(d))...)
 do_keys(mx, x) = (@symwarn("Can't return keys of $x"); mx)
 
@@ -526,7 +526,7 @@ do_keys(mx, x) = (@symwarn("Can't return keys of $x"); mx)
 return a list of the values in `Dict` `d`.
 """
 
-apprules(mx::Mxpr{:Values}) = do_values(mx,mx[1])
+@builtin apprules(mx::Mxpr{:Values}) = do_values(mx,mx[1])
 do_values(mx, d::AbstractDict) = mxpr(:List,collect(Any,values(d))...)
 do_values(mx, x) = (@symwarn("Can't return values of $mx"); mx)
 

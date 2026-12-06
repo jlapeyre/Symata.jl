@@ -11,7 +11,7 @@ For example, if `a = 1` in Julia and `b = a` in Symata, then `JVar(b)` evaluates
 """
 
 @sjseealso_group(Jxpr, JVar)
-apprules(mx::Mxpr{:JVar}) = Core.eval(Main,symname(mx[1]))
+@builtin apprules(mx::Mxpr{:JVar}) = Core.eval(Main,symname(mx[1]))
 
 ### SetJ
 
@@ -159,7 +159,7 @@ function typejoin_array(a)
 end
 
 # 1-d unpack
-function apprules(mx::Mxpr{:Pack})
+@builtin function apprules(mx::Mxpr{:Pack})
     a = margs(margs(mx)[1])
     T = typejoin_array(a)
     do_pack(T,a)

@@ -10,7 +10,7 @@ macro make_simplify_func(mxprsym, sympyfunc)
 #    qsympyfunc = QuoteNode(sympyfunc)
     qsympyfunc = sympyfunc
     esc(quote
-        function apprules(mx::Mxpr{$mxprsym})
+        @builtin function apprules(mx::Mxpr{$mxprsym})
               kws = Dict()
               nargs = sjtopy_kw(mx,kws) # extract keywords from args to mx into kws, return positional args
               (isempty(kws) ? sympy.$qsympyfunc(nargs...) : sympy.$qsympyfunc(nargs...; pykws(kws)...)) |> pytosj
@@ -26,7 +26,7 @@ macro make_simplify_func_postp(mxprsym, sympyfunc, postfunc)
 #    qsympyfunc = QuoteNode(sympyfunc)
     qsympyfunc = sympyfunc
     esc(quote
-        function apprules(mx::Mxpr{$mxprsym})
+        @builtin function apprules(mx::Mxpr{$mxprsym})
               kws = Dict()
               nargs = sjtopy_kw(mx,kws)
               sres = (isempty(kws) ? sympy.$qsympyfunc(nargs...) : sympy.$qsympyfunc(nargs...; pykws(kws)...)) |> pytosj
@@ -69,7 +69,7 @@ expand powers and products in `expr`.
 give the `limit` of `expr` as `var` approaches `lim`.
 """
 
-function apprules(mx::Mxpr{:Limit})
+@builtin function apprules(mx::Mxpr{:Limit})
     (pymx,var,lim) = map(sjtopy, (mx[1],mx[2][1],mx[2][2]))
     pylimit = sympy.limit(pymx,var,lim)
     return pytosj(pylimit)
@@ -122,7 +122,7 @@ end
 
 # FIXME: we do deepsetfixed and a symbol Int is returned. If we pull it out,
 # it is evaluated to Infinity[1] somehow. Maybe this is positive float Inf
-function apprules(mx::Mxpr{:Integrate})
+@builtin function apprules(mx::Mxpr{:Integrate})
     kws = Dict()
     nargs = separate_rules(mx,kws)
     res = isempty(kws) ? do_Integrate(mx,margs(mx)...) : do_Integrate_kws(mx,kws,nargs...)
@@ -161,7 +161,7 @@ This function returns `[F, a, cond]` where `F` is the Laplace transform of `f`,
 (This additional information is currently disabled.)
 """
 
-function apprules(mx::Mxpr{:LaplaceTransform})
+@builtin function apprules(mx::Mxpr{:LaplaceTransform})
     kws = Dict( :noconds => true )
     nargs = sjtopy_kw(mx,kws)
     pyres = @try_sympyfunc sympy.laplace_transform(nargs...; pykws(kws)...)  "LaplaceTransform: unknown error."  mx
@@ -178,7 +178,7 @@ end
 gives the inverse Laplace transform of `expr`.
 """
 
-function apprules(mx::Mxpr{:InverseLaplaceTransform})
+@builtin function apprules(mx::Mxpr{:InverseLaplaceTransform})
     result = sympy.inverse_laplace_transform(map(sjtopy, margs(mx))...)
     sjresult = pytosj(result)
     if isa(sjresult,Mxpr) && mhead(sjresult) == :InverseLaplaceTransform
@@ -203,12 +203,12 @@ This function returns `[F, cond]` where `F` is the Fourier transform of `f`,
 and `cond` are auxiliary convergence conditions.
 """
 
-apprules(mx::Mxpr{:FourierTransform}) = sympy.fourier_transform(sjtopy(margs(mx))...) |> pytosj
+@builtin apprules(mx::Mxpr{:FourierTransform}) = sympy.fourier_transform(sjtopy(margs(mx))...) |> pytosj
 
 
 #### InverseFourierTransform
 
-function apprules(mx::Mxpr{:InverseFourierTransform})
+@builtin function apprules(mx::Mxpr{:InverseFourierTransform})
     result = sympy.inverse_fourier_transform(map(sjtopy, margs(mx))...)
     sjresult = pytosj(result)
     if mhead(sjresult) == :InverseFourierTransform
@@ -229,7 +229,7 @@ end
 sums over `x` from `a` to `b`.
 """
 
-apprules(mx::Mxpr{:Sum}) = do_Sum(mx,margs(mx)...)
+@builtin apprules(mx::Mxpr{:Sum}) = do_Sum(mx,margs(mx)...)
 
 function do_Sum(mx::Mxpr{:Sum}, expr, varspecs...)
     ## FIXME: only evaluate expr here if the range of the sum is infinite.
@@ -253,7 +253,7 @@ end
 the product of `expr` over `x` from `a` to `b`.
 """
 
-apprules(mx::Mxpr{:Product}) = do_Product(mx,margs(mx)...)
+@builtin apprules(mx::Mxpr{:Product}) = do_Product(mx,margs(mx)...)
 
 function do_Product(mx::Mxpr{:Product}, expr, varspecs...)
     pymx = sjtopy(expr)
@@ -272,7 +272,7 @@ register_sjfunc_pyfunc("Product", "product")
 give the Taylor series expansion of `expr`.
 """
 
-apprules(mx::Mxpr{:Series}) = do_Series(mx,margs(mx)...)
+@builtin apprules(mx::Mxpr{:Series}) = do_Series(mx,margs(mx)...)
 
 function do_Series(mx::Mxpr{:Series}, expr, varspecs...)
     pymx = sjtopy(expr)
@@ -311,7 +311,7 @@ give the `n`th partial derivative.
 give the mixed derivative.
 """
 
-function apprules(mx::Mxpr{:D})
+@builtin function apprules(mx::Mxpr{:D})
     pymx = sjtopy(mx[1])
     pyspec = []
     for dspec in margs(mx)[2:end]  # D(expr, [x,1], y, ...) --> diff(expr,x,1,y,...)
@@ -347,7 +347,7 @@ rewrite a sum of terms as a product.
 compute a partial fraction decomposition of `product`.
 """
 
-apprules(mx::Mxpr{:Apart}) = sympy.apart(map(sjtopy, margs(mx))...).doit() |> pytosj
+@builtin apprules(mx::Mxpr{:Apart}) = sympy.apart(map(sjtopy, margs(mx))...).doit() |> pytosj
 
 register_sjfunc_pyfunc("Apart", "apart")
 
@@ -423,7 +423,7 @@ rewrite `expr` in a simpler form, algorithm is more extensive than `Simplify(exp
 but likely to be slower.
 """
 
-apprules(mx::Mxpr{:FullSimplify}) = do_FullSimplify(mx)
+@builtin apprules(mx::Mxpr{:FullSimplify}) = do_FullSimplify(mx)
 
 function do_FullSimplify(mx::Mxpr{:FullSimplify})
     funcs = pylist([sympy.simplify, sympy.expand, sympy.fu, sympy.powsimp, sympy.sqrtdenest])
@@ -438,7 +438,7 @@ end
 cancel common factors in the numerator and denominator.
 """
 
-apprules(mx::Mxpr{:Cancel}) = mx[1] |> sjtopy |> sympy.cancel |> pytosj
+@builtin apprules(mx::Mxpr{:Cancel}) = mx[1] |> sjtopy |> sympy.cancel |> pytosj
 
 register_sjfunc_pyfunc("Cancel", "cancel")
 
@@ -534,7 +534,7 @@ solves for the roots of `expr`.
 returns a `List` of `Lists`. The two elements of each sublist give the root and its multiplicity.
 """
 
-apprules(mx::Mxpr{:Roots}) = mx[1] |> sjtopy |> sympy.roots |> pytosj  |> Symata.unpacktoList
+@builtin apprules(mx::Mxpr{:Roots}) = mx[1] |> sjtopy |> sympy.roots |> pytosj  |> Symata.unpacktoList
 
 register_sjfunc_pyfunc("Roots", "roots")
 
@@ -545,7 +545,7 @@ register_sjfunc_pyfunc("Roots", "roots")
 solves for the real roots of `expr`.
 """
 
-apprules(mx::Mxpr{:RealRoots}) = mx[1] |> sjtopy |> sympy.real_roots |> pytosj
+@builtin apprules(mx::Mxpr{:RealRoots}) = mx[1] |> sjtopy |> sympy.real_roots |> pytosj
 
 register_sjfunc_pyfunc("RealRoots", "real_roots")
 
@@ -575,7 +575,7 @@ end
 convert `expr` to a Python (SymPy) object.
 """
 
-function apprules(mx::Mxpr{:ToSymPy})
+@builtin function apprules(mx::Mxpr{:ToSymPy})
     res = sjtopy(margs(mx)...)
 end
 
@@ -588,7 +588,7 @@ convert the Python object `expr` to a Symata expression. Normally, expressions c
 by SymPy are automatically converted to Symata expressions.
 """
 
-apprules(mx::Mxpr{:ToSymata}) = do_ToSymata(mx,margs(mx)...)
+@builtin apprules(mx::Mxpr{:ToSymata}) = do_ToSymata(mx,margs(mx)...)
 
 do_ToSymata(mx::Mxpr{:ToSymata}, s::Symbol) = setfixed(_pytosj(symval(s)))
 do_ToSymata(mx::Mxpr{:ToSymata}, e::Py) = setfixed(_pytosj(e))
@@ -596,7 +596,7 @@ do_ToSymata(mx::Mxpr{:ToSymata}, x) = x
 
 #### PossibleClosedForm
 
-apprules(mx::Mxpr{:PossibleClosedForm}) = do_PossibleClosedForm(mx,margs(mx)...)
+@builtin apprules(mx::Mxpr{:PossibleClosedForm}) = do_PossibleClosedForm(mx,margs(mx)...)
 
 @sjdoc PossibleClosedForm """
     PossibleClosedForm(x)

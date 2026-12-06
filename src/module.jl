@@ -91,7 +91,7 @@ end
 # does the conversion to LModule, this is more robust than doing
 # it during Set and SetDelay... and then later, an even better
 # implementation.
-function apprules(mx::Mxpr{:LModule})
+@builtin function apprules(mx::Mxpr{:LModule})
     body = mx[1]
     vars = margs(body[1])
     local res

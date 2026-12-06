@@ -14,7 +14,7 @@
 print the expressions and a newline.
 """
 
-apprules(mx::Mxpr{:Println}) = (symprintln(margs(mx)...) ; Null)
+@builtin apprules(mx::Mxpr{:Println}) = (symprintln(margs(mx)...) ; Null)
 
 ### Print
 
@@ -24,7 +24,7 @@ apprules(mx::Mxpr{:Println}) = (symprintln(margs(mx)...) ; Null)
 prints the expressions.
 """
 
-apprules(mx::Mxpr{:Print}) = (symprint(margs(mx)...); Null)
+@builtin apprules(mx::Mxpr{:Print}) = (symprint(margs(mx)...); Null)
 
 # TODO. Read more than one expression from a line.
 # TODO. Use a new exception type

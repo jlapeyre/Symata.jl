@@ -243,7 +243,7 @@ evaluate `expr` with `i` taking values `i1, i2, ...`.
 The binding of variable `i` has lexical scope, as in `Module`.
 """
 
-function apprules(mx::Mxpr{:Do})
+@builtin function apprules(mx::Mxpr{:Do})
     expr = mx[1]
     iter = make_sjiter(mx[2])
     do_doloop(expr, iter)
@@ -347,7 +347,7 @@ end
 
 evaluate each expression in turn and return the result of only the final evaluation.
 """
-function apprules(mx::Mxpr{:CompoundExpression})
+@builtin function apprules(mx::Mxpr{:CompoundExpression})
     local res
     @inbounds for i in 1:length(mx)
         res = doeval(mx[i])

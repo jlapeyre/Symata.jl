@@ -111,7 +111,7 @@ removes `attr` from the list of attributes of symbol `sym`.
 removes the `Protected` attribute from the symbols `z1, z2, ...`.
 """
 
-function apprules(mx::Mxpr{:Unprotect})
+@builtin function apprules(mx::Mxpr{:Unprotect})
     nargs = newargs()
     for i in 1:length(mx)
         ret = do_unprotect(mx,mx[i])
@@ -436,7 +436,9 @@ representation is printed.
 @sjseealso_group(Dump,DumpHold)
 
 # DumpHold does not evaluate args before dumping
-apprules(mx::T) where {T<:Union{Mxpr{:Dump},Mxpr{:DumpHold}}} = for a in margs(mx) is_SJSym(a) ? dump(getssym(a)) : dump(a) end
+_dump(mx) = for a in margs(mx) is_SJSym(a) ? dump(getssym(a)) : dump(a) end
+@builtin apprules(mx::Mxpr{:Dump}) = _dump(mx)
+@builtin apprules(mx::Mxpr{:DumpHold}) = _dump(mx)
 
 ## TODO: completely redesign this
 ### Contexts
@@ -602,7 +604,7 @@ by `UserSyms()`.
 
 # FIXME. remove SymPy properties from symbol
 # Remove all values associate with SJSym. values and DownValues
-function apprules(mx::Mxpr{:ClearAll})  # already threaded
+@builtin function apprules(mx::Mxpr{:ClearAll})  # already threaded
     for a in margs(mx)
         b = Symbol(a)
         checkprotect(b)
@@ -690,12 +692,12 @@ implemented feature.
 
 @sjseealso_group(HAge, Age, FixedQ, Syms, DirtyQ, Unfix)
 # Get the last-altered timestamp of an expression or symbol
-apprules(mx::Mxpr{:HAge}) = hdo_getage(mx,mx[1])
+@builtin apprules(mx::Mxpr{:HAge}) = hdo_getage(mx,mx[1])
 hdo_getage(mx,s::SJSym) = Int(symage(s))
 hdo_getage(mx,s::Mxpr) = Int(getage(s))
 hdo_getage(mx,x) = mx
 
-apprules(mx::Mxpr{:Age}) = do_getage(mx,mx[1])
+@builtin apprules(mx::Mxpr{:Age}) = do_getage(mx,mx[1])
 do_getage(mx,s::SJSym) = Int(symage(s))
 do_getage(mx,s::Mxpr) = Int(getage(s))
 do_getage(mx,x) = mx
@@ -709,7 +711,7 @@ implemented.
 """
 
 # Get fixed-point bit. Idea is to set it if expr evaluates to itself.
-apprules(mx::Mxpr{:FixedQ}) = is_fixed(mx[1])
+@builtin apprules(mx::Mxpr{:FixedQ}) = is_fixed(mx[1])
 
 @sjdoc Unfix """
     Unfix(expr)
@@ -744,7 +746,7 @@ return a `List` of the symbols that the expression `m` "depends" on. The
 list is wrapped in `HoldForm` in order to prevent evaluation of the symbols.
 """
 
-function apprules(mx::Mxpr{:Syms})
+@builtin function apprules(mx::Mxpr{:Syms})
     mxpr(:HoldForm, do_syms(mx[1]))
 end
 
@@ -763,7 +765,7 @@ have the `Protected` attribute.
 ## This does not cause infinite evaluation loop.
 #apprules(mx::Mxpr{:BuiltIns}) = protectedsymbols()
 
-function apprules(mx::Mxpr{:BuiltIns})
+@builtin function apprules(mx::Mxpr{:BuiltIns})
     syms = get_builtins()
     nargs = newargs(length(syms))
     copyto!(nargs, syms)

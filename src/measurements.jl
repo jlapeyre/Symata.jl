@@ -185,7 +185,7 @@ evaluate `expr` and return a list of the memory allocated
 and the result of the evaluation.
 """
 
-function apprules(mxt::Mxpr{:Allocated})
+@builtin function apprules(mxt::Mxpr{:Allocated})
     local mx
     a = @allocated begin
         reset_meval_count()
