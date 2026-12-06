@@ -40,3 +40,8 @@ end
 
 
 Apply(ClearAll,UserSyms())
+
+# x |> f is f(x)
+T (7 |> (x -> x^2)) == 49
+T ([a, b] |> Length) == 2
+T (2 |> (x -> x^2) |> (x -> x^2)) == 16

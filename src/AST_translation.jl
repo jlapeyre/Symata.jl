@@ -441,6 +441,8 @@ function rewrite_expr(inex::Expr)
         ex = rewrite_binary_minus(ex)
     elseif is_division(ex) # a / b --> a + b^(-1)
         ex = rewrite_division(ex)
+    elseif iscall(ex, :|>, 3)  # x |> f --> f(x), like Mma's x // f
+        ex = Expr(:call, ex.args[3], ex.args[2])
     elseif iscall(ex, :Exp, 2)  # Exp(x) --> E^x
         ex = Expr(:call, :^, :E, ex.args[2])
     elseif iscall(ex,:Sqrt,2) # This should happen at Mxpr level, and be optimized
