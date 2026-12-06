@@ -10,6 +10,8 @@ const PRECOMPILE_SESSION = [
     # Symbolic expressions and rules
     "a + b + a", "a * b * a", "(a + b)^2", "ReplaceAll(f(x), f(x_) => x^2)",
     "a = 3", "a + 1", "Clear(a)", "f(x_) := x^2", "f(3)", "g(x_, y_) := x + y", "g(1, 2)",
+    "h(0) = 1", "h(n_Integer) := n * h(n - 1)", "h(5)", "ReplaceAll(f(1, 2, 3), f(x__, y_) => [[x], y])",
+    "ReplaceAll(a * b * c, b * x_ => x)", "MatchQ([1, 2], [__Integer])", "Cases(Range(5), _`EvenQ`)",
     "Head(a + b)", "FullForm(a + b)", "Length([1, 2, 3])", "Part([1, 2, 3], 2)", "Apply(Plus, [1, 2, 3])",
     # Lists and functional programming
     "Range(10)", "Table(i^2, [i, 10])", "Map(Sin, [a, b])", "Select([1, 2, 3, 4], EvenQ)",

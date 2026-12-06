@@ -51,7 +51,6 @@ include("debug.jl") # must use include here, because @inc is defined in debug.jl
 @inc("level_specification.jl")
 @inc("sequence_specification.jl")
 @inc("sjiterator.jl")
-@inc("sortpattern.jl")
 @inc("AST_translation_tables.jl")
 @inc("julia_level.jl")
 @inc("arithmetic.jl")
@@ -79,9 +78,8 @@ include("debug.jl") # must use include here, because @inc is defined in debug.jl
 @inc("system.jl")
 @inc("IO.jl")
 @inc("latex.jl")
+@inc("match.jl")
 @inc("pattern.jl")
-## experimental, eventually replace pattern with this.
-#@inc("pattern2.jl")
 @inc("parts.jl")
 @inc("lists.jl")
 @inc("stats.jl")

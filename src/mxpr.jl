@@ -166,7 +166,11 @@ symbol name is bound to.
 * `downvalues`, `upvalues` store Symata code defining
 up and down values.
 * `cdownvalues`, `cupvalues` store the same rules with their patterns compiled
-for matching. They are rebuilt whenever the rules change.
+for matching, in the same order.
+* Downvalues whose lhs contains no pattern constructs, such as `f(1) = 2`, are not in
+`downvalues`. They are in `ldownvalues` (as given) and `cldownvalues` (compiled), in the
+order defined, and `ldvindex` maps the lhs to the index in these vectors. They are tried
+before the other downvalues.
 * `age` the time of the last modification measured in
 passes through the evaluation sequence.
 * `definition` "function" definitions associated with
@@ -179,6 +183,9 @@ mutable struct SSJSym{T}  <: AbstractSJSym
     upvalues::SJSymDVs
     cdownvalues::SJSymDVs  # downvalues with patterns compiled by `compile_rule`. Same order.
     cupvalues::SJSymDVs    # upvalues with patterns compiled by `compile_rule`. Same order.
+    ldownvalues::SJSymDVs  # downvalues with literal lhs, as given
+    cldownvalues::SJSymDVs # same, compiled
+    ldvindex::Dict{Any,Int}  # LitKey(lhs) => index in ldownvalues
     age::UInt64
     definition::Mxpr
 end
@@ -377,7 +384,8 @@ end
 # Form of these functions depend on whether the symbol name is a type parameter
 # or a field
 
-ssjsym(s::Symbol) = SSJSym{Any}(Any[s],newattributes(),newdownvalues(),newupvalues(),newdownvalues(),newupvalues(),0,NullMxpr)
+ssjsym(s::Symbol) = SSJSym{Any}(Any[s],newattributes(),newdownvalues(),newupvalues(),newdownvalues(),newupvalues(),
+                                newdownvalues(),newdownvalues(),Dict{Any,Int}(),0,NullMxpr)
 
 # Hmm. Careful, this only is the name if the symbol evaluates to itself
 """
@@ -555,28 +563,70 @@ end
 #typealias SS Union{SSJSym,Mxpr{GenHead}}
 const SS = SSJSym
 function set_downvalue(mx::Mxpr, s::SS, val)
-    dvs = s.downvalues
-    isnewrule = true
-    @inbounds for i in 1:length(dvs)
-        if downvalue_lhs_equal(val[1], dvs[i][1])
+    crule = compile_rule(val)
+    root = crule[1].root
+    if isa(root, PLit)
+        key = LitKey(root.val)
+        i = get(s.ldvindex, key, 0)
+        if i > 0
+            delete_downvalue_def(s.ldownvalues[i][1])
+            s.ldownvalues[i] = val
+            s.cldownvalues[i] = crule
+        else
+            push!(s.ldownvalues, val)
+            push!(s.cldownvalues, crule)
+            s.ldvindex[key] = length(s.ldownvalues)
+        end
+    else
+        dvs = s.downvalues
+        i = findfirst(r -> downvalue_lhs_equal(val[1], r[1]), dvs)
+        if i !== nothing
             dvs[i] = val
-            isnewrule = false
-            break
+            s.cdownvalues[i] = crule
+        else
+            # Insert after the rules that sort before or with `val`, as a stable sort would.
+            i = something(findfirst(r -> isless_rules(crule, r), s.cdownvalues), length(dvs) + 1)
+            insert!(dvs, i, val)
+            insert!(s.cdownvalues, i, crule)
         end
     end
-    isnewrule && push!(s.downvalues,val)
     set_downvalue_def(val[1],mx)
-    sort!(s.downvalues,lt=isless_patterns)
-    s.cdownvalues = map(compile_rule, s.downvalues)
     s.age = increvalage()
 end
 
+"""
+    LitKey(ex)
+
+a key for looking up the lhs of a downvalue that contains no patterns. Keys compare with
+`litequal`, so that, for example, `f(1)` and `f(1.0)` are different keys.
+"""
+struct LitKey
+    ex::Any
+end
+
+Base.hash(k::LitKey, h::UInt) = hash(k.ex, h)
+Base.isequal(a::LitKey, b::LitKey) = litequal(a.ex, b.ex)
+
+litequal(a, b) = _sjeq(a, b)
+litequal(a::Number, b) = false
+litequal(a, b::Number) = false
+litequal(a::Number, b::Number) = a === b
+litequal(a::Integer, b::Integer) = a == b
+litequal(a::AbstractFloat, b::AbstractFloat) = a == b
+function litequal(a::Mxpr, b::Mxpr)
+    a === b && return true
+    litequal(mhead(a), mhead(b)) || return false
+    (aa, ba) = (margs(a), margs(b))
+    length(aa) == length(ba) || return false
+    @inbounds for i in eachindex(aa)
+        litequal(aa[i], ba[i]) || return false
+    end
+    true
+end
+
 function clear_downvalue_definitions(sym::SJSymbol)
-    s = getssym(sym)
-    dvs = s.downvalues
-    @inbounds for i in 1:length(dvs)
-        lhs = dvs[i][1]
-        delete_downvalue_def(lhs)
+    for r in downvalues(sym)
+        delete_downvalue_def(r[1])
     end
 end
 
@@ -585,14 +635,25 @@ function clear_downvalues(s::SJSym)
     ss = getssym(s)
     ss.downvalues = newdownvalues()
     ss.cdownvalues = newdownvalues()
+    ss.ldownvalues = newdownvalues()
+    ss.cldownvalues = newdownvalues()
+    ss.ldvindex = Dict{Any,Int}()
 end
 
-downvalues(s::SJSymbol) = getssym(s).downvalues
+"""
+    downvalues(s)
+
+return all downvalues of `s`: those with a literal lhs, then the others in the order they are tried.
+"""
+function downvalues(s::SJSymbol)
+    ss = getssym(s)
+    isempty(ss.ldownvalues) ? ss.downvalues : vcat(ss.ldownvalues, ss.downvalues)
+end
+
 compiled_downvalues(s::SJSymbol) = getssym(s).cdownvalues
 
 function jlistdownvaluedefs(sym::SJSymbol)
-    s = getssym(sym)
-    dvs = s.downvalues
+    dvs = downvalues(sym)
     dvlist = Array{Any,1}()
     @inbounds for i in 1:length(dvs)
         lhs = dvs[i][1]
@@ -854,8 +915,10 @@ getpart(mx::Mxpr, ind1, ind2, inds...) = getpart(getpart(getpart(mx,ind1),ind2),
 # Allow any Head; Integer, anything.
 @inline downvalues(x) = newdownvalues()
 
-@inline function has_downvalues(mx::Mxpr)
-    return ! isempty(downvalues(mhead(mx)))
+@inline has_downvalues(mx::Mxpr) = has_downvalues(mhead(mx))
+function has_downvalues(s::SJSymbol)
+    ss = getssym(s)
+    return ! (isempty(ss.downvalues) && isempty(ss.ldownvalues))
 end
 @inline has_downvalues(x) = false
 

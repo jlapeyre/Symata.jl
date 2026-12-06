@@ -371,18 +371,16 @@ end
 freeq(expr, pat) = freeq(LevelSpecAll(), expr, pat)
 
 function freeq(levelspec::LevelSpec, expr, pat)
-    data = FreeQData(pat,false)
+    data = FreeQData(compile_pattern(pat),false)
     action = LevelAction(data,
                          function (data, expr)
-                             (gotmatch,cap) = match_and_capt(expr,patterntoBlank(data.pattern))
-                             if gotmatch
+                             if cmatch(expr,data.pattern)
                                data.gotmatch = true
                                action.levelbreak = true
                              end
                          end)
     if has_level_zero(levelspec)  # Do level zero separately
-        (gotmatch,cap) = match_and_capt(expr,patterntoBlank(data.pattern))
-        gotmatch && return false
+        cmatch(expr,data.pattern) && return false
     end
     traverse_levels!(action,levelspec,expr)
     data.gotmatch && return false

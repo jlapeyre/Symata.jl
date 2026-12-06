@@ -172,3 +172,37 @@ sd(xmin_, xmax_, n_) := xmin + (xmax-xmin)*Range(0,n)/n
 T Length(sd(10)) == 11
 
 ClearAll(sd)
+
+#### Downvalues with no patterns are looked up by lhs, and tried before the others
+
+ClearAll(f, g, x)
+f(x_) := x^2
+f(2) = 100
+f(_) := 0
+T f(2) == 100
+T f(3) == 9
+f(2) = 200
+T f(2) == 200
+T Length(DownValues(f)) == 3
+T DownValues(f)[1] == (HoldPattern(f(2)) :> 200)
+# f(1) and f(1.0) are different definitions
+g(1) = a
+g(1.0) = b
+T [g(1), g(1.0)] == [a, b]
+T Length(DownValues(g)) == 2
+ClearAll(g)
+T Length(DownValues(g)) == 0
+T Head(g(1)) == g
+# Memoization
+fib(0) = 0
+fib(1) = 1
+fib(n_) := fib(n) = fib(n - 1) + fib(n - 2)
+T fib(80) == 23416728348467685
+T Length(DownValues(fib)) == 82
+# More specific rules are tried first; rules equally general are tried in the order defined
+f(x_Integer) := int
+f(g(x_)) := gg
+f(1, x_) := one
+f(x_, y_) := two
+T [f(5), f(2.0), f(g(1)), f(1, 2), f(2, 1)] == [int, 4.0, gg, one, two]
+ClearAll(f, g, x, fib, a, b, int, gg, one, two)

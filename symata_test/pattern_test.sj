@@ -52,12 +52,13 @@ T Head(g(0, 1, 2, 3, 4)) == g
 ClearAll(f)
 T ReplaceAll(f(a, b, c), f(x__) => p(x, x, x)) == p(a, b, c, a, b, c, a, b, c)
 
-# FIXME: does not work
-# h(a___, x_, b___, x_, c___) := hh(x) * h(a, b, c)
-# h(2, 3, 2, 4, 5, 3) -->  h(4,5) * hh(2) * hh(3)
+h(a___, x_, b___, x_, c___) := hh(x) * h(a, b, c)
+T h(2, 3, 2, 4, 5, 3) == h(4,5) * hh(2) * hh(3)
+ClearAll(h, hh, a, b, c)
 
-# FIXME.  ff() -> p()
-# ff(x___) := p(x, x)
+ff(x___) := p(x, x)
+T ff() == p()
+ClearAll(ff, p)
 
 T MatchQ([], [__]) == False
 T MatchQ([], [___]) == True
@@ -656,16 +657,66 @@ T Head(f(3,3,2)) == f
 
 ClearAll(f)
 
-# FIXME.
-# f(x_Integer, y::Repeated(_Symbol)) := [x,y]
-# f(3,a,b) --> [3,a,b], i.e. y should be spliced in.
-# We get no match
-# Following does work
+# y captures a sequence, which is spliced in
+f(x_Integer, y::Repeated(_Symbol)) := [x,y]
+T f(3,a,b) == [3,a,b]
+
 g(x_Integer, y::[7,Repeated(_Symbol)]) := [x,y]
 T g(1,[7,a,b]) == [1,[7,a,b]]
 T Head(g(1,[6,a,b])) == g
 
 ClearAll(f,g,a,b,c,d,x,y)
+
+#### Backtracking, Orderless and Flat
+
+ClearAll(a,b,c,d,e,f,g,h,x,y,z,k)
+
+# Sequence patterns backtrack
+T MatchQ(f(1,2,4), f(x__, 3)) == False
+T MatchQ(f(1), f(x_, y___))
+T ReplaceAll(f(1,2,3), f(x__,y_) => [[x],y]) == [[1,2],3]
+T ReplaceAll(f(a,b,c), f(x__,y__) => [[x],[y]]) == [[a],[b,c]]
+T ReplaceAll(f(a,b,c,d), f(x___,c,y___) => [[x],[y]]) == [[a,b],[d]]
+T MatchQ(f(a,b,a), f(x_,___,x_))
+T MatchQ(f(a,b,c), f(x_,___,x_)) == False
+T MatchQ(f(1,2,3,a), f(x__Integer, y_Symbol))
+
+# A PatternTest applies to each element of a sequence
+T MatchQ(f(1,2,3), f(x__`EvenQ`)) == False
+T MatchQ(f(2,4), f(x__`EvenQ`))
+
+# A failing Condition causes backtracking
+T ReplaceAll(f(1,2,3,4), Condition(f(x__, y__), Length([x]) == 3) => [[x],[y]]) == [[1,2,3],[4]]
+
+# Repeated and Optional combine with other sequence patterns
+T MatchQ(f(a,a,b,b), f(a..., x__))
+T ReplaceAll(f(a,a,b), f(x::Repeated(a), y___) => [[x],[y]]) == [[a,a],[b]]
+g(x_Integer, y::Repeated(_Symbol)) := [x,y]
+T g(3,a,b) == [3,a,b]
+ClearAll(g)
+
+# Orderless
+T MatchQ(a*b, b*x_)
+T ReplaceAll(a*b*c, b*x_ => x) == a*c
+T MatchQ(a + b + c, c + a + x_)
+T MatchQ(a + b, x_ + x_) == False
+T ReplaceAll(g(a,b) + g(b,c), g(x_,y_) + g(y_,z_) => [x,y,z]) == [a,b,c]
+
+# Flat: a single pattern matches a run of arguments, wrapped in the head
+T ReplaceAll(a+b+c, x_ + y_ => [x,y]) == [a, b+c]
+T ReplaceAll(a*b*c*d, a*x_ => [x]) == [b*c*d]
+
+# Substitution into the rhs is hygienic: names bound by Function or Module are not replaced
+f(x_) := Map(x -> x^2, [x, 1])
+T f(3) == [9,1]
+ClearAll(f)
+f(x_) := Module([x = 5], x + 1)
+T f(3) == 6
+ClearAll(f)
+f(x_) := Module([y = x], y + 1)
+T f(3) == 4
+
+ClearAll(a,b,c,d,e,f,g,h,x,y,z,k)
 
 #### FreeQ
 
@@ -692,8 +743,9 @@ T freeint([[1,2]],[1])
 T ! freeint([a,f(f(f(3)))], 4)
 
 # Factor out constant
-# No AC matching, although this will work in a few simple cases.
-# f(c_ * x_, x_) := Condition(c * f(x, x) , FreeQ(c, x))
+f(c_ * x_, x_) := Condition(c * f(x, x) , FreeQ(c, x))
+T f(3*a*y, y) == 3*a*f(y, y)
+ClearAll(f, a, c, x, y)
 
 # FIXME: Fails. we are not matching heads.
 # Table(FreeQ(Integrate(x^n, x), Log), [n, -5, 5])

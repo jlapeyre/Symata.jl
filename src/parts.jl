@@ -110,40 +110,36 @@ function find_positions(ex,subx)
     lev = Array{Int}(undef, 100)
     clev::Int = 1
     lev[clev] = 0
-    capt = capturealloc()
-    psubx = patterntoBlank(subx)
-    _find_positions(ex,psubx,lev,posns,clev,capt)
+    psubx = compile_pattern(subx)
+    _find_positions(ex,psubx,lev,posns,clev)
     return posns
 end
 
 # TODO: split out literal pattern code: This routine will be the main routine for
 # finding positions, including when we know that the pattern is literal.
 # The literal pattern code is commented out below
-function _find_positions(ex::Mxpr,psubx,lev,posns,clev,capt)
+function _find_positions(ex::Mxpr,psubx,lev,posns,clev)
     if clev > length(lev) push!(lev,0) end
     args = margs(ex)
     @inbounds for i in 1:length(args)
         lev[clev] = i
-        _find_positions(args[i],psubx,lev,posns,clev+1,capt)
+        _find_positions(args[i],psubx,lev,posns,clev+1)
     end
-    (gotmatch, capt) = match_and_capt(mhead(ex),psubx,capt)
-    if gotmatch
+    if cmatch(mhead(ex),psubx)
 #    if mhead(ex) == subx      # Use this for literal pattern
         lev[clev] = 0
         nlev = copy(lev)
         push!(posns,view(nlev,1:clev))
     end
-    (gotmatch, capt) = match_and_capt(ex,psubx,capt)
-    if gotmatch
+    if cmatch(ex,psubx)
 #    if ex == subx
         nlev = copy(lev)
         push!(posns,view(nlev,1:clev-1))
     end
 end
 
-function _find_positions(ex,psubx,lev,posns,clev,capt)
-    (gotmatch, capt) = match_and_capt(ex,psubx,capt)
-    if gotmatch
+function _find_positions(ex,psubx,lev,posns,clev)
+    if cmatch(ex,psubx)
 #    if ex == subx
         nlev = copy(lev)
         push!(posns,view(nlev,1:clev-1))
@@ -543,7 +539,6 @@ For example, `myintq = MatchQ(_Integer)`.
 """
 @mkapprule MatchQ
 @doap MatchQ(expr,pat) = matchq(expr,pat)
-matchq(expr,pat) = match_no_capture(expr,patterntoBlank(pat))
 @curry_last MatchQ
 
 @sjexamp( MatchQ,
