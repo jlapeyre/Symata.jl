@@ -13,7 +13,7 @@ same; when a rule's right-hand side must not be evaluated early, the book means 
 ## Done
 
 Ch. IV, pp. 121-210 (4.2.8-4.12): the rest of the chapter is about options and is not
-runnable code. Ch. V, pp. 214-318 (5.1-5.4.2.8, through the NestWhileList Fibonacci example), in `shifrin_ch5.sj`.
+runnable code. Ch. V, pp. 214-330 (5.1-5.5.3.1, through Fold), in `shifrin_ch5.sj`.
 
 Fixed (branch `fix-sameq-mod`, merged 2026-12-06):
 - `SameQ(f(x), f(x))` and `SameQ([], [])` were `False` (identity, not structure). Since 2016.
@@ -77,6 +77,12 @@ Fixed or added (branch `shifrin-fold`, Ch. V pp. 300-318): `NestWhile` and `Nest
 `Count(expr, pat, levelspec)` (p. 316); `Range(1, 5, -1)` raised a Julia error (p. 312);
 `Hold(Plus(x))` was printed as `Hold(x)` (p. 303).
 
+Fixed or added (branch `shifrin-fixedpoint`, Ch. V pp. 319-330): negative level specifications
+counted from the depth of the whole expression, not from each part (p. 329, linked lists);
+`Level`, `Cases`, `Count` gave parents before their parts (Mma: parts first); `Switch` did not
+exist (p. 326); `Differences`. The level code in `src/level_specification.jl` is rewritten:
+one range type with possibly negative bounds and a depth-first traversal.
+
 Missing features:
 - `Interpolation`, `Plot3D` (p. 283).
 - `Unequal` of lists: `[4] != []` stays unevaluated; Mma gives `True` (p. 126).
@@ -120,7 +126,13 @@ Differences from Mathematica:
 - `Unique()` gives Julia gensyms, printed as `var"##142"`; Mma gives `$142` (p. 312). Decided
   (2026-12-06): keep the Julia form for now; revisit if it gets in the way.
 - Slow, for later (Ch. VI performance work): `fibProcList(1000)`, a `For` loop with part
-  assignment, takes 0.1 s (p. 317).
+  assignment, takes 0.1 s (p. 317). `Flatten` of a linked list 20000 deep takes 2.7 s (p. 329;
+  Mma: too fast to measure); probably quadratic. Functions other than `Level`, `Cases`, `Count`,
+  `Map` compute the depth of each part separately when a level bound is negative, which is
+  quadratic on deep expressions.
+- `Position` lists heads (`[1, 0]`, `[0]`) and puts a part after its own parts, as Mma does, but
+  orders positions differently: `Position(f(g(a), b), _)` gives `[[1,1],[1,0],[1],[2],[0],[]]`,
+  Mma `[[0],[1,0],[1,1],[1],[2],[]]`.
 - `_Matrix` tests for the Julia type `Matrix`, so it never matches an expression with head
   `Matrix` (p. 134). The same holds for any head that is also a Julia type name.
 - Canonical order of products with several factors: Symata gives `x^9*y^2 + x^3*y^2`,
@@ -129,4 +141,4 @@ Differences from Mathematica:
 
 ## Next
 
-Ch. V from p. 319 (5.4.2.8 continued, then FixedPoint, Fold, ...).
+Ch. V from p. 330 (5.5.3.2 and the rest of Fold, then FixedPoint, ...).
