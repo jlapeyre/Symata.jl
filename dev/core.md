@@ -391,8 +391,42 @@ Timings (`scripts/bench_core.jl`, Julia 1.13, master -> new matcher):
    change. This exposed a bug that the second pass had hidden: `splice_sequences!` skipped the
    argument after a spliced `Sequence`, so a rule that fired on the first pass saw
    `h(Sequence(), a)` for `h(Sequence(), Sequence(), a)`.
-3. Decide the rule order (user rules before builtins, as in Mma, or not) and document it.
-4. Replace the break/throw flags with Julia exceptions or explicit return values.
+3. Rule order. Planned (branch `rule-order`). Bugs it fixes, recorded in
+   `test/known_bugs_test.jl`: a user rule on a builtin never fires (`Unprotect(Length);
+   Length(z) := 99` leaves `Length(z)` as 0); only the first free symbol with upvalues is tried
+   (`p(a) ^:= 1; q(z, x_) ^:= 2` leaves `q(z, a)` unevaluated); `q(z, x_) ^:= 2` also stores a
+   rule in the upvalues of `Pattern`; `Plus(u, u) ^:= v` never fires because `u + u` is combined
+   to `2u` first. Plan, in `meval_apply_all_rules`:
+   1. `Flat`, `Listable`, sort `Orderless` heads (sorting only).
+   2. User upvalues: try each free symbol with upvalues, in sorted order, until one fires.
+   3. User downvalues, literal then pattern.
+   4. If a user rule fired, return its result (the builtin does not run on it in this pass).
+   5. `Plus`/`Times` arithmetic, then the builtin. In Mma arithmetic is a builtin rule.
+   6. Mark fixed as now.
+
+   `UpSet` attaches to heads of arguments and to `g` in `x_g`, never to `Pattern`. Check heads
+   that have `apprules` methods but are not `Protected` (492 methods, 269 `@mkapprule`).
+   Fallback if separating sorting from arithmetic is invasive or slow: leave arithmetic before
+   user rules and document it. Done before D, so that D changes no behavior.
+4. Control flow. Planned (branch `control-flow`), after C.3. Bugs it fixes (in
+   `test/known_bugs_test.jl`): a `Throw` not directly in the body of `Catch` (inside `Map`,
+   `Table`, `Plus`, `Sum`) is not caught and leaves the throw flag set; `Catch(Sum(If(i == 2,
+   Throw(i), i), [i, 1, 5]))` gives 20; `Break()` in a function called from `Table` gives
+   `Null` elements and leaves the break flag set; `h(x_) := (Return(x + 1); 0)` gives
+   `Return(2)`. Plan:
+   - `Throw`, `Break`, `Continue` become Julia exceptions. Polled flags cannot unwind through
+     `Map`, SymPy calls or canonicalization. `Catch(expr)` catches untagged throws,
+     `Catch(expr, form)` throws whose tag matches. `Do`, `For`, `While` catch `Break` and
+     `Continue` (dynamically, as in Mma). The top level reports an uncaught one and returns
+     `Hold(Throw(v))`; no flag survives an input. Remove `FLOWFLAGS` and the polling.
+   - `Return` stays a value (an exception per call would make functions that use it much
+     slower). It is unwrapped where a user rule fires (its result is evaluated there) and at
+     `Function` application, besides `CompoundExpression` and loops as now. `Return` inside
+     `Map` in a function body still does not exit the function.
+   - `try/finally` wherever state is changed temporarily: iterator save/restore (`Table`,
+     `Sum`, ...), `Do` iterator deletion, `Module` locals, `Function` localization, `MEVAL`
+     counters. Every `catch` in `src/` must rethrow these exceptions.
+   - Time `Continue` and `Throw` in loops before and after.
 
 ### D. Expression representation and builtin dispatch
 
@@ -418,8 +452,10 @@ Depends on C (how the cache treats symbol changes).
 ### Order
 
 A first, as a cleanup release. Then B, since it fixes visible wrong answers and does not depend on
-the others. A, B, C.1 and C.2 are done. C.3, C.4 and D touch the same code and are best planned together.
-E last.
+the others. A, B, C.1 and C.2 are done. C.3, C.4 and D touch the same code. Order: C.3 (C.4
+needs the place where a user rule's result is evaluated), C.4, then D, which should change no
+behavior. E last. No release is planned for C.3 and C.4; each is tested and merged to master
+with `--no-ff`, so that it can be reverted as a unit.
 
 ## File map
 
