@@ -6,20 +6,20 @@ the commit gives a wrong answer for that case; "error": it fails. Timings vary b
 between runs. The last column is newest / oldest, for cases right in both. The same numbers
 relative to one run are in `dev/bench_log_rel.md`.
 
-| Run      | Commit  | Date       | Julia  | Subject                                                                                 |
-|----------|---------|------------|--------|-----------------------------------------------------------------------------------------|
-| 0.5.0    | 6c6139c | 2026-12-05 | 1.13.4 | Merge branch 'version-0.5.0'                                                            |
-| A        | 493fb59 | 2026-12-05 | 1.13.4 | Merge branch 'core-cleanup': stage A of the core work                                   |
-| Matcher  | b7445ac | 2026-12-05 | 1.13.4 | Merge branch 'new-matcher': stage B, a new pattern matcher                              |
-| B        | 546f605 | 2026-12-05 | 1.13.4 | Merge branch 'matcher-fixes': literal numbers and upvalue order                         |
-| C.1      | 2587375 | 2026-12-05 | 1.13.4 | Merge branch 'freesyms': cheaper free-symbol sets (stage C.1)                           |
-| C.2      | 7d2d2d4 | 2026-12-05 | 1.13.4 | Merge branch 'eval-once': evaluate an expression once if no rule changes it (stage C.2) |
-| C.4      | 0cbc04a | 2026-12-06 | 1.13.4 | Merge branch 'flow-flags': control flow by an unwinding state, not Julia exceptions     |
-| C.3      | fbd759c | 2026-12-06 | 1.13.4 | Merge branch 'rule-order': stage C.3, user rules before builtins, upvalue fixes         |
-| With     | d5be8ee | 2026-12-06 | 1.13.4 | Merge branch 'with': implement With                                                     |
-| Overflow | a1f6842 | 2026-12-06 | 1.13.4 | Merge branch 'int-overflow': exact arithmetic promotes to BigInt                        |
-| D.1      | 39e2867 | 2026-12-06 | 1.13.4 | Merge branch 'head-dispatch': stage D.1, builtin rules in a table                       |
-| D.2      | bf9fa04 | 2026-12-06 | 1.13.4 | Merge branch 'd2-head-param': D.2, remove the type parameter of Mxpr                    |
+| Run      | Commit  | Date       | Julia  | Description                                                              |
+|----------|---------|------------|--------|--------------------------------------------------------------------------|
+| 0.5.0    | 6c6139c | 2026-12-05 | 1.13.4 | version-0.5.0                                                            |
+| A        | 493fb59 | 2026-12-05 | 1.13.4 | core-cleanup: stage A of the core work                                   |
+| Matcher  | b7445ac | 2026-12-05 | 1.13.4 | new-matcher: stage B, a new pattern matcher                              |
+| B        | 546f605 | 2026-12-05 | 1.13.4 | matcher-fixes: literal numbers and upvalue order                         |
+| C.1      | 2587375 | 2026-12-05 | 1.13.4 | freesyms: cheaper free-symbol sets (stage C.1)                           |
+| C.2      | 7d2d2d4 | 2026-12-05 | 1.13.4 | eval-once: evaluate an expression once if no rule changes it (stage C.2) |
+| C.4      | 0cbc04a | 2026-12-06 | 1.13.4 | flow-flags: control flow by an unwinding state, not Julia exceptions     |
+| C.3      | fbd759c | 2026-12-06 | 1.13.4 | rule-order: stage C.3, user rules before builtins, upvalue fixes         |
+| With     | d5be8ee | 2026-12-06 | 1.13.4 | with: implement With                                                     |
+| Overflow | a1f6842 | 2026-12-06 | 1.13.4 | int-overflow: exact arithmetic promotes to BigInt                        |
+| D.1      | 39e2867 | 2026-12-06 | 1.13.4 | head-dispatch: stage D.1, builtin rules in a table                       |
+| D.2      | bf9fa04 | 2026-12-06 | 1.13.4 | d2-head-param: D.2, remove the type parameter of Mxpr                    |
 
 | Group      | Expression                                                     |           0.5.0 |               A |        Matcher |              B |            C.1 |            C.2 |           C.4 |           C.3 |          With | Overflow |     D.1 |     D.2 | D.2 / 0.5.0 |
 |------------|----------------------------------------------------------------|----------------:|----------------:|---------------:|---------------:|---------------:|---------------:|--------------:|--------------:|--------------:|---------:|--------:|--------:|------------:|

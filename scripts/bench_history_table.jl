@@ -56,9 +56,12 @@ end
 esc(s) = replace(s, "|" => "\\|")
 code(s) = occursin('`', s) ? "`` " * esc(s) * " ``" : "`" * esc(s) * "`"
 
+# "Merge branch 'name': text" -> "name: text". Other subjects are kept as they are.
+shortsubject(s) = replace(s, r"^Merge branch '([^']*)'" => s"\1")
+
 function runstable()
-    body = [[l, infos[l]["commit"], infos[l]["date"], infos[l]["julia"], esc(infos[l]["subject"])] for l in labels]
-    mdtable(["Run", "Commit", "Date", "Julia", "Subject"], body, "lllll")
+    body = [[l, infos[l]["commit"], infos[l]["date"], infos[l]["julia"], esc(shortsubject(infos[l]["subject"]))] for l in labels]
+    mdtable(["Run", "Commit", "Date", "Julia", "Description"], body, "lllll")
 end
 
 # Absolute times, µs.
