@@ -152,7 +152,7 @@ end
 
 #### And
 
-function apprules(mx::Mxpr{:And})
+@builtin function apprules(mx::Mxpr{:And})
     args = margs(mx)
     length(args) == 0 && return true
     nargs = newargs()
@@ -170,7 +170,7 @@ end
 
 #### Or
 
-function apprules(mx::Mxpr{:Or})
+@builtin function apprules(mx::Mxpr{:Or})
     args = margs(mx)
     length(args) == 0 && return false
     nargs = newargs()
@@ -551,4 +551,4 @@ function _do_Comparison(args...)
 end
 
 ## These allow converting values returned by sympy, although we could do it differently
-apprules(mx::Mxpr{:<}) = mxpr(:Comparison,mx[1],:< ,mx[2])
+@builtin apprules(mx::Mxpr{:<}) = mxpr(:Comparison,mx[1],:< ,mx[2])

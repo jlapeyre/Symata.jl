@@ -391,7 +391,7 @@ end
 ## FIXME: This is outdated. Some of this is handled in @mkapprule
 # Handle functions that do *not* fall back on SymPy
 function do_common(sjf)
-    aprs = "Symata.apprules(mx::Mxpr{:$sjf}) = do_$sjf(mx,margs(mx)...)"
+    aprs = "@builtin apprules(mx::Mxpr{:$sjf}) = do_$sjf(mx,margs(mx)...)"
     aprs1 = "do_$sjf(mx::Mxpr{:$sjf},x...) = mx"
     evalmath(Meta.parse(aprs))
     evalmath(Meta.parse(aprs1))
@@ -429,7 +429,7 @@ end
 
 
 function set_up_sympy_default(sjf, sympyf)
-    aprs = "Symata.apprules(mx::Mxpr{:$sjf}) = do_$sjf(mx,margs(mx)...)"
+    aprs = "@builtin apprules(mx::Mxpr{:$sjf}) = do_$sjf(mx,margs(mx)...)"
     aprs1 = "function do_$sjf(mx::Mxpr{:$sjf},x...)
                try
                  (sympy.$sympyf(map(sjtopy,x)...) |> pytosj)
@@ -572,7 +572,7 @@ Sometimes `N` does not give the number of digits requested. In this case, you ca
 ## Eg. N(LogIntegral(4),30) does not give correct result.
 ## ... a list of heads all of which should be converted and then passed to evalf.
 ## N needs to be rewritten
-function apprules(mx::Mxpr{:N})
+@builtin function apprules(mx::Mxpr{:N})
     outer_N(margs(mx)...)
 end
 
@@ -868,7 +868,7 @@ do_Rationalize(mx::Mxpr{:Rationalize},x) = x
 return the numerator of `expr`.
 """
 
-apprules(mx::Mxpr{:Numerator}) = do_Numerator(mx::Mxpr{:Numerator},margs(mx)...)
+@builtin apprules(mx::Mxpr{:Numerator}) = do_Numerator(mx::Mxpr{:Numerator},margs(mx)...)
 do_Numerator(mx::Mxpr{:Numerator},args...) = mx
 
 do_Numerator(mx::Mxpr{:Numerator},x::Rational) = numerator(x)
@@ -958,7 +958,7 @@ end
 # The parser normally takes care of this,
 # But, when converting expressions from Sympy, we get Exp, so we handle it here.
 # TODO: don't throw away other args. (but, we hope this is only called with returns from Sympy)
-apprules(mx::Mxpr{:Exp}) = mxpr(:Power,:E,mx[1])
+@builtin apprules(mx::Mxpr{:Exp}) = mxpr(:Power,:E,mx[1])
 
 # TODO: handle 3rd argument
 #### Mod
@@ -1433,7 +1433,7 @@ do_Power(mx,b,e) = mx
 
 ### // (Rational)
 
-apprules(mx::Mxpr{://}) = makerat(mx,mx[1],mx[2])
+@builtin apprules(mx::Mxpr{://}) = makerat(mx,mx[1],mx[2])
 makerat(mx::Mxpr{://},n::T,d::T) where {T<:Number} = n//d
 makerat(mx,n,d) = mx
 
@@ -1467,23 +1467,23 @@ convert `n` a maximum precision representation, typically
 `BigInt` or `BigFloat`.
 """
 
-apprules(mx::Mxpr{:BI}) = dobigint(mx,mx[1])
+@builtin apprules(mx::Mxpr{:BI}) = dobigint(mx,mx[1])
 dobigint(mx,x) = mx
 dobigint(mx,x::T) where {T<:Number} = BigInt(x)
 dobigint(mx,x::T) where {T<:AbstractString} = parse(BigInt,x)
 
-apprules(mx::Mxpr{:BF}) = dobigfloat(mx,mx[1])
+@builtin apprules(mx::Mxpr{:BF}) = dobigfloat(mx,mx[1])
 dobigfloat(mx,x) = mx
 dobigfloat(mx,x::T) where {T<:Number} = BigFloat(x)
 dobigfloat(mx,x::T) where {T<:AbstractString} = parse(BigFloat,x)
 
 ### Big
 
-apprules(mx::Mxpr{:Big}) = do_Big(mx,mx[1])
+@builtin apprules(mx::Mxpr{:Big}) = do_Big(mx,mx[1])
 do_Big(mx,x) = mx
 do_Big(mx,x::T) where {T<:Number} = big(x)
 
 ### Minus
 
-apprules(mx::Mxpr{:Minus}) = is_Number(mx[1]) ? -mx[1] : mmul(-1, mx[1])
+@builtin apprules(mx::Mxpr{:Minus}) = is_Number(mx[1]) ? -mx[1] : mmul(-1, mx[1])
 

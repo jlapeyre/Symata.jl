@@ -3,7 +3,7 @@
 """
 
 set_sysattributes(:StringInterpolation,:Protected)
-function apprules(mx::Mxpr{:StringInterpolation})
+@builtin function apprules(mx::Mxpr{:StringInterpolation})
     symstring(margs(mx)...)
 end
 
@@ -14,7 +14,7 @@ end
 
 returns the length of the string `s`.
 """
-apprules(mx::Mxpr{:StringLength}) = length(mx[1])
+@builtin apprules(mx::Mxpr{:StringLength}) = length(mx[1])
 
 ### ToString
 
@@ -23,7 +23,7 @@ apprules(mx::Mxpr{:StringLength}) = length(mx[1])
 
 return a string of the printed form or `expr`.
 """
-apprules(mx::Mxpr{:ToString}) = symstring(mx[1])
+@builtin apprules(mx::Mxpr{:ToString}) = symstring(mx[1])
 
 ### StringJoin
 

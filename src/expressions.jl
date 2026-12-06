@@ -436,7 +436,7 @@ pushes `val` onto the expression that `Symbol` `a` evaluates to.
          ("For(i=1, i < 1000, Increment(i), Push!(a,Symbol(\"b\$i\")))",""))
 
 set_sysattributes(["Push!"],[:HoldFirst])
-apprules(mx::Mxpr{:Push!}) = do_Push(mx,margs(mx)...)
+@builtin apprules(mx::Mxpr{:Push!}) = do_Push(mx,margs(mx)...)
 do_Push(mx,args...) = mx
 do_Push(mx,x::SJSym,val) = do_Push1(mx,symval(x),val)
 do_Push1(mx,x,val) = mx
@@ -605,4 +605,4 @@ mostly to test the efficiency of evaluation and evaluation control. The
 Sympy version `Expand()` is more capable, but slower.
 """
 
-apprules(mx::Mxpr{:ExpandA}) = _doexpand(mx[1])
+@builtin apprules(mx::Mxpr{:ExpandA}) = _doexpand(mx[1])

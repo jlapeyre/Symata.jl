@@ -496,9 +496,9 @@ end
 # Apply the builtin rules. A builtin that calls SymPy may raise a Python
 # exception. Report it and leave this call unevaluated rather than aborting
 # the evaluation of the entire input.
-function apprules_catch_python(@nospecialize(mx))
+function apprules_catch_python(@nospecialize(mx::Mxpr))
     try
-        return apprules(mx)
+        return apply_builtin(mx)
     catch e
         is_python_error(e) || rethrow()
         is_unwinding() && return mx   # SymPy got arguments left unevaluated while unwinding
@@ -542,7 +542,7 @@ function meval_apply_all_rules(@nospecialize(nmx::Mxpr), complete::Bool = false)
         # same length, it only sorted (see canonexpr_orderless!).
         len = length(nmx)
         res = canonexpr_mxpr!(nmx)
-        unchanged &= res === nmx && length(res) == len
+        unchanged &= res === nmx && length(nmx.args) == len
         if ! is_Mxpr(res)
             MEVAL.rule_fired = false
             return res
