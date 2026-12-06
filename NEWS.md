@@ -5,8 +5,7 @@ User-visible changes, by release. Releases before 0.4.10 are described on the
 
 ## Unreleased (since 0.5.0)
 
-Mostly a rework of the core: pattern matcher, evaluation loop, flow control, and the representation
-of expressions. Details of each stage are in `dev/core.md`, section 9.
+Mostly a rework of the core: pattern matching, evaluation, and flow control.
 
 ### Pattern matching
 
