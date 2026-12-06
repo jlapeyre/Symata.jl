@@ -59,6 +59,9 @@ The infix operator `⋅` can usually be entered by typing `\\cdot` followed by `
        return matmulvec(u,v)
     end
     mqv = matrixq(v)
+    if vectorq(u) && mqv && symlength(u) == symlength(v)
+        return MListA(Any[MPlus([mmul(u[k], v[k][j]) for k in 1:symlength(u)]...) for j in 1:symlength(v[1])])
+    end
     if mqu && mqv
         (nu,mu) = matrixdims(u)
         (nv,mv) = matrixdims(v)
@@ -211,6 +214,57 @@ function _outer(f, lists, k, acc, n)
     descend(x, d) = (is_Mxpr(x, :List) && d < n) ? MListA(mapmargs(y -> descend(y, d + 1), margs(x))) :
         _outer(f, lists, k + 1, [acc; x], n)
     descend(lists[k], 0)
+end
+
+### Inner
+
+@sjdoc Inner """
+    Inner(f, list1, list2, g)
+
+the generalized inner product: the last index of `list1` is contracted with the first index of
+`list2`, with `f` in place of multiplication and `g` in place of addition.
+`Inner(f, [a, b], [c, d], g)` is `g(f(a, c), f(b, d))`.
+
+    Inner(f, list1, list2)
+
+uses `Plus` for `g`.
+"""
+@mkapprule Inner :nargs => 3:4
+
+@doap function Inner(f, a, b, g = :Plus)
+    (is_Mxpr(a, :List) && is_Mxpr(b, :List)) || return mx
+    res = _inner(f, a, b, g)
+    res === nothing ? mx : res
+end
+
+# Descend into `a` to its last level; then contract with the first level of `b`. If the
+# elements of `b` are lists, transpose them so that the contraction is over the first index.
+function _inner(f, a, b, g)
+    if all(x -> is_Mxpr(x, :List), margs(a)) && length(a) > 0
+        rows = Any[]
+        for r in margs(a)
+            x = _inner(f, r, b, g)
+            x === nothing && return nothing
+            push!(rows, x)
+        end
+        return MListA(rows)
+    end
+    if length(a) != length(b)
+        @symwarn("Inner: lengths of $(wrapout(a)) and $(wrapout(b)) are not the same")
+        return nothing
+    end
+    if length(b) > 0 && all(x -> is_Mxpr(x, :List), margs(b))
+        n = length(b[1])
+        all(x -> length(x) == n, margs(b)) || return nothing
+        cols = Any[]
+        for j in 1:n
+            x = _inner(f, a, MListA(Any[bk[j] for bk in margs(b)]), g)
+            x === nothing && return nothing
+            push!(cols, x)
+        end
+        return MListA(cols)
+    end
+    mxpr(g, Any[mxpr(f, a[k], b[k]) for k in 1:length(a)]...)
 end
 
 ### Tr

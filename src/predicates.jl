@@ -247,6 +247,34 @@ Otherwise, return the input expression.
 @doap Positive(x::Number) = false
 @doap Positive(x::String) = nothing
 
+### Negative, NonNegative, NonPositive
+
+@mkapprule Negative :nargs => 1
+@mkapprule NonNegative :nargs => 1
+@mkapprule NonPositive :nargs => 1
+
+@sjdoc Negative """
+    Negative(x)
+
+`True` if `x` is a negative number, `False` if `x` is a number that is not.
+"""
+@sjdoc NonNegative """
+    NonNegative(x)
+
+`True` if `x` is a number greater than or equal to zero, `False` if `x` is a number that is not.
+"""
+@sjdoc NonPositive """
+    NonPositive(x)
+
+`True` if `x` is a number less than or equal to zero, `False` if `x` is a number that is not.
+"""
+@doap Negative(x::Real) = x < 0
+@doap NonNegative(x::Real) = x >= 0
+@doap NonPositive(x::Real) = x <= 0
+@doap Negative(x::Number) = false
+@doap NonNegative(x::Number) = false
+@doap NonPositive(x::Number) = false
+
 ### PermuationQ
 
 @mkapprule PermutationQ :nargs => 1
@@ -272,6 +300,8 @@ return `True` if `x` is a vector, all of whose elements satisfy the predicate `t
 For example, `VectorQ(expr, IntegerQ)` returns `True` if `x` is a vector of `Integers`.
 """
 @headdispatch vectorq(x::Mxpr{:List}) = all( t -> (! is_Mxpr(t, :List)), margs(x))
+@headdispatch vectorq(x) = false
+@headdispatch vectorq(x, test) = false
 @headdispatch vectorq(x::Mxpr{:List}, test) = isa(test,Function) ? all(t -> test(t), margs(x)) : all(t ->doeval(mxpr(test,t)), margs(x))
 @doap VectorQ(x) = false
 @doap VectorQ(x::Mxpr{:List}) = vectorq(x)
