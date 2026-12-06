@@ -40,9 +40,18 @@ symata> Function([x,y],x+y)(3,4)
     dogenhead(f0[1], f0[2], mx)
 end
 
+# `Return(x)` in the body of a pure function returns `x` from the function. `Scan` exits when
+# the function it applies returns this way, as in Mma; FUNCTION_RETURNED tells it.
+const FUNCTION_RETURNED = Ref(false)
+function function_return(res)
+    is_Mxpr(res, :Return) || return res
+    FUNCTION_RETURNED[] = true
+    unwrap_return(res)
+end
+
 function slotfunction(body, mx)
     res = doeval(fillslots(body, margs(mx)))
-    is_Mxpr(res, :Return) ? unwrap_return(res) : res
+    function_return(res)
 end
 
 # Replace `Slot(n)` and `SlotSequence(n)` in `ex` by the arguments `args`, except inside a
@@ -69,7 +78,7 @@ end
     (var,f) = localize_variable(var0,body)
     setsymval(var,mx[1])
     res = doeval(f)
-    return is_Mxpr(res, :Return) ? unwrap_return(res) : res
+    return function_return(res)
 end
 
 @headdispatch function dogenhead(vars0::ListT, body, mx)
@@ -78,5 +87,5 @@ end
         setsymval(var,arg)
     end
     res = doeval(f)
-    return is_Mxpr(res, :Return) ? unwrap_return(res) : res
+    return function_return(res)
 end

@@ -330,6 +330,124 @@ end
 
 @curry_split MapAt
 
+# Levels for MapIndexed, MapAll and Scan; level 0 is the whole expression.
+inlevel0(spec, l) = l == 0 ? has_level_zero(spec) : inlevel(spec, l)
+
+### MapIndexed
+
+@mkapprule MapIndexed :nargs => 2:3  """
+    MapIndexed(f, expr)
+
+apply `f` to each element of `expr`, giving the position of the element as the second
+argument: `f(e, [i])`.
+
+    MapIndexed(f, expr, levelspec)
+
+apply `f` to the parts at the levels in `levelspec`, as `f(part, [i, j, ...])`.
+"""
+@doap MapIndexed(f, expr::Mxpr) = mapindexed(f, expr, LevelSpecAtDepth(1))
+@doap MapIndexed(f, expr::Mxpr, spec) = mapindexed(f, expr, make_level_specification(expr, spec))
+@doap MapIndexed(f, x) = x
+
+function mapindexed(f, ex, spec, pos = Int[])
+    if isa(ex, Mxpr)
+        args = newargs(length(ex))
+        for (i, a) in enumerate(margs(ex))
+            args[i] = mapindexed(f, a, spec, [pos; i])
+        end
+        ex = mxpra(mhead(ex), args)
+    end
+    inlevel0(spec, length(pos)) ? mxpr(f, ex, MListA(collect(Any, pos))) : ex
+end
+
+### MapAll
+
+@mkapprule MapAll :nargs => 2  """
+    MapAll(f, expr)
+
+apply `f` to every part of `expr`, and to `expr`, innermost parts first. The same as
+`Map(f, expr, [0, Infinity])`.
+"""
+@doap MapAll(f, expr) = mapall(f, expr)
+mapall(f, ex) = mxpr(f, isa(ex, Mxpr) ? mxpra(mhead(ex), mapmargs(a -> mapall(f, a), margs(ex))) : ex)
+
+### Scan
+
+@mkapprule Scan :nargs => 2:3  """
+    Scan(f, expr)
+
+evaluate `f(e)` for each element `e` of `expr`, for its side effects, and return `Null`.
+`Return(x)` in `f` stops the scan, which returns `x`.
+
+    Scan(f, expr, levelspec)
+
+evaluate `f` on the parts at the levels in `levelspec`, innermost parts first.
+"""
+@doap Scan(f, expr::Mxpr) = scan(f, expr, LevelSpecAtDepth(1))
+@doap Scan(f, expr::Mxpr, spec) = scan(f, expr, make_level_specification(expr, spec))
+@doap Scan(f, x) = Null
+
+struct ScanStop
+    val::Any
+end
+
+function scan(f, expr, spec)
+    r = _scan(f, expr, spec, 0)
+    isa(r, ScanStop) ? r.val : Null
+end
+
+function _scan(f, ex, spec, l)
+    if isa(ex, Mxpr)
+        for a in margs(ex)
+            r = _scan(f, a, spec, l + 1)
+            r === nothing || return r
+        end
+    end
+    inlevel0(spec, l) || return nothing
+    FUNCTION_RETURNED[] = false
+    r = doeval(mxpr(f, ex))
+    is_unwinding() && return ScanStop(r)
+    FUNCTION_RETURNED[] && return ScanStop(r)
+    is_Mxpr(r, :Return) && return ScanStop(length(r) == 0 ? Null : r[1])
+    nothing
+end
+
+### Tally
+
+@mkapprule Tally :nargs => 1  """
+    Tally(list)
+
+a list of `[e, n]`, where `n` is the number of times `e` occurs in `list`, in the order of
+first occurrence. Elements are compared with `SameQ`.
+"""
+@doap function Tally(lst::Mxpr{:List})
+    elts = Any[]
+    counts = Int[]
+    index = Dict{Any,Int}()
+    for x in margs(lst)
+        k = LitKey(x)
+        i = get(index, k, 0)
+        if i == 0
+            push!(elts, x)
+            push!(counts, 1)
+            index[k] = length(elts)
+        else
+            counts[i] += 1
+        end
+    end
+    MListA(Any[MList(e, c) for (e, c) in zip(elts, counts)])
+end
+
+### Dispatch
+
+@mkapprule Dispatch :nargs => 1  """
+    Dispatch(rules)
+
+the list of rules `rules`. Mma uses `Dispatch` to make applying many rules fast; Symata
+returns the rules unchanged.
+"""
+@doap Dispatch(rules) = rules
+
 ### ToExpression
 
 @sjdoc ToExpression """
