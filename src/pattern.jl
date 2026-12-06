@@ -199,6 +199,52 @@ function substcopy(mx::Mxpr, cd)
     mxpra(substcopy(mhead(mx), cd), na)
 end
 
+# Substitution is hygienic: a pattern name is not replaced inside a `Function`, `Module` or `With`
+# that binds the same name. Initial values of `Module` and `With` locals are substituted.
+
+# `st` with the slots of `syms` unbound
+function mask_names(st::MState, syms)
+    capt = st.capt
+    for s in syms
+        i = findfirst(==(s), st.names)
+        i === nothing && continue
+        capt === st.capt && (capt = copy(capt))
+        capt[i] = UNBOUND
+    end
+    MState(capt, st.names)
+end
+
+# Function(x, body), Function([x,y], body), or Function((x,y), body)
+function substcopy(mx::Mxpr{:Function}, st::MState)
+    length(mx) == 2 || return invoke(substcopy, Tuple{Mxpr,Any}, mx, st)
+    params = mx[1]
+    syms = isa(params, Symbol) ? [params] :
+        (is_Mxpr(params, :List) || is_Mxpr(params, :CompoundExpression)) ? filter(x -> isa(x, Symbol), margs(params)) : Symbol[]
+    mxpr(:Function, deepcopy(params), substcopy(mx[2], mask_names(st, syms)))
+end
+
+# Module([a, b = init], body) and With([a = init], body)
+function substcopy_scoping(mx::Mxpr, st::MState)
+    (length(mx) == 2 && is_Mxpr(mx[1], :List)) || return invoke(substcopy, Tuple{Mxpr,Any}, mx, st)
+    syms = Symbol[]
+    locals = newargs(length(mx[1]))
+    for (i, v) in enumerate(margs(mx[1]))
+        if isa(v, Symbol)
+            push!(syms, v)
+            locals[i] = v
+        elseif is_Mxpr(v, :Set) && length(v) == 2 && isa(v[1], Symbol)
+            push!(syms, v[1])
+            locals[i] = mxpr(:Set, v[1], substcopy(v[2], st))
+        else
+            locals[i] = substcopy(v, st)
+        end
+    end
+    mxpr(mhead(mx), mxpra(:List, locals), substcopy(mx[2], mask_names(st, syms)))
+end
+
+substcopy(mx::Mxpr{:Module}, st::MState) = substcopy_scoping(mx, st)
+substcopy(mx::Mxpr{:With}, st::MState) = substcopy_scoping(mx, st)
+
 
 ### ReplaceRepeated
 

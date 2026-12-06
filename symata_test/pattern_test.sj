@@ -706,6 +706,16 @@ T ReplaceAll(g(a,b) + g(b,c), g(x_,y_) + g(y_,z_) => [x,y,z]) == [a,b,c]
 T ReplaceAll(a+b+c, x_ + y_ => [x,y]) == [a, b+c]
 T ReplaceAll(a*b*c*d, a*x_ => [x]) == [b*c*d]
 
+# Substitution into the rhs is hygienic: names bound by Function or Module are not replaced
+f(x_) := Map(x -> x^2, [x, 1])
+T f(3) == [9,1]
+ClearAll(f)
+f(x_) := Module([x = 5], x + 1)
+T f(3) == 6
+ClearAll(f)
+f(x_) := Module([y = x], y + 1)
+T f(3) == 4
+
 ClearAll(a,b,c,d,e,f,g,h,x,y,z,k)
 
 #### FreeQ
