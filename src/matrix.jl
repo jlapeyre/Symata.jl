@@ -158,11 +158,12 @@ end
 @sjdoc Transpose """
     Transpose(m)
 
-return the transpose of the matrix `m`.
+return the transpose of the matrix `m`: exchange the first two levels of a list of
+lists of the same length. The elements may be anything, including lists.
 """
 
 @doap function Transpose(x::Mxpr{:List})
-    matrixq(x) || return mx
+    listoflistsofsamelengthq(x) || return mx
     a = margs(x)
     n = length(a)
     m = symlength(a[1])

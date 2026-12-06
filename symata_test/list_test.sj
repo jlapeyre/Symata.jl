@@ -470,3 +470,9 @@ T RealDigits(-3.25) == [[3, 2, 5], 1]
 T RealDigits(1.5e20) == [[1, 5], 21]
 T Take(RealDigits(N(Pi, 30))[1], 10) == [3, 1, 4, 1, 5, 9, 2, 6, 5, 3]
 ClearAll(a, f, g, x)
+
+# Transpose exchanges the first two levels, whatever the elements are
+T Transpose([[[1, 2], [3, 4]], [[5, 6], [7, 8]]]) == [[[1, 2], [5, 6]], [[3, 4], [7, 8]]]
+T Transpose([[[1, 5, 9], [1, 6, 9]], [[4], [41]]]) == [[[1, 5, 9], [4]], [[1, 6, 9], [41]]]
+# Take out of range is left unevaluated (was a Julia BoundsError)
+T Head(Take([1], 2)) == Take
