@@ -542,13 +542,8 @@ symage(s::SJSym) = getssym(s).age
 
 import Base:  ==
 
-# This does not work. We need to compare things like
-# HoldPattern(f(1.0)) HoldPattern(f(1))
-# The best solution  is probably to make a hash key of the lhs's
-# We need to use a type like DownValueT above
-downvalue_lhs_equal(x,y) = x == y
-#downvalue_lhs_equal{T<:Number,V<:Number}(x::T,y::V) = x === y  #  f(1.0) is not f(1)
-downvalue_lhs_equal(x::Number,y::Number) = x === y  #  f(1.0) is not f(1)
+# Two rules with the same lhs: the new one replaces the old. `f(1.0)` is not `f(1)`.
+downvalue_lhs_equal(x, y) = litequal(x, y)
 
 """
     set_downvalue(mx::Mxpr, s::SJSymbol, val)
@@ -663,6 +658,7 @@ function jlistdownvaluedefs(sym::SJSymbol)
     dvlist
 end
 
+# FIXME: storing and printing definition is partly broken here.
 # FIXME: storing and printing definition is partly broken here.
 function set_upvalue(mx, ins::SJSym,val)
     s = getssym(ins)

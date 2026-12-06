@@ -343,21 +343,8 @@ evalcond(cond, st::MState) = doeval(substcopy(cond, st)) === true
 
 # Literal atoms. Integers compare with `==`. Other numbers must be identical,
 # except that floats compare with `==` among floats.
-litmatch(pat, ex) = _sjeq(pat, ex)
-litmatch(pat::Integer, ex) = _sjeq(ex, pat)
-litmatch(pat::AbstractFloat, ex) = isa(ex, AbstractFloat) ? ex == pat : (isa(ex, Number) ? pat === ex : _sjeq(pat, ex))
-litmatch(pat::Number, ex) = isa(ex, Number) ? pat === ex : _sjeq(pat, ex)
-function litmatch(pat::Mxpr, ex)
-    isa(ex, Mxpr) || return false
-    pat === ex && return true
-    litmatch(mhead(pat), mhead(ex)) || return false
-    (pa, ea) = (margs(pat), margs(ex))
-    length(pa) == length(ea) || return false
-    @inbounds for i in eachindex(pa)
-        litmatch(pa[i], ea[i]) || return false
-    end
-    true
-end
+# Literals compare as in Mma's SameQ: `1` does not match `1.0`. See `litequal`.
+const litmatch = litequal
 
 # For instance, in x_Integer, we match Integer.
 # The head is usually not inferred, so we branch rather than dispatch.
