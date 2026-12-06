@@ -223,6 +223,101 @@ for head in (:Nest, :NestList)
 end
 end
 
+### NestWhile, NestWhileList
+
+@sjdoc NestWhile """
+    NestWhile(f, expr, test)
+
+apply `f` to `expr` repeatedly until `test` applied to the result no longer gives `True`.
+`test` is applied to `expr` first, so if it does not give `True`, the result is `expr`.
+
+    NestWhile(f, expr, test, m)
+
+give the `m` most recent results as arguments to `test`. `test` is not applied until there
+are `m` results. `m` may be `All` or `[mmin, m]`: start testing when there are `mmin`
+results and give at most `m` of them.
+
+    NestWhile(f, expr, test, m, max)
+
+apply `f` at most `max` times.
+
+    NestWhile(f, expr, test, m, max, n)
+
+apply `f` `n` more times after the loop stops. If `n` is negative, return the result from
+`-n` steps before the end.
+"""
+
+@sjdoc NestWhileList """
+    NestWhileList(f, expr, test, m, max, n)
+
+as `NestWhile`, but return the list of all results, starting with `expr`. Arguments after
+`test` are optional. A negative `n` drops the last `-n` results.
+"""
+
+@mkapprule NestWhile :nargs => 3:6
+@mkapprule NestWhileList :nargs => 3:6
+
+nw_apply(f::Function, args...) = doeval(Base.invokelatest(f, args...))
+nw_apply(f, args...) = doeval(mxpr(f, args...))
+
+# Parse the `m` argument of NestWhile into (mmin, m). Return `nothing` if it is not valid.
+nw_mspec(m::Integer) = m >= 0 ? (Int(m), Int(m)) : nothing
+nw_mspec(m::Symbol) = m === :All ? (1, typemax(Int)) : nothing
+function nw_mspec(m::Mxpr)
+    if is_Mxpr(m, :List) && length(m) == 2 && isa(m[1], Integer) && m[1] >= 0
+        (m[2] == Infinity || m[2] === :All) && return (Int(m[1]), typemax(Int))
+        isa(m[2], Integer) && m[2] >= 1 && return (Int(m[1]), Int(m[2]))
+    end
+    nothing
+end
+nw_mspec(m) = nothing
+
+nw_max(x::Integer) = x >= 0 ? Int(x) : nothing
+nw_max(x) = x == Infinity ? typemax(Int) : nothing
+
+for head in (:NestWhile, :NestWhileList)
+    islist = head == :NestWhileList
+@eval begin
+    @doap ($head)(f, x, test) = nestwhile(mx, f, x, test, 1, 1, typemax(Int), 0, $islist)
+    @doap function ($head)(f, x, test, m, max = Infinity, n::Integer = 0)
+        ms = nw_mspec(m)
+        mmax = nw_max(max)
+        (ms === nothing || mmax === nothing) && return mx
+        nestwhile(mx, f, x, test, ms..., mmax, Int(n), $islist)
+    end
+end
+end
+
+function nestwhile(mx, f, x, test, mmin, m, maxit, n, islist)
+    results = Any[x]
+    keep = max(m, 1 - min(n, 0))
+    count = 0
+    while count < maxit
+        nres = length(results)
+        if nres >= mmin
+            k = min(m, nres)
+            nw_apply(test, results[end-k+1:end]...) === true || break
+            is_unwinding() && return mx
+        end
+        push!(results, nw_apply(f, results[end]))
+        is_unwinding() && return mx
+        count += 1
+        # NestWhile needs only the most recent results
+        if ! islist && keep < typemax(Int) && length(results) > 2 * (keep + 64)
+            deleteat!(results, 1:length(results) - keep)
+        end
+    end
+    for _ in 1:n
+        push!(results, nw_apply(f, results[end]))
+        is_unwinding() && return mx
+    end
+    if n < 0
+        islist || return -n < length(results) ? results[end+n] : results[1]
+        resize!(results, max(0, length(results) + n))
+    end
+    islist ? mxpra(:List, results) : results[end]
+end
+
 ### Range
 
 @sjdoc Range """

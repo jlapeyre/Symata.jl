@@ -171,6 +171,25 @@ T NestWhileList( x -> x/2 , 123456, EvenQ) == [123456,61728,30864,15432,7716,385
 T NestWhileList(Log, 100, x -> N(x) > 0) == [100,Log(100),Log(Log(100)),Log(Log(Log(100))),Log(Log(Log(Log(100))))]
 T [res = NestWhileList( y -> Mod(2*y, 19) , 2, x -> x != 1 ), Length(res)] == [[2,4,8,16,13,7,14,9,18,17,15,11,3,6,12,5,10,1],18]
 
+# The test is applied to expr first
+T NestWhile(x -> x + 1, 1, EvenQ) == 1
+T NestWhileList(x -> x + 1, 1, EvenQ) == [1]
+T NextPrime(7) == 11
+# m most recent results, All, [mmin, m]
+T NestWhileList(x -> x + 1, 0, (a, b) -> a + b < 10, 2) == [0,1,2,3,4,5,6]
+T NestWhile(x -> x + 1, 0, (a, b) -> a + b < 10, 2) == 6
+T NestWhileList(x -> x + 1, 0, Function(Length([SlotSequence()]) < 4), All) == [0,1,2,3]
+T NestWhileList(x -> x + 1, 0, Function(Length([SlotSequence()]) < 2), [1, 2]) == [0,1]
+T NestWhileList(x -> x + 1, 0, Function(Plus(SlotSequence()) < 10), [1, 3]) == [0,1,2,3,4,5]
+# max, and n more (or fewer) applications
+T NestWhileList(x -> x + 1, 0, x -> True, 1, 5) == [0,1,2,3,4,5]
+T NestWhileList(x -> x + 1, 0, x -> x < 3, 1, Infinity, 2) == [0,1,2,3,4,5]
+T NestWhileList(x -> x + 1, 0, x -> x < 3, 1, Infinity, -2) == [0,1]
+T NestWhile(x -> x + 1, 0, x -> x < 3, 1, Infinity, 2) == 5
+T NestWhile(x -> x + 1, 0, x -> x < 3, 1, Infinity, -2) == 1
+T Catch(NestWhile(x -> If(x > 5, Throw(x), x + 1), 0, x -> True)) == 6
+T Head(NestWhile(x -> x + 1, 0, x -> x < 3, -1)) == NestWhile
+
 ClearAll(f,x)
 
 ### Range

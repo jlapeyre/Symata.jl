@@ -132,22 +132,10 @@ Unprotect(Accumulate)
 Accumulate(list_) := Rest(FoldList(Plus,0,list))
 Protect(Accumulate)
 
-### NestWhile
-
-Unprotect(NestWhile)
-NestWhile(f_,ex_,test_) := Module([res=f(ex)], (Null, While( test(res), res = f(res)), res))
-Protect(NestWhile)
-
-### NestWhileList
-
-Unprotect(NestWhileList)
-NestWhileList(f_,ex_,test_) := Module([res=f(ex), list], (list=[ex,res], While( test(res),( res = f(res), Push!(list,res))  ), list))
-Protect(NestWhileList)
-
 ### NextPrime
 
 Unprotect(NextPrime)
-NextPrime(x_Integer) := NestWhile( zz -> zz + 1 , x, yy -> Not(PrimeQ(yy)))
+NextPrime(x_Integer) := NestWhile( zz -> zz + 1 , x + 1, yy -> Not(PrimeQ(yy)))
 Protect(NextPrime)
 
 ### FixedPoint
