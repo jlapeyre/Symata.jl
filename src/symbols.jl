@@ -14,7 +14,7 @@ macro checkunbound(mx,x,sv)
     end)
 end
 
-protectstr(s) = "Symbol '" * string(s) * "' is proctected. Did you mean `==` ?"
+protectstr(s) = "Symbol '" * string(s) * "' is protected. Did you mean `==` ?"
 
 function checkprotect(s::Qsym)
     get_attribute(s,:Protected) &&
@@ -208,6 +208,12 @@ rather to the current value of `b` every time `a` is evaluated.
     rhs
 end
 
+# Mma: Set::setraw, "Cannot assign to raw object". Returns the rhs.
+@doap function Set(lhs::Union{Number,String}, rhs)
+    @symwarn("Set: cannot assign to raw object $(wrapout(lhs))")
+    rhs
+end
+
 ## Destructured. *Can* do [x,y] = [y,x]
 @doap function Set(lhs::Mxpr{:List},rhs::Mxpr{:List})
     length(lhs) != length(rhs) && return mx
@@ -246,7 +252,7 @@ end
 
 #function do_Set(mx::Mxpr, lhs::SJSymbol, rhs)
 @doap function Set(lhs::SJSymbol, rhs)
-    checkprotect(lhs)
+    warncheckprotect(lhs) || return rhs
     setsymval(lhs,rhs)
     setdefinition(lhs, mx)
     add_completion_symbols(string(lhs))
@@ -517,8 +523,9 @@ end
 
 # unsetfixed allows f(3) to return 9, rather than 3^2 with f(x_) = x^2
 # Not sure if this is the correct solution
+# As in Mma, assigning to a protected head warns and returns the rhs.
 @headdispatch function do_Set(mx::Mxpr, lhs::Mxpr, rhs)
-    checkprotect(lhs)
+    warncheckprotect(lhs) || return rhs
     unsetfixed(rhs)
     # Next line. We don't want to evaluate lhs, it might have a value
     # Say g(4) == 3
@@ -587,6 +594,23 @@ function _clear(ins::SymString)
     clear_upvalues(s)
     clear_ownvalue_definition(s)
     setsymval(s,s)        # May 2016. This works ?
+end
+
+### Unset
+
+@sjdoc Unset """
+    Unset(x)
+
+remove the value assigned to the symbol `x`, but not its `DownValues` or `UpValues`.
+In Mma, this is written `x =.`
+"""
+@mkapprule Unset :nargs => 1
+
+@doap function Unset(s::SJSym)
+    warncheckprotect(s) || return Null
+    clear_ownvalue_definition(s)
+    setsymval(s, s)
+    Null
 end
 
 ### ClearAll
