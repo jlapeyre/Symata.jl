@@ -674,3 +674,12 @@ f(x_) := 1
 f(x_) := Condition(2, x > 0)
 T [f(-1), f(1)] == [1, 2]
 ClearAll(f, a, b, c, d, x, y)
+
+### Differences
+
+T Differences([1, 4, 9, 16]) == [3, 5, 7]
+T Differences([1, 4, 9, 16], 2) == [2, 2]
+T Differences([a, b, c]) == [b - a, c - b]
+T Differences([1]) == []
+T Differences([[1, 2], [4, 6]]) == [[3, 4]]
+ClearAll(a, b, c)
