@@ -6,12 +6,13 @@ Symata. Plan and conventions: `plan.md`. Working examples become tests in
 
 Translation notes: `f[x]` is `f(x)`, `{a, b}` is `[a, b]`, `x_ /; c` is `Condition(x_, c)`,
 `_?p` is `` _`p` ``, `x : p` is `x::p`, `p ..` is `Repeated(p)`, `#1 != 0 &` is
-`Function([x, y], x != 0)`. In the text extracted from the PDF, `->` and `:>` look the
+`(x, y) -> x != 0`, `f[x] =.` is `Unset(f(x))`, `<>` is `StringJoin`. The body of `Module` with several
+statements needs parentheses, `Module([y], (a; b))`: in a call, Julia reads `;` as the start of keyword arguments. In the text extracted from the PDF, `->` and `:>` look the
 same; when a rule's right-hand side must not be evaluated early, the book means `:>`.
 
 ## Done
 
-Ch. IV pp. 121-165 (4.2.8-4.6.3).
+Ch. IV pp. 121-179 (4.2.8-4.7).
 
 Fixed (branch `fix-sameq-mod`, merged 2026-12-06):
 - `SameQ(f(x), f(x))` and `SameQ([], [])` were `False` (identity, not structure). Since 2016.
@@ -39,11 +40,19 @@ specification raised Julia errors (p. 159, 162); `(u, v) -> body` (p. 129, 165);
 `FractionalPart` (p. 152), `Pick`, `StringMatchQ` (p. 164). Mma's `<>` is `StringJoin`; `*`
 between strings is `Times`.
 
+Fixed or added (branch `rules-reap-outer`): rule order with tests (p. 174), replacing a rule
+with renamed pattern variables (p. 175), `Unset(f(args))` (p. 176), `Set(Unevaluated(lhs), v)`
+and a `Sequence` in the lhs of `Set` (p. 179), `Reap`, `Sow`, `Outer` (p. 166-167).
+
 Missing features:
 - `Unequal` of lists: `[4] != []` stays unevaluated; Mma gives `True` (p. 126).
 
 - SubValues: `g(1)(x_) := x^3` raises a Julia `MethodError` (p. 151).
 - `SetDelayed` on a protected head still raises an error that aborts evaluation (`Set` warns).
+
+- `Function` does not substitute its arguments into held parts of its body:
+  `Map(a -> Unevaluated(f(a)), [1])` gives `[Unevaluated(f(a!3))]`, with `a!3` the renamed
+  local. Symata binds the renamed variable instead of substituting. Stage E (p. 179).
 
 Differences from Mathematica:
 - Reaching the iteration limit (4096, not settable; Mma's `$IterationLimit`) unwinds the whole
@@ -60,5 +69,5 @@ Differences from Mathematica:
 
 ## Next
 
-Ch. IV from 4.6.3.4 (p. 165): more examples of functions of several variables, multiple
-definitions, Module/Block/With, attributes, pure functions, options. Much of this is scoping, which stage E changes.
+Ch. IV from 4.8 (p. 180): Module/Block/With, attributes, pure functions, options. Much of
+this is scoping, which stage E changes. Much of this is scoping, which stage E changes.

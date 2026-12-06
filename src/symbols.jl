@@ -525,12 +525,16 @@ end
 # Not sure if this is the correct solution
 # As in Mma, assigning to a protected head warns and returns the rhs.
 @headdispatch function do_Set(mx::Mxpr, lhs::Mxpr, rhs)
+    # Set(Unevaluated(f(a)), v) assigns to f(a), as in Mma
+    mhead(lhs) === :Unevaluated && length(lhs) == 1 && return doeval(mxpr(:Set, lhs[1], rhs))
     warncheckprotect(lhs) || return rhs
     unsetfixed(rhs)
     # Next line. We don't want to evaluate lhs, it might have a value
     # Say g(4) == 3
     # But if  f = g, n = 4, f(n) = 1 assigns 1 to g(4)
-    newlhs = mxpra(doeval(mhead(lhs)), mapmargs(doeval, margs(lhs)))
+    nargs = mapmargs(doeval, margs(lhs))
+    splice_sequences!(nargs)    # f(Apply(Sequence, [a, b])) = v defines f(a, b)
+    newlhs = mxpra(doeval(mhead(lhs)), nargs)
     is_unwinding() && return mx   # a Throw in the lhs: store nothing
     rule = mxpr(:RuleDelayed, mxpr(:HoldPattern, newlhs), rhs)
     set_downvalue(mx, mhead(newlhs), rule) # push DownValue
@@ -603,8 +607,24 @@ end
 
 remove the value assigned to the symbol `x`, but not its `DownValues` or `UpValues`.
 In Mma, this is written `x =.`
+
+    Unset(f(args))
+
+remove the definition of `f` whose lhs is `f(args)`. Other definitions of `f` are kept.
 """
 @mkapprule Unset :nargs => 1
+
+@doap function Unset(lhs::Mxpr)
+    h = mhead(lhs)
+    h === :Unevaluated && length(lhs) == 1 && return doeval(mxpr(:Unset, lhs[1]))
+    isa(h, SJSym) || return mx
+    warncheckprotect(h) || return Null
+    nargs = mapmargs(doeval, margs(lhs))   # as in Set
+    splice_sequences!(nargs)
+    newlhs = mxpra(h, nargs)
+    unset_downvalue(h, mxpr(:HoldPattern, newlhs)) || @symwarn("Unset: assignment for $(wrapout(newlhs)) not found")
+    Null
+end
 
 @doap function Unset(s::SJSym)
     warncheckprotect(s) || return Null

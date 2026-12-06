@@ -181,6 +181,38 @@ end
 
 ### Outer
 
+@sjdoc Outer """
+    Outer(f, list1, list2, ...)
+
+the generalized outer product: `f(x1, x2, ...)` for every combination of elements `x1` of
+`list1`, `x2` of `list2`, ... Nested lists are descended to the bottom; the result is nested
+in the same way.
+
+    Outer(f, list1, list2, ..., n)
+
+treat the parts of each list at level `n` as the elements.
+"""
+@mkapprule Outer
+
+@doap function Outer(f, args...)
+    if length(args) > 1 && isa(args[end], Integer)
+        n = args[end]
+        lists = args[1:end-1]
+    else
+        n = typemax(Int)
+        lists = args
+    end
+    all(l -> is_Mxpr(l, :List), lists) || return mx
+    _outer(f, lists, 1, Any[], n)
+end
+
+function _outer(f, lists, k, acc, n)
+    k > length(lists) && return mxpr(f, acc...)
+    descend(x, d) = (is_Mxpr(x, :List) && d < n) ? MListA(mapmargs(y -> descend(y, d + 1), margs(x))) :
+        _outer(f, lists, k + 1, [acc; x], n)
+    descend(lists[k], 0)
+end
+
 ### Tr
 
 # assumes we have a matrix

@@ -668,20 +668,28 @@ generality(p::PRepeated) = 3
     rule_rank(lhs::CPattern)
 
 return a key for ordering rules from most specific to most general: the generality of the
-most general element of the lhs and the sum over all elements. Rules with equal keys are
-tried in the order they were defined.
+most general element of the lhs, the sum over all elements, and minus the number of tests on
+blanks with a head (`ntests`). Rules with equal keys are tried in the order they were defined.
 """
 function rule_rank(cp::CPattern)
     root = cp.root
-    isa(root, PExpr) || return (generality(root), generality(root))
+    isa(root, PExpr) || return (generality(root), generality(root), -ntests(root))
     (mx, sm) = (-1, 0)
     for a in root.args
         (m, s) = rank_sum(a)
         mx = max(mx, m)
         sm += s
     end
-    (mx, sm)
+    (mx, sm, -ntests(root))
 end
+
+# The number of tests and conditions on blanks that already have a head. Breaks ties:
+# `x_Integer`EvenQ`` is tried before `x_Integer`, as in Mma (6 and later). A test on `_`
+# alone counts as a head (see `generality`), so `_`EvenQ`` and `_Integer` stay tied.
+ntests(p::PNode) = 0
+ntests(p::PNamed) = ntests(p.pat)
+ntests(p::Union{PTest,PCond}) = ntests(p.pat) + (generality(p.pat) <= 1 ? 1 : 0)
+ntests(p::PExpr) = ntests(p.head) + sum(ntests, p.args; init = 0)
 
 function rank_sum(p::PNode)
     g = generality(p)

@@ -22,6 +22,9 @@ Mostly a rework of the core: pattern matching, evaluation, and flow control.
 - `x_` in the left-hand side of `UpSet` no longer stores a rule in `Pattern`; `x_h` stores it in `h`.
 - Memoization is much faster.
 
+- A test on a blank with a head makes a rule more specific: `f(x_Integer`EvenQ`)` is tried before `f(x_Integer)`, as in Mathematica 6 and later.
+- A definition whose left-hand side differs from an existing one only in the names of pattern variables replaces it (`f(y_) := ...` replaces `f(x_) := ...`).
+
 ### Evaluation and flow control
 
 - `Throw` is caught by a `Catch` anywhere above it, including inside `Map`, `Table`, `Plus`, etc.
@@ -55,6 +58,7 @@ Mostly a rework of the core: pattern matching, evaluation, and flow control.
 - `Transpose` works on lists of lists whose elements are lists (it required a matrix of non-lists).
 - `Part` out of range (`[1][2]`) and `Take` or `Drop` past the end of a list or with an invalid specification raised Julia errors; they now warn and are left unevaluated.
 - `(u, v) -> body` defines a function of two arguments (it raised an error when called).
+- `Set(Unevaluated(lhs), v)` assigns to `lhs`, and a `Sequence` in the left-hand side of `Set` is spliced: `g(Apply(Sequence, [1, 2])) = 3` defines `g(1, 2)`.
 - Assigning to a protected head (`f(x_) := (x = 5); f(2a)`) raised an error that aborted evaluation. `Set` now warns and returns the right-hand side, as in Mathematica; so does assigning to a number.
 
 ### New
@@ -62,7 +66,8 @@ Mostly a rework of the core: pattern matching, evaluation, and flow control.
 - `With` is implemented. Before, it evaluated its arguments and assigned them globally.
 - `Sort(list, p)` sorts with an ordering function.
 - `MemberQ`, `FromDigits`, `RealDigits`, `IntegerPart`, `FractionalPart`, `Pick`, `StringMatchQ`.
-- `Unset(x)` (Mathematica's `x =.`) removes the value of `x` and keeps its definitions.
+- `Unset(x)` (Mathematica's `x =.`) removes the value of `x` and keeps its definitions; `Unset(f(args))` removes one definition of `f`.
+- `Reap`, `Sow`, `Outer`.
 - `x |> f` means `f(x)`, like Mathematica's `x // f`.
 - `Cases(expr, pattern, levelspec, n)` returns at most `n` results; `DeleteCases` takes a level specification.
 

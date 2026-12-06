@@ -219,3 +219,15 @@ ClearAll(g, gs, p, n, lst)
 
 ClearAll(f,x,z,u)
 ClearTemporary()
+
+# Reap and Sow
+T Reap(Sow(1)) == [1, [[1]]]
+T Reap((Sow(1, a); Sow(2, b); Sow(3, a); 4)) == [4, [[1, 3], [2]]]
+T Reap((Sow(1, a); Sow(2, b); Sow(3, a); 4), a) == [4, [[1, 3]]]
+T Reap(Reap((Sow(1, a); Sow(2, b); 4), a), _) == [[4, [[1]]], [[2]]]
+T Reap((Sow(1, [a, b]); 0), _, List) == [0, [[a, [1]], [b, [1]]]]
+T Reap(x) == [x, []]
+T Sow(5) == 5
+T Catch(Reap((Sow(1); Throw(2)))) == 2
+T Reap(Sow(7)) == [7, [[7]]]
+ClearAll(a, b, x)

@@ -526,7 +526,51 @@ symage(s::SJSym) = getssym(s).age
 import Base:  ==
 
 # Two rules with the same lhs: the new one replaces the old. `f(1.0)` is not `f(1)`.
-downvalue_lhs_equal(x, y) = litequal(x, y)
+# Left-hand sides that differ only in the names of pattern variables are the same, as in Mma:
+# `f(y_Integer) := ...` replaces `f(x_Integer) := ...`.
+downvalue_lhs_equal(x, y) = litequal(x, y) || litequal(canon_patvars(x), canon_patvars(y))
+
+# Rename the pattern variables in `ex` to `#1`, `#2`, ... in order of first appearance.
+function canon_patvars(ex)
+    names = Dict{Any,Symbol}()
+    _canon_patvars(ex, names)
+end
+_canon_patvars(ex, names) = ex
+function _canon_patvars(ex::Mxpr, names)
+    if mhead(ex) === :Pattern && length(ex) == 2
+        nm = get!(names, ex[1]) do
+            Symbol("#", length(names) + 1)
+        end
+        return mxpr(:Pattern, nm, _canon_patvars(ex[2], names))
+    end
+    mxpr(_canon_patvars(mhead(ex), names), map(a -> _canon_patvars(a, names), margs(ex))...)
+end
+
+"""
+    unset_downvalue(s, lhs)
+
+remove the downvalue of `s` whose lhs is `lhs` (`HoldPattern(f(...))`). Return `true` if
+there was one.
+"""
+function unset_downvalue(s::SJSymbol, lhs)
+    ss = getssym(s)
+    i = findfirst(r -> downvalue_lhs_equal(lhs, r[1]), ss.ldownvalues)
+    if i !== nothing
+        delete_downvalue_def(ss.ldownvalues[i][1])
+        deleteat!(ss.ldownvalues, i)
+        deleteat!(ss.cldownvalues, i)
+        ss.ldvindex = Dict{Any,Int}(LitKey(r[1].root.val) => j for (j, r) in enumerate(ss.cldownvalues))
+        ss.age = increvalage()
+        return true
+    end
+    i = findfirst(r -> downvalue_lhs_equal(lhs, r[1]), ss.downvalues)
+    i === nothing && return false
+    delete_downvalue_def(ss.downvalues[i][1])
+    deleteat!(ss.downvalues, i)
+    deleteat!(ss.cdownvalues, i)
+    ss.age = increvalage()
+    return true
+end
 
 """
     set_downvalue(mx::Mxpr, s::SJSymbol, val)
