@@ -74,7 +74,6 @@ set_attribute(:Table, :HoldAll)
     try
         t = table(expr, sjiter)
     catch e
-        is_flow_exception(e) && rethrow()   # Throw, Break, Continue pass through Table
         symerror("error in Table")
     finally
         if dosaveval

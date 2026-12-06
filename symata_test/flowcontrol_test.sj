@@ -187,6 +187,35 @@ T Head(i) == Symbol
 T Catch(Throw(x) + Throw(y)) == x
 T Catch(Catch(Throw(y), u) + 1) == y
 
+# After a Throw, the remaining arguments are not evaluated.
+ n = 0
+T Catch(f(Throw(1), n = 5)) == 1
+T n == 0
+p := (n += 1)
+T Catch(Throw(a) + p) == a
+T n == 0
+
+# Expressions evaluated while a Throw unwinds are not cached as evaluated.
+g(x_) := If(x == 1, Throw(x), x^2)
+T Catch(Map(g, [2, 1, 3])) == 1
+T Map(g, [2, 3]) == [4, 9]
+T Catch(g(1)) == 1
+T g(2) == 4
+ n = 0
+T Catch(Throw(p)) == 1
+T p == 2
+
+# Matching the tag can evaluate a test.
+T Catch(Catch(Throw(x, 3), _`EvenQ`), _Integer) == x
+T Catch(Catch(Throw(x, 4), _`EvenQ`), _Integer) == x
+# A Throw while evaluating the lhs of Set stores nothing.
+T Catch(gs(Throw(1)) = 3) == 1
+T Length(DownValues(gs)) == 0
+ lst = [1, 2, 3]
+T Catch(lst[Throw(1)] = 5) == 1
+T lst == [1, 2, 3]
+ClearAll(g, gs, p, n, lst)
+
 
 ClearAll(f,x,z,u)
 ClearTemporary()
