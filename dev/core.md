@@ -604,10 +604,23 @@ Depends on C (how the cache treats symbol changes).
 A first, as a cleanup release. Then B, since it fixes visible wrong answers and does not depend on
 the others. Done by 2026-12-06: A, B, C.1, C.2, C.4, C.3, then `With` and integer overflow,
 then D.1 (merged to master, not pushed). Next: D.2 (design question above), which should
-change no behavior. Possible side task: the loop slowdown from C.2 (benchmark log).
+change no behavior. Performance items from the benchmark log wait until after D.2 or E
+(see "Deferred performance work").
 E last. (C.3 was first in the earlier plan because C.4 unwraps `Return` where a user rule
 fires; that place exists already and C.3 only moves the builtin around it.) No release is planned for C.3 and C.4; each is tested and merged to master
 with `--no-ff`, so that it can be reverted as a unit.
+
+### Deferred performance work
+
+Found in the benchmark log (2026-12-06). None of these depends on the design of D or E,
+so they wait; numbers measured now would shift after D.2 and E.
+- Flat grouping in `match_orderless` (match.jl) builds a new `Times` for each subset and tries
+  it against a pattern with another literal head, which cannot match. Skip that case. Do it
+  together with the known bug "Flat, Orderless rule does not match a subset of arguments",
+  which changes the same function and what `ReplaceAll(prods, a * f(x_) => x)` measures.
+- `Map(Function(x, x^2), ...)` is 10-25% slower than at A since the new matcher. Look after E,
+  which changes how `Function` localizes its variables.
+- Plain loops 5-10% slower than at C.1, from C.2. Look after D.2.
 
 ### Other known problems
 
