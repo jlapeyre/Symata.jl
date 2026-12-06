@@ -14,6 +14,19 @@
 
 sameq(x,y) = x === y
 
+# Expressions are mutable, so `===` is identity. Compare them structurally.
+function sameq(x::Mxpr, y::Mxpr)
+    sameq(mhead(x), mhead(y)) || return false
+    a, b = margs(x), margs(y)
+    length(a) == length(b) || return false
+    @inbounds for i in eachindex(a)
+        sameq(a[i], b[i]) || return false
+    end
+    return true
+end
+# Numbers that are not bits types (BigInt inside Rational or Complex, etc.)
+sameq(x::Number, y::Number) = typeof(x) === typeof(y) && x == y
+
 sameq(x::BigInt,y::BigInt) = (x == y)
 sameq(x::BigFloat,y::BigFloat) = (x == y)
 sameq(x::String,y::String) = (x == y)

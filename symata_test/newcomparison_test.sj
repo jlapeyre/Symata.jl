@@ -184,3 +184,14 @@ T (a + b != Undefined) === Undefined
 
 ClearAll(f,x)
 Apply(ClearAll,UserSyms())
+
+# SameQ compares expressions structurally (was identity: SameQ(f(x), f(x)) was False)
+T SameQ([], [])
+T SameQ(f(x), f(x))
+T f(x) === f(x)
+T ! SameQ(f(x), f(y))
+T ! SameQ(f(1), f(1.0))
+T UnsameQ([a], [b])
+T ! UnsameQ([a], [a])
+T SameQ(BI(1)/3, BI(1)/3)
+ClearAll(f, x, y, a, b)

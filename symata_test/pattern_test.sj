@@ -758,3 +758,12 @@ T MatchQ(1, 1.0) == False
 T MatchQ(BI(2), 2)
 T MatchQ(f(1, 1.0), f(1, x_Real))
 T ReplaceAll([1, 1.0, BI(1)], 1 => a) == [a, 1.0, a]
+
+# Cases with RuleDelayed (gave [])
+T Cases([1, a, 3], x_Integer :> g(x)) == [g(1), g(3)]
+T Cases([[1], [2, x]], x_Integer :> g(x), 2) == [g(1), g(2)]
+# FreeQ looks at heads
+T ! FreeQ([a, h(1)], h)
+T FreeQ([a, b], h)
+T ! FreeQ(f(x), f)
+ClearAll(a, b, f, g, h, x)
