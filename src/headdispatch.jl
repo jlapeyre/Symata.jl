@@ -76,7 +76,7 @@ const HEAD_DISPATCHED = Set{String}([
     "_sjtopy", "_surd", "_upset_one", "coefficient", "coefficient_free1", "do_Abs",
     "do_BinarySearch", "do_Cases", "do_Collect", "do_Compile", "do_ComposeList", "do_Conjugate",
     "do_ConstantArray", "do_Counts", "do_DateList", "do_Dot", "do_Element", "do_Extract",
-    "do_Factorial", "do_Flatten", "do_FromCharacterCode", "do_FromDigits", "do_Block", "do_GenHead", "do_Help", "do_HypergeometricPFQ",
+    "do_Factorial", "do_Flatten", "do_FromCharacterCode", "do_FromDigits", "do_Block", "do_Subsets", "do_Tally", "do_Det", "do_GenHead", "do_Help", "do_HypergeometricPFQ",
     "do_IntegerPartitions", "do_ListQ", "do_Log", "do_Map", "do_Mean", "do_MeijerG",
     "do_Module", "do_NIntegrate", "do_Norm", "do_Not", "do_Numerator", "do_PermutationQ",
     "do_Power", "do_Random", "do_RandomInteger", "do_ReleaseHold", "do_ReplacePart", "do_Replace", "do_ReplaceAll",

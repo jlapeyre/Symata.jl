@@ -112,35 +112,21 @@ function replace_ptob(ex, r::Mxpr)
     res === NOMATCH ? (false,ex) : (true,res)
 end
 
-mutable struct ReplaceData
-    rule
-end
+# With level spec. Bottom-up, as in Mma: the parts of an expression are replaced before the
+# expression itself, and the result of a replacement is not searched again.
+@headdispatch replace(levelspec::LevelSpec, ex, r::Rules) = (true, deepunsetfixed!(replace_levels(ex, [compile_rule(r)], levelspec, 0)))
 
-# With level spec
-@headdispatch function replace(levelspec::LevelSpec, ex, r::Rules)
-    r = compile_rule(r)
-    data = ReplaceData(r)
-    action = LevelAction(data,
-                         function (data, expr)
-                             action.levelind == 0 && return
-                             res = match_and_replace(expr,data.rule)
-                             if res !== NOMATCH
-                               action.parent[action.subind] = res
-                             else
-                               nothing
-                             end
-                         end)
-    exnew = deepcopy(ex)  # This is expensive. We need something more efficient.
-    if has_level_zero(levelspec)  # Do level zero separately
-        res = match_and_replace(exnew, r)
-        if res !== NOMATCH
-            exnew = res
+function replace_levels(ex, rules, spec, l)
+    if isa(ex, Mxpr)
+        ex = mxpra(mhead(ex), mapmargs(a -> replace_levels(a, rules, spec, l + 1), margs(ex)))
+    end
+    if l == 0 ? has_level_zero(spec) : inlevel(spec, l)
+        for r in rules
+            res = match_and_replace(ex, r)
+            res !== NOMATCH && return res
         end
     end
-    traverse_levels!(action,levelspec,exnew)
-    # FIXME: We always report success, i.e. there was a replacement, even if there was not.
-    # But, we don't need this yet.
-    (true, deepunsetfixed(exnew))
+    ex
 end
 
 #### ReplaceAll

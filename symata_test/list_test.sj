@@ -482,3 +482,62 @@ T Pick([a, b, c], [True, False, True]) == [a, c]
 T Pick([a, b, c], [1, 2, 3], _`OddQ`) == [a, c]
 T Head(Pick([a, b], [True])) == Pick
 ClearAll(a, b, c)
+
+# Append, Prepend, AppendTo, PrependTo
+ClearAll(q, r, f, a, b, c, g)
+T Append([], 1) == [1]
+T Append(f(a), b) == f(a, b)
+T Prepend([1], 0) == [0, 1]
+q = [0]
+T AppendTo(q, 1) == [0, 1]
+T PrependTo(q, -1) == [-1, 0, 1]
+T q == [-1, 0, 1]
+T Module([r = []], (Map(x -> AppendTo(r, x^2), [1, 2]); r)) == [1, 4]
+# Subsets
+T Subsets([a, b, c]) == [[], [a], [b], [c], [a, b], [a, c], [b, c], [a, b, c]]
+T Subsets([a, b, c], 1) == [[], [a], [b], [c]]
+T Subsets([a, b, c], [2]) == [[a, b], [a, c], [b, c]]
+T Subsets([a, b, c], [2, 3]) == [[a, b], [a, c], [b, c], [a, b, c]]
+# Map on an atom; Map at a level evaluates the results
+T Map(f, a) == a
+T Map(Sort, [[[3, 1], [2, 1]]], [2]) == [[[1, 3], [1, 2]]]
+# MapAt
+T MapAt(f, [a, b, c], -1) == [a, b, f(c)]
+T MapAt(f, [a, b, c], [[1], [3]]) == [f(a), b, f(c)]
+T MapAt(g, Range(5), [[1], [2], [4], [2], [4], [4]]) == [g(1), g(g(2)), 3, g(g(g(4))), 5]
+T MapAt(f, [[1, 2], 3], [[1], [1, 2]]) == [f([1, f(2)]), 3]
+T MapAt(f, [2])([a, b]) == [a, f(b)]
+T Head(MapAt(f, [a, b], [2, 3])) == MapAt
+ClearAll(q, r, f, a, b, c, g)
+
+# MapIndexed, MapAll, Scan, Tally, Dispatch
+ClearAll(f, g, a, b, s, c, x)
+T MapIndexed(f, [a, b]) == [f(a, [1]), f(b, [2])]
+T MapIndexed((u, p) -> p, [[0, 0], [0, 0]], [2]) == [[[1, 1], [1, 2]], [[2, 1], [2, 2]]]
+T MapIndexed(f, a) == a
+T MapAll(f, [[1, 2], 3]) == f([f([f(1), f(2)]), f(3)])
+T Scan(x -> x^2, Range(3)) == Null
+s = 0
+Scan(x -> (s += x), Range(4))
+T s == 10
+T Module([t = 0], Scan(x -> If(x <= 3, t += x, Return(t)), Range(10))) == 6
+s = []
+Scan(x -> AppendTo(s, x), [[1, 2], 3], Infinity)
+T s == [1, 2, [1, 2], 3]
+T Tally([a, b, a, 1, 1.0]) == [[a, 2], [b, 1], [1, 1], [1.0, 1]]
+T ([1, 2] ./ Dispatch([1 => a])) == [a, 2]
+# Replace at levels works bottom-up
+T Replace([[[], a], b], [x_, y_] => [x, y^2], [0, Infinity]) == [[[], a^2], b^2]
+T Replace(a, [b => 1, a => 2]) == 2
+# Assignment operators on parts
+c = [0, 0]
+c[2] += 1
+T c == [0, 1]
+T Increment(c[1]) == 0
+T c == [1, 1]
+c[1] *= 5
+T c == [5, 1]
+# Det
+T Det([[1, 2], [3, 4]]) == -2
+T Det([[x^2, x^3, x^4], [x^3, x^4, x^5], [x^4, x^5, x^6]]) == 0
+ClearAll(f, g, a, b, s, c, x)

@@ -474,6 +474,22 @@ end
     result
 end
 
+# A list of rules: the first that matches applies
+@doap function Replace(expr, rs::Mxpr{:List})
+    all(x -> is_Mxpr(x, :Rule) || is_Mxpr(x, :RuleDelayed), margs(rs)) || return mx
+    for r in margs(rs)
+        res = match_and_replace(expr, compile_rule(r))
+        res !== NOMATCH && return res
+    end
+    expr
+end
+
+@doap function Replace(expr, rs::Mxpr{:List}, inlevelspec)
+    all(x -> is_Mxpr(x, :Rule) || is_Mxpr(x, :RuleDelayed), margs(rs)) || return mx
+    spec = make_level_specification(expr, inlevelspec)
+    deepunsetfixed!(replace_levels(expr, map(compile_rule, margs(rs)), spec, 0))
+end
+
 @curry_second Replace
 
 #### ReplaceAll

@@ -255,10 +255,198 @@ end
     if has_level_zero(levelspec)
         ex = mxpr(f,ex)
     end
-    ex
+    # The copied parts are marked evaluated; the new f(...) inside them must be evaluated.
+    deepunsetfixed!(ex)
 end
 
+# An atom has no parts: Map(f, a) is a
+@doap Map(f, x) = x
+
 @curry_first Map
+
+### MapAt
+
+@mkapprule MapAt :nargs => 2:3  """
+    MapAt(f, expr, n)
+
+apply `f` to the part at position `n` in `expr`. Negative `n` counts from the end.
+
+    MapAt(f, expr, [i, j, ...])
+
+apply `f` to the part at position `[i, j, ...]`.
+
+    MapAt(f, expr, [[i, j, ...], [k, l, ...], ...])
+
+apply `f` to the parts at several positions, as returned by `Position`. If a position occurs
+more than once, `f` is applied that many times.
+
+    MapAt(f, positions)
+
+an operator that applies `f` at `positions`.
+"""
+
+@doap function MapAt(f, expr::Mxpr, spec)
+    posns = mapat_positions(spec)
+    posns === nothing && return mx
+    # Deeper positions first, so that applying `f` does not move the parts still to be done.
+    sort!(posns, by = length, rev = true, alg = Base.Sort.DEFAULT_STABLE)
+    res = expr
+    for p in posns
+        r = mapat1(f, res, p, 1)
+        if r === NOMATCH
+            @symwarn("MapAt: part $(wrapout(MListA(collect(Any, p)))) of $(wrapout(expr)) does not exist")
+            return mx
+        end
+        res = r
+    end
+    res
+end
+
+function mapat_positions(spec)
+    isa(spec, Integer) && return [[spec]]
+    is_Mxpr(spec, :List) || return nothing
+    all(x -> isa(x, Integer), margs(spec)) && return [collect(Int, margs(spec))]
+    all(p -> is_Mxpr(p, :List) && all(x -> isa(x, Integer), margs(p)), margs(spec)) || return nothing
+    [collect(Int, margs(p)) for p in margs(spec)]
+end
+
+# `ex` with `f` applied to the part at `p[k:end]`, or NOMATCH if there is no such part.
+function mapat1(f, ex, p, k)
+    k > length(p) && return mxpr(f, ex)
+    isa(ex, Mxpr) || return NOMATCH
+    n = length(ex)
+    i = p[k] < 0 ? n + 1 + p[k] : p[k]
+    if i == 0
+        h = mapat1(f, mhead(ex), p, k + 1)
+        return h === NOMATCH ? h : mxpra(h, copy(margs(ex)))
+    end
+    1 <= i <= n || return NOMATCH
+    a = mapat1(f, ex[i], p, k + 1)
+    a === NOMATCH && return a
+    args = copy(margs(ex))
+    args[i] = a
+    mxpra(mhead(ex), args)
+end
+
+@curry_split MapAt
+
+# Levels for MapIndexed, MapAll and Scan; level 0 is the whole expression.
+inlevel0(spec, l) = l == 0 ? has_level_zero(spec) : inlevel(spec, l)
+
+### MapIndexed
+
+@mkapprule MapIndexed :nargs => 2:3  """
+    MapIndexed(f, expr)
+
+apply `f` to each element of `expr`, giving the position of the element as the second
+argument: `f(e, [i])`.
+
+    MapIndexed(f, expr, levelspec)
+
+apply `f` to the parts at the levels in `levelspec`, as `f(part, [i, j, ...])`.
+"""
+@doap MapIndexed(f, expr::Mxpr) = mapindexed(f, expr, LevelSpecAtDepth(1))
+@doap MapIndexed(f, expr::Mxpr, spec) = mapindexed(f, expr, make_level_specification(expr, spec))
+@doap MapIndexed(f, x) = x
+
+function mapindexed(f, ex, spec, pos = Int[])
+    if isa(ex, Mxpr)
+        args = newargs(length(ex))
+        for (i, a) in enumerate(margs(ex))
+            args[i] = mapindexed(f, a, spec, [pos; i])
+        end
+        ex = mxpra(mhead(ex), args)
+    end
+    inlevel0(spec, length(pos)) ? mxpr(f, ex, MListA(collect(Any, pos))) : ex
+end
+
+### MapAll
+
+@mkapprule MapAll :nargs => 2  """
+    MapAll(f, expr)
+
+apply `f` to every part of `expr`, and to `expr`, innermost parts first. The same as
+`Map(f, expr, [0, Infinity])`.
+"""
+@doap MapAll(f, expr) = mapall(f, expr)
+mapall(f, ex) = mxpr(f, isa(ex, Mxpr) ? mxpra(mhead(ex), mapmargs(a -> mapall(f, a), margs(ex))) : ex)
+
+### Scan
+
+@mkapprule Scan :nargs => 2:3  """
+    Scan(f, expr)
+
+evaluate `f(e)` for each element `e` of `expr`, for its side effects, and return `Null`.
+`Return(x)` in `f` stops the scan, which returns `x`.
+
+    Scan(f, expr, levelspec)
+
+evaluate `f` on the parts at the levels in `levelspec`, innermost parts first.
+"""
+@doap Scan(f, expr::Mxpr) = scan(f, expr, LevelSpecAtDepth(1))
+@doap Scan(f, expr::Mxpr, spec) = scan(f, expr, make_level_specification(expr, spec))
+@doap Scan(f, x) = Null
+
+struct ScanStop
+    val::Any
+end
+
+function scan(f, expr, spec)
+    r = _scan(f, expr, spec, 0)
+    isa(r, ScanStop) ? r.val : Null
+end
+
+function _scan(f, ex, spec, l)
+    if isa(ex, Mxpr)
+        for a in margs(ex)
+            r = _scan(f, a, spec, l + 1)
+            r === nothing || return r
+        end
+    end
+    inlevel0(spec, l) || return nothing
+    FUNCTION_RETURNED[] = false
+    r = doeval(mxpr(f, ex))
+    is_unwinding() && return ScanStop(r)
+    FUNCTION_RETURNED[] && return ScanStop(r)
+    is_Mxpr(r, :Return) && return ScanStop(length(r) == 0 ? Null : r[1])
+    nothing
+end
+
+### Tally
+
+@mkapprule Tally :nargs => 1  """
+    Tally(list)
+
+a list of `[e, n]`, where `n` is the number of times `e` occurs in `list`, in the order of
+first occurrence. Elements are compared with `SameQ`.
+"""
+@doap function Tally(lst::Mxpr{:List})
+    elts = Any[]
+    counts = Int[]
+    index = Dict{Any,Int}()
+    for x in margs(lst)
+        k = LitKey(x)
+        i = get(index, k, 0)
+        if i == 0
+            push!(elts, x)
+            push!(counts, 1)
+            index[k] = length(elts)
+        else
+            counts[i] += 1
+        end
+    end
+    MListA(Any[MList(e, c) for (e, c) in zip(elts, counts)])
+end
+
+### Dispatch
+
+@mkapprule Dispatch :nargs => 1  """
+    Dispatch(rules)
+
+the list of rules `rules`. Mma uses `Dispatch` to make applying many rules fast; Symata
+returns the rules unchanged.
+"""
+@doap Dispatch(rules) = rules
 
 ### ToExpression
 

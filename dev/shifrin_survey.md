@@ -13,7 +13,7 @@ same; when a rule's right-hand side must not be evaluated early, the book means 
 ## Done
 
 Ch. IV, pp. 121-210 (4.2.8-4.12): the rest of the chapter is about options and is not
-runnable code.
+runnable code. Ch. V, pp. 214-248 (5.1-5.2.7.3.2), in `shifrin_ch5.sj`.
 
 Fixed (branch `fix-sameq-mod`, merged 2026-12-06):
 - `SameQ(f(x), f(x))` and `SameQ([], [])` were `False` (identity, not structure). Since 2016.
@@ -55,6 +55,11 @@ rule and ignored its attributes (p. 203-204); `Function(body)` with slots (Mma's
 variable of an outer `Function` in the head of an inner application was not replaced (p. 204);
 rules whose rhs is `False` never applied (p. 209); `Options`, `SetOptions`, `OptionQ` (p. 207-210).
 
+Fixed or added (branch `shifrin-map`, Ch. V pp. 214-248): `Append`, `Prepend`, `AppendTo`,
+`PrependTo` did not exist (p. 220); `Subsets` (p. 218); `Map` on an atom and at levels; `MapAt` in
+Julia (bad position, repeated positions, p. 227-230); `MapAll`, `Scan`, `MapIndexed`, `Tally`,
+`Det`, `Dispatch` (p. 232-243); `Replace` at levels bottom-up (p. 235); `c[i] += 1` (p. 242).
+
 Missing features:
 - `Unequal` of lists: `[4] != []` stays unevaluated; Mma gives `True` (p. 126).
 
@@ -72,6 +77,12 @@ Missing features:
   local variable shadows `a`. Symata prints 10 in both cases. Stage E (p. 192-194).
 
 Differences from Mathematica:
+- `Sqrt(385)` is shown as `5^(1/2)*7^(1/2)*11^(1/2)`: square roots of integers are split
+  into prime factors (p. 245).
+- `Return(x)` in a pure function returns `x` from the function (stage C.4); in Mma it returns
+  from the enclosing `Scan`, `Do`, etc. `Scan` stops when the function it applies returns,
+  so the book's examples work (p. 236).
+- Mma's `x++` inside a list or call is not valid Julia syntax: write `Increment(x)`.
 - Reaching the iteration limit (4096, not settable; Mma's `$IterationLimit`) unwinds the whole
   top-level evaluation: `r = f(x)` with `f(x_) := g(x); g(x_) := f(x)` returns `Hold(g(x))`
   and does not assign `r`. In Mma only that subexpression becomes `Hold(...)` (p. 156).
@@ -86,4 +97,4 @@ Differences from Mathematica:
 
 ## Next
 
-Ch. V (p. 214), functional programming.
+Ch. V from 5.2.7.3.3 (p. 248): Apply on words, then Thread, MapThread, Nest, Fold, ...

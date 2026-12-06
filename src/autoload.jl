@@ -36,5 +36,5 @@ end
 
 addtriggers(:Accumulate, :Array, :ArrayDepth, :Divide, :ExpToTrig, :ExpandCos,
             :ExpandSin, :ExpandSinCos, :FixedPoint, :FlattenAt, :ListConvolve,
-            :ListCorrelate, :MapAt, :NestWhile, :NestWhileList, :NextPrime,
+            :ListCorrelate, :NestWhile, :NestWhileList, :NextPrime,
             :Normal, :Operate, :Subdivide, :TakeDrop, :TensorRank, :Through)
