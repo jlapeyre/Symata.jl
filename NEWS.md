@@ -90,6 +90,7 @@ Mostly a rework of the core: pattern matching, evaluation, and flow control.
 - `Plus` and `Times` with fewer than two arguments are printed in full: `Hold(Plus(x))` was shown as `Hold(x)`.
 - Negative levels follow Mathematica: level `-n` is the set of parts whose depth is `n`, so `Level(f(a, g(b)), [-1])` is `[a, b]`. Before, `-n` was counted from the depth of the whole expression (that gave `[b]`). This affects every function that takes a level specification.
 - `Level`, `Cases`, and `Count` give the parts of an expression before the expression itself, as in Mathematica: `Level(f(g(a), b), Infinity)` is `[a, g(a), b]` (was `[g(a), a, b]`). `Level`, `Cases`, `Count`, and `MemberQ` include level 0 when the specification does, and accept `All`.
+- `Sqrt(0)` and `0^(1/3)` stayed unevaluated (`0^(1/2)`); they are `0`. `0^(-1/2)` is `ComplexInfinity`.
 
 ### New
 
