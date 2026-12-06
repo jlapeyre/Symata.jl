@@ -59,6 +59,53 @@ return string `s` with characters in reverse order.
 
 @doap StringReverse(s::String) = reverse(s)
 
+### StringTake, StringDrop
+
+@sjdoc StringTake """
+    StringTake(s, n)
+
+the first `n` characters of `s`; the last `-n` if `n` is negative.
+`StringTake(s, [n])` gives the `n`th character, and `StringTake(s, [m, n])` the characters `m` through `n`.
+"""
+
+@sjdoc StringDrop """
+    StringDrop(s, n)
+
+`s` without the characters that `StringTake(s, n)` gives. The forms of `n` are the same.
+"""
+
+@mkapprule StringTake :nargs => 2
+@mkapprule StringDrop :nargs => 2
+
+# The range of character indices that spec `n` gives in a string of `len` characters, or nothing.
+function string_range(n, len)
+    pos(i) = i < 0 ? len + i + 1 : i
+    if isa(n, Integer)
+        r = n >= 0 ? (1:n) : (len + n + 1:len)
+    elseif is_Mxpr(n, :List) && length(n) == 1 && isa(n[1], Integer)
+        r = pos(n[1]):pos(n[1])
+    elseif is_Mxpr(n, :List) && length(n) == 2 && all(x -> isa(x, Integer), margs(n))
+        r = pos(n[1]):pos(n[2])
+    else
+        return nothing
+    end
+    (isempty(r) || (first(r) >= 1 && last(r) <= len)) ? r : nothing
+end
+
+@doap function StringTake(s::String, n)
+    c = collect(s)
+    r = string_range(n, length(c))
+    r === nothing && (@symwarn("StringTake: cannot take $(wrapout(n)) from a string of length $(length(c))"); return mx)
+    String(c[r])
+end
+
+@doap function StringDrop(s::String, n)
+    c = collect(s)
+    r = string_range(n, length(c))
+    r === nothing && (@symwarn("StringDrop: cannot drop $(wrapout(n)) from a string of length $(length(c))"); return mx)
+    String(deleteat!(c, r))
+end
+
 ### ToUpperCase
 
 @mkapprule ToUpperCase :nargs => 1

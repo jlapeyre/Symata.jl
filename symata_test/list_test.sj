@@ -602,3 +602,13 @@ T And(True, Sequence(True, False)) == False
 T Or(False, Sequence(False, True))
 T And(x, Sequence(True, a)) == And(x, a)
 ClearAll(f, g, a, b, c, d, x)
+
+# StringTake, StringDrop
+T StringTake("abcde", 2) == "ab"
+T StringTake("abcdé", -2) == "dé"
+T StringTake("abcde", [2]) == "b"
+T StringTake("abcde", [2, -2]) == "bcd"
+T StringDrop("abcde", 2) == "cde"
+T StringDrop("abcde", -2) == "abc"
+T StringDrop("abcde", [2]) == "acde"
+T Head(StringTake("abc", 5)) == StringTake
