@@ -63,6 +63,10 @@ Mostly a rework of the core: pattern matching, evaluation, and flow control.
 - `Cases` with a `RuleDelayed` (`:>`) returned `[]`.
 - `FreeQ` looks at heads, as in Mathematica: `FreeQ(h(1), h)` is `False`.
 - `Union`, `Intersection`, and `Complement` sort their result.
+- `Map(f, a)` of an atom gives `a`; `Map(f, expr, levelspec)` left the new `f(...)` unevaluated.
+- `MapAt` with a part that does not exist warns (was a Julia error); a repeated position applies `f` repeatedly.
+- `Replace(expr, rules, levelspec)` works bottom-up, as in Mathematica: it skipped parts. `Replace` takes a list of rules.
+- `c[2] += 1`, `c[1] *= 5`, `Increment(c[1])` and `Decrement(c[1])` did nothing.
 - `Transpose` works on lists of lists whose elements are lists (it required a matrix of non-lists).
 - `Part` out of range (`[1][2]`) and `Take` or `Drop` past the end of a list or with an invalid specification raised Julia errors; they now warn and are left unevaluated.
 - `(u, v) -> body` defines a function of two arguments (it raised an error when called).
@@ -81,6 +85,7 @@ Mostly a rework of the core: pattern matching, evaluation, and flow control.
 - `Cases(expr, pattern, levelspec, n)` returns at most `n` results; `DeleteCases` takes a level specification.
 - `Function(params, body, attrs)`: a pure function with attributes, such as `HoldFirst` or `Listable`.
 - `Function(body)` with `Slot(n)` and `SlotSequence(n)` (Mathematica's `#n` and `##n`); with no slots, a constant function (`body &`).
+- `Append`, `Prepend`, `AppendTo`, `PrependTo`, `Subsets`, `MapIndexed`, `MapAll`, `Scan`, `Tally`, `Det`, `Dispatch` (returns its rules).
 - `Options`, `SetOptions`, `OptionQ`. `ClearAll(f)` removes the options of `f`.
 - `Attributes(f) = [a, b]` sets the attributes of `f`. `SetAttributes` and `ClearAttributes` accept lists of symbols and of attributes.
 
