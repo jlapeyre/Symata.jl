@@ -29,3 +29,8 @@ end
     @test t.total > 0
     @test t.pass == t.total
 end
+
+# Integration tests (longer examples) run only on request.
+if get(ENV, "SYMATA_INTEGRATION", "") == "1"
+    include("integration.jl")
+end
