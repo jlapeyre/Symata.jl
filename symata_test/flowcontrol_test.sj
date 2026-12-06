@@ -115,6 +115,45 @@ T n == 6
 T Head(i) == Symbol
 
 ClearAll(n,i,m)
+
+# Break and Continue in a function called from a loop act on the loop.
+g(x_) := (If(x > 2, Break()); x)
+ n = 0
+T Do(n += g(i), [i, 10]) == Null
+T n == 3
+g(x_) := (If(OddQ(x), Continue()); x)
+ n = 0
+T Do(n += g(i), [i, 10]) == Null
+T n == 30
+
+# Continue in Do over a symbolic range still advances the iterator.
+ n = 0
+T Do((If(i == a + 1, Continue()); n += i), [i, a, a + 3]) == Null
+T n == 3a + 5
+
+# Return returns from the function whose rule fired.
+g(x_) := (If(x > 0, Return(1)); -1)
+T g(3) == 1
+T g(-3) == -1
+g(x_) := (Return(x + 1); 0)
+T g(1) == 2
+g(x_) := For(i = 1, i < 10, i += 1, If(i > x, Return(i)))
+T g(3) == 4
+g(x_) := h(x)
+h(x_) := Return(x)
+T g(5) == 5
+g(x_) := (Do(If(i > x, Return(i)), [i, 10]); 99)
+T g(3) == 99
+T Function(x, (Return(x); 0))(7) == 7
+T Map(x -> (If(x > 1, Return(0)); x), [1, 2, 3]) == [1, 0, 0]
+
+# A chain of more than 10 rule applications
+ClearAll(g, h)
+g(0) = 0
+g(n_) := g(n - 1)
+T g(3000) == 0
+
+ClearAll(n,i,m,g,h,a)
 ClearTemporary()
 
 #### Throw, Catch
@@ -123,9 +162,7 @@ T Catch(a) == a
 T Catch(Throw(a)) == a
 T Catch(Do( Throw(z), [i,10])) == z
 T Catch(For(i=1, i<20, i += 1, If(i>3, Throw(i)))) == 4
-T For(i=1, i<20, i += 1, If(i>3, Throw(i))) == Throw(4)
 T Catch((a;b;Throw(c);d)) == c
-T (a;b;Throw(c);d) == Throw(c)
 
 ClearAll(a,b,c,z,f,i)
 
@@ -138,6 +175,17 @@ T Catch(NestList(f,4,5)) == z
 
 T Catch(Throw(x,u),u) == x
 T Catch(Catch(Throw(x,u)),u) == x
+T Catch(Catch(Throw(x,u),v),u) == x
+T Catch(Throw(x,g(1)),g(_)) == x
+
+# A Throw anywhere in the evaluation is caught, not only directly in the body of Catch.
+T Catch(Map(x -> If(x == 2, Throw(x), x), [1,2,3])) == 2
+T Catch(Table(If(i == 2, Throw(i), i), [i, 5])) == 2
+T Catch(Plus(Throw(3), 4)) == 3
+T Catch(Sum(If(i == 2, Throw(i), i), [i, 1, 5])) == 2
+T Head(i) == Symbol
+T Catch(Throw(x) + Throw(y)) == x
+T Catch(Catch(Throw(y), u) + 1) == y
 
 
 ClearAll(f,x,z,u)

@@ -71,10 +71,11 @@ set_attribute(:Table, :HoldAll)
         saveval = symval(it[1])
     end
     local t = NullMxpr
-    try          # at the moment it doesn't matter much because we can't interrupt anyway..., could be errors though
+    try
         t = table(expr, sjiter)
-    catch
-        symerror("error in Table")  # or interrupt
+    catch e
+        is_flow_exception(e) && rethrow()   # Throw, Break, Continue pass through Table
+        symerror("error in Table")
     finally
         if dosaveval
             setsymval(it[1], saveval)

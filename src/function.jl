@@ -23,10 +23,12 @@ function do_GenHead(mx, f0::Mxpr{:Function})
     dogenhead(f0[1], f0[2], mx)
 end
 
+# Return(x) in the body returns x from the function.
 function dogenhead(var0,body, mx)
     (var,f) = localize_variable(var0,body)
     setsymval(var,mx[1])
-    doeval(f)
+    res = doeval(f)
+    return is_Mxpr(res, :Return) ? unwrap_return(res) : res
 end
 
 function dogenhead(vars0::ListT, body, mx)
@@ -34,5 +36,6 @@ function dogenhead(vars0::ListT, body, mx)
     for (var,arg) in zip(vars,margs(mx))
         setsymval(var,arg)
     end
-    doeval(f)
+    res = doeval(f)
+    return is_Mxpr(res, :Return) ? unwrap_return(res) : res
 end

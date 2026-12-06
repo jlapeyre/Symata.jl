@@ -4,20 +4,25 @@
 # Block is automatically used to localize values of iterators in iteration constructs such as Do, Sum, and Table
 # Hmmm. looks like I noted this a long time ago in the doc for Do.
 
-# FIXME. We need to delete local variables before breaking or returning.
-macro checkbreak(arg)
-    return esc(:( begin
-      if is_throw()
-        return($arg)
-    end
-    if is_break()
-        clear_break()
-        break
-    end end))
-end
+# Break() and Continue() throw BREAK and CONTINUE (exceptions.jl). A loop evaluates its body with
+# loopeval, which returns BREAK or CONTINUE if the body threw one. The handling is dynamic, as
+# in Mma: a Break() in a function called from the body of a loop exits the loop.
+"""
+    loopeval(body)
 
-macro unsetbreak()
-   esc(:(clear_break()))
+evaluate the body of a loop. Return `BREAK` or `CONTINUE` if the evaluation threw it.
+"""
+function loopeval(body)
+    depth = get_meval_count()
+    try
+        return doeval(body)
+    catch e
+        if e === BREAK || e === CONTINUE
+            set_meval_count(depth)
+            return e
+        end
+        rethrow()
+    end
 end
 
 # Get Return(x), we return Return(x), rather than x.
@@ -27,26 +32,17 @@ end
 
 # Get Return(x), we return x, or Null
 macro checkreturn(mx)
-    esc(:(is_Mxpr($mx, :Return) && return length($mx) == 0 ? Null : $mx[1]))
+    esc(:(is_Mxpr($mx, :Return) && return unwrap_return($mx)))
 end
 
-macro checkthrowcontinue(mx)
-    esc(:(is_Mxpr($mx, :Continue) && return $mx))
-end
+"""
+    unwrap_return(mx)
 
-# Probably need to check for
-macro checkcontinue(mx, incr)
-    esc(:( if is_Mxpr($mx, :Continue) begin
-           doeval(incr)
-           continue
-           end
-           end
-           ))
-end
-
-macro checkcontinue0(mx)
-    esc( :( if is_Mxpr($mx, :Continue) continue end ))
-end
+return `x` for `Return(x)` and `Null` for `Return()`. `Return` is a value, not an exception:
+it is unwrapped where a user rule's result is evaluated (`infseval`), at `Function` application,
+at the end of a `Module`, and in `Do`. `For`, `While` and `CompoundExpression` return it as is.
+"""
+unwrap_return(mx::Mxpr) = length(mx) == 0 ? Null : mx[1]
 
 # NOTE. See comment at top. We should use dynamic scoping here.
 # Localize variables.
@@ -87,26 +83,20 @@ Using `Increment(i)` is currently much faster than `i = i + 1` (but what about `
 # Note using 10^3 is much slower. Mma3.0 also is slower with 10^3
 
 function do_For(mx::Mxpr{:For}, start, test, incr)
-    @unsetbreak
     doeval(start)
-    while
-        (res = doeval(test))
-        @checkbreak res
-        res = doeval(incr)
-        @checkbreak res
+    while doeval(test) == true
+        res = loopeval(incr)
+        res === BREAK && break
     end
     return Null
 end
 
 function do_For(mx::Mxpr{:For}, start, test, incr, body)
-    @unsetbreak
     doeval(start)
-    while (res = doeval(test))
-        @checkbreak res
-        res = doeval(body)
-        @checkbreak res
+    while doeval(test) == true
+        res = loopeval(body)
+        res === BREAK && break
         @checkthrowreturn(res)
-        @checkcontinue(res, incr)
         doeval(incr)
     end
     return Null
@@ -154,20 +144,20 @@ evaluates `test` then `body` in a loop until `test` does not return `True`.
 
 # TODO: Check for return and continue here too
 function do_While(mx::Mxpr{:While}, test)
-    @unsetbreak
-    while (res = doeval(test)) == true
-        @checkbreak res
+    while true
+        res = loopeval(test)
+        res === BREAK && break
+        res === CONTINUE && continue
+        res == true || break
     end
     return Null
 end
 
 function do_While(mx::Mxpr{:While}, test, body)
-    @unsetbreak
     while doeval(test) == true
-        res = doeval(body)
-        @checkbreak res
+        res = loopeval(body)
+        res === BREAK && break
         @checkthrowreturn(res)
-        @checkcontinue0(res)
     end
     return Null
 end
@@ -182,10 +172,7 @@ exit the nearest enclosing `For`, `While`, or `Do` loop.
 
 @mkapprule Break
 
-function do_Break(mx::Mxpr{:Break})
-    set_break()
-    return Null
-end
+do_Break(mx::Mxpr{:Break}) = throw(BREAK)
 
 #### Return
 
@@ -198,8 +185,10 @@ return `x` from the nearest enclosing block.
 
 return `Null`.
 
-Calling `Return(x)` from within `For`, `While`, `CompoundExpression` returns `Return(x)`.
-Calling `Return(x)` from within `Do` and `Module` returns `x`.
+`Return(x)` in the body of a function defined by a rule (`f(x_) := ...`), a `Function`, or a
+`Module` returns `x` from it. `Return(x)` in `Do` returns `x` from the `Do`. `For`, `While` and
+`CompoundExpression` stop and return `Return(x)`, which passes it to the enclosing construct.
+`Return` inside `Map`, `Table` or another builtin does not exit an enclosing function.
 """
 
 ### Continue
@@ -210,6 +199,10 @@ Calling `Return(x)` from within `Do` and `Module` returns `x`.
 begin the next iteration of the enclosing loop without evaluating any remaining
 expressions in the body.
 """
+
+@mkapprule Continue
+
+do_Continue(mx::Mxpr{:Continue}) = throw(CONTINUE)
 
 ### Do
 
@@ -253,107 +246,87 @@ end
 # TODO: prbly don't need to use kernel
 function do_doloop_kern(expr, imax)
     start = one(imax)
-    @unsetbreak
     for i in start:imax
-        res = doeval(expr)
-        @checkbreak res
+        res = loopeval(expr)
+        res === BREAK && break
         @checkreturn(res)
-        @checkcontinue0(res)
     end
     Null
 end
 
-function do_doloop(expr, iter::SJIter2)
+# Do with an iterator variable. The variable is localized lexically, as in Module: it is
+# renamed to a new symbol in a copy of the body, which is deleted afterwards.
+function do_doloop(expr, iter)
     isym = get_localized_symbol(iter.i)
     ex = substitute_symbol(deepcopy(expr), iter.i, isym)
-    @unsetbreak
+    try
+        return doloop(ex, isym, iter)
+    finally
+        delete_sym(isym)
+    end
+end
+
+function doloop(ex, isym, iter::SJIter2)
     for i in 1:iter.imax  # mma makes i an Int no matter the type of iter.imax
         setsymata(isym, i)
-        res = doeval(ex)
-        @checkbreak res
+        res = loopeval(ex)
+        res === BREAK && break
         @checkreturn(res)
-        @checkcontinue0(res)
     end
-    delete_sym(isym)
     Null
 end
 
-function do_doloop(expr, iter::SJIter3{T,V}) where {T<:Real,V<:Real}
-    isym = get_localized_symbol(iter.i)
-    ex = substitute_symbol(deepcopy(expr), iter.i, isym)
-    @unsetbreak
+function doloop(ex, isym, iter::SJIter3{T,V}) where {T<:Real,V<:Real}
     for i in iter.imin:iter.imax  # mma makes i type of one of these
         setsymval(isym, i)
-        res = doeval(ex)
-        @checkbreak res
+        res = loopeval(ex)
+        res === BREAK && break
         @checkreturn(res)
-        @checkcontinue0(res)
     end
-    delete_sym(isym)
     Null
 end
 
 # fields of iter may be symbolic
-function do_doloop(expr, iter::SJIter3)
-    isym = get_localized_symbol(iter.i)
-    ex = substitute_symbol(deepcopy(expr), iter.i, isym)
+function doloop(ex, isym, iter::SJIter3)
     setsymval(isym, iter.imin)
-    @unsetbreak
     for i in 1:(iter.num_iters)
-        res = doeval(ex)
-        @checkbreak res
+        res = loopeval(ex)
+        res === BREAK && break
         @checkreturn(res)
-        @checkcontinue0(res)  # This will not increment isym
         setsymval(isym, doeval(mxpr(:Plus, isym, 1)))
     end
-    delete_sym(isym)
     Null
 end
 
-function do_doloop(expr, iter::SJIter4{T,V,W}) where {T<:Real, V<:Real, W<:Real}
-    isym = get_localized_symbol(iter.i)
-    ex = substitute_symbol(deepcopy(expr), iter.i, isym)
-    @unsetbreak
+function doloop(ex, isym, iter::SJIter4{T,V,W}) where {T<:Real, V<:Real, W<:Real}
     for i in (iter.imin):(iter.di):(iter.imax)
         setsymval(isym, i)
-        res = doeval(ex)
-        @checkbreak res
+        res = loopeval(ex)
+        res === BREAK && break
         @checkreturn(res)
-        @checkcontinue0(res)
     end
-    delete_sym(isym)
     Null
 end
 
 # fields of iter may be symbolic
-function do_doloop(expr, iter::SJIter4)
-    isym = get_localized_symbol(iter.i)
-    ex = substitute_symbol(deepcopy(expr), iter.i, isym)
+function doloop(ex, isym, iter::SJIter4)
     setsymval(isym, iter.imin)
-    @unsetbreak
     for i in 1:(iter.num_iters)
-        res = doeval(ex)
-        @checkbreak res
+        res = loopeval(ex)
+        res === BREAK && break
         @checkreturn(res)
-        @checkcontinue0(res)
         setsymval(isym, doeval(mplus(isym, iter.di)))
     end
-    delete_sym(isym)
     Null
 end
 
-function do_doloop(expr, iter::SJIterList)
-    isym = get_localized_symbol(iter.i)
-    ex = substitute_symbol(deepcopy(expr), iter.i, isym)
-    @unsetbreak
+function doloop(ex, isym, iter::SJIterList)
     for i in 1:(length(iter.list))
         setsymval(isym, iter.list[i])
-        res = doeval(ex)
-        @checkbreak res
+        res = loopeval(ex)
+        res === BREAK && break
         @checkreturn(res)
-        @checkcontinue0(res)
     end
-    delete_sym(isym)
     Null
 end
 
@@ -366,13 +339,10 @@ evaluate each expression in turn and return the result of only the final evaluat
 """
 function apprules(mx::Mxpr{:CompoundExpression})
     local res
-        @inbounds for i in 1:length(mx)
-            res = doeval(mx[i])
-            is_throw() && return res
-            is_break() && break
-            @checkthrowreturn(res)
-            @checkthrowcontinue(res)
-        end
+    @inbounds for i in 1:length(mx)
+        res = doeval(mx[i])
+        @checkthrowreturn(res)
+    end
     res
 end
 
@@ -384,45 +354,61 @@ end
 
 ### Throw
 
+@sjdoc Throw """
+    Throw(value)
+
+stop evaluation and return `value` from the nearest enclosing `Catch(expr)`.
+
+    Throw(value, tag)
+
+stop evaluation and return `value` from the nearest enclosing `Catch(expr, form)` for which
+`tag` matches `form`.
+
+A `Throw` that is not caught is reported, and the input evaluates to `Hold(Throw(value))`.
+"""
+
 @mkapprule Throw :nargs => 1:2
 
-@doap function Throw(x)
-    set_throw()
-    return mx
-end
-
-@doap function Throw(x, u)
-    set_throw()
-    return mx
-end
+@doap Throw(x) = throw(ThrowException(x, nothing, false))
+@doap Throw(x, tag) = throw(ThrowException(x, tag, true))
 
 ### Catch
 
-# TODO: implement tagged throw, catch
+@sjdoc Catch """
+    Catch(expr)
+
+evaluate `expr` and return its value, or the value of the first `Throw(value)` in the evaluation.
+
+    Catch(expr, form)
+
+evaluate `expr` and return its value, or the value of the first `Throw(value, tag)` for which
+`tag` matches the pattern `form`. Throws not matched pass through to an enclosing `Catch`.
+"""
+
 @mkapprule Catch :nargs => 1:2
 
 @doap function Catch(x)
-    res = doeval(x)
-    if is_throw()
-        if is_Mxpr(res, :Throw) && length(res) == 1
-            clear_throw()
-            return length(res) == 0 ? Null : res[1]
+    depth = get_meval_count()
+    try
+        return doeval(x)
+    catch e
+        if isa(e, ThrowException) && ! e.hastag
+            set_meval_count(depth)
+            return e.value
         end
-        @symwarn("Catch: throw set but expr is ", res)
-        return res
+        rethrow()
     end
-    return res
 end
 
-@doap function Catch(x, tag)
-    res = doeval(x)
-    if is_throw()
-        if is_Mxpr(res, :Throw) && length(res) == 2 && matchq(res[2], tag)
-            clear_throw()
-            return length(res) == 0 ? Null : res[1]
-        else
-            return res
+@doap function Catch(x, form)
+    depth = get_meval_count()
+    try
+        return doeval(x)
+    catch e
+        if isa(e, ThrowException) && e.hastag && matchq(e.tag, form)
+            set_meval_count(depth)
+            return e.value
         end
+        rethrow()
     end
-    return res
 end

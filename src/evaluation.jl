@@ -21,12 +21,7 @@ symeval(args...) = doeval(args...)
 
 is the main entry point to the Symata evaluation sequence.
 """
-function doeval(x)
-    if is_throw()
-        return x
-    end
-    return infseval(x)
-end
+doeval(x) = infseval(x)
 
 #@inline doeval(x) = meval(x)   # single evaluation
 
@@ -169,7 +164,7 @@ function symparseeval(s::String)
     mxprs = symparsestring(s)
     local res
     for mx in mxprs
-        res = doeval(mx)
+        res = doeval_toplevel(mx)
     end
     res
 end
@@ -303,22 +298,34 @@ function symataevaluate(ex, options=EvaluateJuliaSyntax())
         if getkerneloptions(:history_length) > 0 push_output(mx) end
         @bind_Os
     end
-    if is_throw()
-        if is_Mxpr(mx,:Throw)
-            @warn("Uncaught Throw")
-            clear_throw()
-        else
-            @symwarn("Throw flag set, but expression is not throw.",  mx) # This should probably be an assert
-            clear_throw()
-            return mx
-        end
-    end
     return mx
+end
+
+"""
+    doeval_toplevel(mx)
+
+evaluate `mx` at the top level of an input. A `Throw`, `Break` or `Continue` that is not caught
+is reported, and `Hold(Throw(value))` etc. is returned. On any exception, the `meval` depth count
+is restored.
+"""
+function doeval_toplevel(mx)
+    depth = get_meval_count()
+    try
+        return doeval(mx)
+    catch e
+        set_meval_count(depth)
+        if is_flow_exception(e)
+            fx = flow_expression(e)
+            @warn(string("Uncaught ", wrapout(fx)))
+            return mxprcf(:Hold, fx)
+        end
+        rethrow()
+    end
 end
 
 function trysymataevaluate(mxin)
     try
-        doeval(mxin)
+        doeval_toplevel(mxin)
     catch e
         if isa(e,ArgCheckErr)
             @warn(e.msg)
@@ -351,43 +358,53 @@ end
 # We could make this user settable somehow
 recursion_limit() =  1024
 
+# The number of times infseval evaluates an expression whose evaluation keeps changing it, as
+# in a chain of rule applications `f(n_) := f(n - 1)`. Mma's $IterationLimit.
+iteration_limit() = 4096
+
 """
     infseval(mxin::Mxpr)
 
 Apply the evaluation `meval` to `mxin` repeatedly to either a fixed point,
-or the recursion limit.
+or the iteration limit.
+
+If a user rule fired in one `meval` and the next `meval` gives `Return(x)`, the `Return` came from
+the body of that rule and is replaced by `x`: `Return` returns from the function.
 """
 function infseval(@nospecialize(mxin::Mxpr))
-    if is_throw()
-        println("Caught throw at toplevel infseval() for Mxpr")
-        return mxin  # TODO check where this test is actually used. We have it in three places
-    end
     @mdebug(2, "infseval ", mxin)
-    neval = 0
     if checkdirtysyms(mxin)                   # is timestamp on any free symbol in mxin more recent than timestamp on mxin ?
         unsetfixed(mxin)                      # Flag mxin as not being at its fixed point in this environment.
-    end                                       # This might be good for iterating over list of args in Mxpr.
+    end
     is_fixed(mxin) && return mxin # If mxin was already fixed and none of its free vars changed, just return.
+    MEVAL.rule_fired = false
     mx = meval(mxin)                          # Do the first evaluation
+    fired = MEVAL.rule_fired
     if is_Mxpr(mx)
-        is_fixed(mx) && return mx # The first meval may have set the fixed point flag. Eg, an Mxpr with only numbers, does not need another eval.
+        is_fixed(mx) && return mx # meval marks its result fixed if no rule changed it.
         if _sjeq(mx, mxin)       # meval did not set fixed flag, but we see that it is at fixed point.
-            setfixed(mx)    # They may be equal but we need to set fixed bit in mx !
-            setfixed(mxin)  # Do we need to do this to both ?
+            setfixed(mx)
+            setfixed(mxin)
             return mx
         end
     end
+    neval = 0
     local mx1
-    while true              # After 1 eval fixed bit is not set and input not equal to result of first eval
-        mx1 = meval(mx)     # So, we do another eval.
+    while true              # A rule changed the expression. Evaluate the result.
+        MEVAL.rule_fired = false
+        mx1 = meval(mx)
+        if fired && isa(mx1, Mxpr{:Return})
+            mx1 = unwrap_return(mx1)
+        end
+        fired = MEVAL.rule_fired
         if (is_Mxpr(mx1) && is_fixed(mx1))  || _sjeq(mx1, mx)  # The most recent eval was enough, we are done
             mx = mx1
             break
         end
         neval += 1
-        if neval > 10  # Defining Subdivide via Subdivide(a_,b_) := Subdivide(0,a,b), etc. causes neval == 3, which was too many
+        if neval > iteration_limit()
             setfixed(mx)
-            throw(RecursionLimitError("infseval: Too many, $neval, evaluations. Expression still changing", mxprcf(:Hold,mx)))
+            throw(RecursionLimitError("infseval: Iteration limit of $(iteration_limit()) exceeded. Expression still changing", mxprcf(:Hold,mx)))
         end
         mx = mx1
     end
@@ -510,12 +527,17 @@ function meval_apply_all_rules(@nospecialize(nmx::Mxpr), complete::Bool = false)
     @mdebug(2, "meval_apply_all_rules: entering apprules: ", res)
     res1 = apprules_catch_python(res)  # apply "builtin" rules
     @mdebug(2, "meval_apply_all_rules: exited apprules ", res1)
-    is_Mxpr(res1) || return res1
+    if ! is_Mxpr(res1)
+        MEVAL.rule_fired = false
+        return res1
+    end
     unchanged &= res1 === res
     @mdebug(2, "meval_apply_all_rules: entering ev_upvalues ", res1)
     res = ev_upvalues(res1)
     @mdebug(2, "meval_apply_all_rules: exited ev_upvalues ", res)
     res = ev_downvalues(res)
+    # Read by infseval, after all evaluation that this meval does: nothing below evaluates.
+    MEVAL.rule_fired = res !== res1
     unchanged &= res === res1
     @mdebug(2, "meval_apply_all_rules: entering merge_args_if_empty_syms")
     merge_args_if_emtpy_syms(res) # merge free symbol lists from arguments

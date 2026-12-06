@@ -21,9 +21,39 @@ end
 Base.showerror(io::IO, e::NoTranslationError) =
     print(io, "extomx translation: no translation defined for Expr head: ", e.head, " in ", e.expr )
 
-# type SJThrow <: Exception
-#     expr
-# end
+#### Control flow
+
+# Throw, Break and Continue unwind the evaluation as Julia exceptions, so they pass through
+# any builtin (Map, Table, Plus, ...) between them and the Catch or loop that handles them.
+# Return is a value, not an exception: see unwrap_return.
+
+"""
+    ThrowException(value, tag, hastag)
+
+`Throw(value)` or `Throw(value, tag)`. Caught by `Catch`; `Catch(expr)` catches only untagged throws,
+`Catch(expr, form)` only tagged throws whose tag matches `form`.
+"""
+struct ThrowException <: Exception
+    value::Any
+    tag::Any
+    hastag::Bool
+end
+
+struct BreakException <: Exception end
+struct ContinueException <: Exception end
+
+const BREAK = BreakException()
+const CONTINUE = ContinueException()
+
+is_flow_exception(e) = isa(e, ThrowException) || e === BREAK || e === CONTINUE
+
+# The expression that a control-flow exception came from, for reporting it uncaught.
+flow_expression(e::ThrowException) = e.hastag ? mxpr(:Throw, e.value, e.tag) : mxpr(:Throw, e.value)
+flow_expression(e::BreakException) = mxpr(:Break)
+flow_expression(e::ContinueException) = mxpr(:Continue)
+
+Base.showerror(io::IO, e::Union{ThrowException,BreakException,ContinueException}) =
+    print(io, "Symata: uncaught ", wrapout(flow_expression(e)))
 
 #### Arg checking exceptions
 

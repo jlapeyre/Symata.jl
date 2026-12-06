@@ -54,30 +54,4 @@ sjtry(f, s) = try f(symparseeval(s)) catch; false end
     symparseeval("Plus(ukb, ukb) ^:= twou")
     @test_broken sjtry(x -> x == :twou, "ukb + ukb")
     symparseeval("ClearAll(ukb)")
-
-    ## Control flow (dev/core.md, stage C.4). Break and Throw set global flags; reset them after
-    ## each case so a leaked flag does not break later tests.
-
-    function sjflow(f, s)
-        r = Base.CoreLogging.with_logger(() -> sjtry(f, s), Base.CoreLogging.NullLogger())
-        Symata.clear_throw(); Symata.clear_break()
-        return r
-    end
-
-    # A Throw not directly in the body of Catch is not caught (and leaves the flag set).
-    @test_broken sjflow(==(2), "Catch(Map(x -> If(x == 2, Throw(x), x), [1,2,3]))")
-    @test_broken sjflow(==(2), "Catch(Table(If(i == 2, Throw(i), i), [i, 5]))")
-    @test_broken sjflow(==(3), "Catch(Plus(Throw(3), 4))")
-    @test_broken sjflow(==(2), "Catch(Sum(If(i == 2, Throw(i), i), [i, 1, 5]))")
-
-    # Break in a function called from Table returns Null and leaves the break flag set.
-    symparseeval("gkb(x_) := (If(x > 1, Break()); x)")
-    @test_broken (symparseeval("Table(gkb(i), [i, 3])"); r = !Symata.is_break();
-                  Symata.clear_break(); r)
-    symparseeval("ClearAll(gkb)")
-
-    # Return from a user function returns Return(x), not x.
-    symparseeval("hkb(x_) := (Return(x + 1); 0)")
-    @test_broken sjtry(==(2), "hkb(1)")
-    symparseeval("ClearAll(hkb)")
 end
