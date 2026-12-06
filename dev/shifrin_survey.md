@@ -11,7 +11,7 @@ same; when a rule's right-hand side must not be evaluated early, the book means 
 
 ## Done
 
-Ch. IV pp. 121-138 (4.2.8-4.4.1).
+Ch. IV pp. 121-151 (4.2.8-4.4.9).
 
 Fixed (branch `fix-sameq-mod`, merged 2026-12-06):
 - `SameQ(f(x), f(x))` and `SameQ([], [])` were `False` (identity, not structure). Since 2016.
@@ -31,10 +31,19 @@ Julia prints, which can be one or two more than Mma gives (`RealDigits(N(Pi, 20)
 Also fixed there: `Transpose` of a list of lists of lists; `Take` out of range threw a Julia error.
 The book's p. 136 result `[998]` comes from rounding in `N(Pi, 1000)`; the test uses exact digits.
 
+Fixed (branch `set-unset-pipe`): `Set` on a protected head raised an error that aborted
+evaluation (p. 146); `Unset` did not exist (p. 143); `x |> f` was not translated (p. 149).
+
 Missing features:
 - `Unequal` of lists: `[4] != []` stays unevaluated; Mma gives `True` (p. 126).
 
+- SubValues: `g(1)(x_) := x^3` raises a Julia `MethodError` (p. 151).
+- `SetDelayed` on a protected head still raises an error that aborts evaluation (`Set` warns).
+
 Differences from Mathematica:
+- `Trace()` switches tracing of evaluation on and off; Mma's `Trace(expr)` returns the list of
+  evaluation steps (p. 139).
+- Mma's prefix `f @ x` has no Symata form; postfix `x // f` is `x |> f`.
 - `_Matrix` tests for the Julia type `Matrix`, so it never matches an expression with head
   `Matrix` (p. 134). The same holds for any head that is also a Julia type name.
 - Canonical order of products with several factors: Symata gives `x^9*y^2 + x^3*y^2`,
@@ -43,5 +52,5 @@ Differences from Mathematica:
 
 ## Next
 
-Ch. IV from 4.4.2 (p. 139): function definitions, parameter passing, Module/Block/With,
-attributes, pure functions, options. Much of this is scoping, which stage E changes.
+Ch. IV from 4.5 (p. 151): functions of one and several variables, multiple definitions,
+Module/Block/With, attributes, pure functions, options. Much of this is scoping, which stage E changes.
