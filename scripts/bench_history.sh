@@ -1,0 +1,48 @@
+#!/bin/sh
+# Run scripts/bench_history.jl on several commits and rebuild dev/bench_log.md.
+#
+#   scripts/bench_history.sh [-j julia] label:commit [label:commit ...]
+#
+# For example, after finishing a stage:
+#
+#   scripts/bench_history.sh D.2:HEAD
+#
+# Each commit is checked out in a temporary git worktree and loaded from a scratch Julia
+# environment (BENCH_ENV, default $TMPDIR/symata-bench-env), so the repository's own Manifest
+# is not touched. The benchmark script is always the one in the current working tree, so
+# every commit runs the same cases. Results go to dev/bench/<label>.tsv, with the commit,
+# date and Julia version in dev/bench/<label>.info; then dev/bench_log.md is rebuilt from all
+# of them. Run on an otherwise idle machine: timings vary by about 5% between runs.
+
+set -e
+JULIA=julia-1.13
+if [ "$1" = "-j" ]; then JULIA=$2; shift 2; fi
+REPO=$(git rev-parse --show-toplevel)
+ENV=${BENCH_ENV:-${TMPDIR:-/tmp}/symata-bench-env}
+WTBASE=$(mktemp -d)
+mkdir -p "$ENV" "$REPO/dev/bench"
+
+for spec in "$@"; do
+    label=${spec%%:*}
+    commit=$(git -C "$REPO" rev-parse --short "${spec#*:}")
+    wt="$WTBASE/$label"
+    echo "== $label ($commit)"
+    git -C "$REPO" worktree add -q --detach "$wt" "$commit"
+    env -u JULIA_CONDAPKG_BACKEND $JULIA --startup-file=no --project="$ENV" \
+        -e "using Pkg; Pkg.develop(path=\"$wt\")" > /dev/null 2>&1
+    env -u JULIA_CONDAPKG_BACKEND $JULIA --startup-file=no --project="$ENV" \
+        "$REPO/scripts/bench_history.jl" "$REPO/dev/bench/$label.tsv" 2>/dev/null
+    {
+        echo "commit $commit"
+        echo "date $(git -C "$REPO" log -1 --format=%ad --date=short "$commit")"
+        echo "time $(git -C "$REPO" log -1 --format=%ct "$commit")"
+        echo "subject $(git -C "$REPO" log -1 --format=%s "$commit")"
+        echo "julia $($JULIA --startup-file=no -e 'print(VERSION)')"
+        echo "run $(date +%F)"
+    } > "$REPO/dev/bench/$label.info"
+    git -C "$REPO" worktree remove --force "$wt"
+done
+rmdir "$WTBASE" 2>/dev/null || true
+
+$JULIA --startup-file=no "$REPO/scripts/bench_history_table.jl" "$REPO/dev/bench" > "$REPO/dev/bench_log.md"
+echo "wrote dev/bench_log.md"
