@@ -269,3 +269,10 @@ ClearAll(w)
 MapThread(Set, [[Unevaluated(w(1)), Unevaluated(w(2))], [10, 20]])
 T [w(1), w(2)] == [10, 20]
 ClearAll(f, h, w)
+
+# A Sequence in the lhs of Set is spliced
+ClearAll(g)
+g(Apply(Sequence, [1, 2])) = 3
+T g(1, 2) == 3
+T Length(DownValues(g)) == 1
+ClearAll(g)
