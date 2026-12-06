@@ -140,3 +140,84 @@ ClearAll(f, x)
 f(x_) := x^3
 T [f(a), f(Pi), f(Einstein)] == [a^3, Pi^3, Einstein^3]
 T Head(f(a, b)) == f
+
+# pg 139, function names
+ClearAll(f, x)
+f(x_) := x^3
+T Head(f(t)) == Power
+T Head(Unevaluated(f(t))) == f
+# pg 140, a definition without a pattern
+ClearAll(f)
+f(x) := x^3
+T [f(x), f(y)] == [x^3, f(y)]
+T [f(1), f(2), f(Pi), f(x)] == [f(1), f(2), f(Pi), x^3]
+x = 5
+T f(x) == f(5)
+ClearAll(f, x)
+T FullForm([Sin, Sin * (Pi)]) == FullForm(List(Sin, Times(Pi, Sin)))
+# pg 141, Set versus SetDelayed
+ClearAll(f, x)
+f(x_) = x^2
+T [f(1), f(2), f(Pi), f(y)] == [1, 4, Pi^2, y^2]
+ClearAll(f, x)
+x = 5
+f(x_) = x^2
+T [f(1), f(2), f(Pi), f(y)] == [25, 25, 25, 25]
+T DownValues(f) == [HoldPattern(f(x_)) :> 25]
+ClearAll(f, x)
+# pg 142-143
+g1(x_) = Integrate(Sqrt(1 + z^2), [z, 0, x])
+T g1(2) == Sqrt(5) + ASinh(2)/2
+Module([x], g2(x_) = Integrate(Sqrt(1 + z^2), [z, 0, x]))
+T g2(2) == Sqrt(5) + ASinh(2)/2
+# pg 143, a function symbol with a value
+ClearAll(f)
+f(x_) := x^2
+f = Sin
+T f(5) == Sin(5)
+T DownValues(f) == [HoldPattern(f(x_)) :> x^2]
+T OwnValues(f) == [HoldPattern(f) :> Sin]
+Unset(f)
+T f(5) == 25
+# pg 145, parameter passing
+ClearAll(f, x, a, b, c, h)
+f(x_) := (x = 5)
+f(a)
+T a == 5
+b = c
+f(b)
+T [b, c] == [5, 5]
+ClearAll(c)
+T b == c
+ClearAll(a)
+T f(a) == 5
+T f(a) == 5
+ClearAll(a)
+T f(2a) == 5
+ClearAll(a)
+f(h(a))
+T h(a) == 5
+T DownValues(h) == [HoldPattern(h(a)) :> 5]
+# pg 147, HoldFirst
+ClearAll(ff, a, b, c, h)
+SetAttributes(ff, HoldFirst)
+ff(x_) := (x = 5)
+ff(a)
+T a == 5
+a = 10
+ff(a)
+T a == 5
+b = c
+ff(b)
+T [b, c] == [5, c]
+ClearAll(a)
+h(x_) := x^3
+a = 5
+ff(h(a))
+T [h(5), h(2)] == [5, 8]
+ClearAll(f, ff, a, b, c, h)
+# pg 149, postfix: x |> f in place of Mma's x // f. Mma's prefix f @ x has no counterpart.
+f(x_) := x^2
+T [f(7), 7 |> f] == [49, 49]
+T [f(f(f(f(2)))), 2 |> f |> f |> f |> f] == [65536, 65536]
+ClearAll(f)
