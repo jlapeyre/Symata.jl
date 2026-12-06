@@ -198,7 +198,11 @@ The substituted values are not copied.
 end
 @headdispatch substcopy(x::Union{Number,AbstractString}, cd) = x
 @headdispatch substcopy(x, cd) = deepcopy(x)
-@headdispatch function substcopy(mx::Mxpr, cd)
+@headdispatch substcopy(mx::Mxpr, cd) = substcopy_args(mx, cd)
+
+# Copy `mx`, substituting in the head and arguments. Not head-dispatched: the methods for
+# scoping constructs call it when they do not apply (`invoke` would dispatch on the head again).
+function substcopy_args(mx::Mxpr, cd)
     a = margs(mx)
     na = newargs(length(a))
     @inbounds for i in eachindex(a)
@@ -224,16 +228,18 @@ end
 
 # Function(x, body), Function([x,y], body), or Function((x,y), body)
 @headdispatch function substcopy(mx::Mxpr{:Function}, st::MState)
-    length(mx) == 2 || return invoke(substcopy, Tuple{Mxpr,Any}, mx, st)
+    (length(mx) == 2 || length(mx) == 3) || return substcopy_args(mx, st)
     params = mx[1]
     syms = isa(params, Symbol) ? [params] :
         (is_Mxpr(params, :List) || is_Mxpr(params, :CompoundExpression)) ? filter(x -> isa(x, Symbol), margs(params)) : Symbol[]
-    mxpr(:Function, deepcopy(params), substcopy(mx[2], mask_names(st, syms)))
+    body = substcopy(mx[2], mask_names(st, syms))
+    length(mx) == 2 ? mxpr(:Function, deepcopy(params), body) :
+        mxpr(:Function, deepcopy(params), body, substcopy(mx[3], st))
 end
 
 # Module([a, b = init], body) and With([a = init], body)
 function substcopy_scoping(mx::Mxpr, st::MState)
-    (length(mx) == 2 && is_Mxpr(mx[1], :List)) || return invoke(substcopy, Tuple{Mxpr,Any}, mx, st)
+    (length(mx) == 2 && is_Mxpr(mx[1], :List)) || return substcopy_args(mx, st)
     syms = Symbol[]
     locals = newargs(length(mx[1]))
     for (i, v) in enumerate(margs(mx[1]))
