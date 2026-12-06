@@ -67,7 +67,7 @@ end
 - `evalage`: one counter, incremented by every `mxpr()` and every `setsymval`.
 - `MEVAL`: recursion depth counter, trace flags, downvalue/upvalue try counters, localization
   counter.
-- `FLOWFLAGS`: `breakflag`, `throwflag`. `Break`, `Throw` set them; loops and `doeval` poll them.
+- `MEVAL.rule_fired`: set by `meval_apply_all_rules`, read by `infseval` (for `Return`, section 8).
 - `Kerneloptions`, `Output` history, `LineNumber`, `DOWNVALUEDEFDICT`/`UPVALUEDEFDICT`
   (definitions keyed by the rule's lhs, for printing).
 
@@ -75,7 +75,7 @@ end
 
 ### `infseval`: the fixed-point loop
 
-`doeval(x)` returns `x` if the throw flag is set, otherwise calls `infseval(x)`.
+`doeval(x)` calls `infseval(x)`.
 
 For an `Mxpr`:
 
@@ -85,7 +85,9 @@ For an `Mxpr`:
 3. `mx = meval(mxin)`. If the result is fixed, return it. `meval` marks its result fixed when no
    rule changed it (below), so this is the usual exit.
 4. If `mx == mxin` (a full structural comparison), set fixed on both and return.
-5. Otherwise loop: `mx1 = meval(mx)` until `mx1` is fixed or `== mx`. More than 10 extra passes
+5. Otherwise loop: `mx1 = meval(mx)` until `mx1` is fixed or `== mx`. If a user rule fired in
+   the previous pass and `mx1` is `Return(x)`, it is replaced by `x`. More than 4096 extra passes
+   (Mma's `$IterationLimit`; it was 10, so `f(n_) := f(n - 1)` failed for `f(11)`)
    throws `RecursionLimitError`.
 
 For a `Symbol`: `meval` it (look up its value); if that changed, `infseval` the value. Numbers,
@@ -335,8 +337,20 @@ redesign.
   each value, and restores it (dynamic scope, like Mma's `Block`). `Do` renames the iterator to a
   new global symbol, substitutes it into a deep copy of the body, and deletes it afterwards
   (lexical, like `Module`). There is no user-level `Block`.
-- `Return`, `Break`, `Continue`, `Throw`: `Return(x)` and `Continue()` are returned as values and
-  checked by the enclosing construct; `Break` and `Throw` set global flags that are polled.
+- `Throw`, `Break`, `Continue` are Julia exceptions (`ThrowException`, `BREAK`, `CONTINUE`,
+  exceptions.jl), so they pass through any builtin. `Catch(expr)` catches untagged throws,
+  `Catch(expr, form)` tagged throws whose tag matches `form`. `Do`, `For`, `While` evaluate
+  their body with `loopeval`, which turns `Break`/`Continue` into return values; this is dynamic,
+  as in Mma: a `Break()` in a function called from a loop body exits the loop.
+  `doeval_toplevel` (used by `symataevaluate` and `symparseeval`) reports an uncaught one and
+  returns `Hold(Throw(v))` etc.
+- `Return(x)` is a value. It is unwrapped by `infseval` when the previous pass fired a user
+  rule (so it returns from the function), at `Function` application, at the end of a `Module`,
+  and by `Do`. `For`, `While`, `CompoundExpression` return it as is, so it reaches one of those.
+  `Return` inside `Map`, `Table` etc. in a function body does not exit the function.
+- Code that catches an exception restores the `meval` depth count it saved. `Do` deletes its
+  iterator symbol and `Module` its locals in a `finally`; `Table` restores its iterator in a
+  `finally`.
 
 **State.** Lexical scoping is unsound for recursion. All locals live in the global symbol table,
 which also bumps `evalage` and invalidates fixed-point caches.
@@ -411,28 +425,31 @@ Timings (`scripts/bench_core.jl`, Julia 1.13, master -> new matcher):
    that have `apprules` methods but are not `Protected` (492 methods, 269 `@mkapprule`).
    Fallback if separating sorting from arithmetic is invasive or slow: leave arithmetic before
    user rules and document it. Done before D, so that D changes no behavior.
-4. Control flow. Planned (branch `control-flow`), before C.3: its bugs are more common in
-   ordinary code. Bugs it fixes (in
-   `test/known_bugs_test.jl`): a `Throw` not directly in the body of `Catch` (inside `Map`,
-   `Table`, `Plus`, `Sum`) is not caught and leaves the throw flag set; `Catch(Sum(If(i == 2,
-   Throw(i), i), [i, 1, 5]))` gives 20; `Break()` in a function called from `Table` gives
-   `Null` elements and leaves the break flag set; `h(x_) := (Return(x + 1); 0)` gives
-   `Return(2)`. Also (not a test): an error leaves the `meval` depth counter raised (by 2 for
-   `Sum(lst[i], [i, 1, 3])`); the REPL resets it on each input, but a long session driven
-   through `symparseeval` would eventually hit a false recursion limit. Plan:
-   - `Throw`, `Break`, `Continue` become Julia exceptions. Polled flags cannot unwind through
-     `Map`, SymPy calls or canonicalization. `Catch(expr)` catches untagged throws,
-     `Catch(expr, form)` throws whose tag matches. `Do`, `For`, `While` catch `Break` and
-     `Continue` (dynamically, as in Mma). The top level reports an uncaught one and returns
-     `Hold(Throw(v))`; no flag survives an input. Remove `FLOWFLAGS` and the polling.
-   - `Return` stays a value (an exception per call would make functions that use it much
-     slower). It is unwrapped where a user rule fires (its result is evaluated there) and at
-     `Function` application, besides `CompoundExpression` and loops as now. `Return` inside
-     `Map` in a function body still does not exit the function.
-   - `try/finally` wherever state is changed temporarily: iterator save/restore (`Table`,
-     `Sum`, ...), `Do` iterator deletion, `Module` locals, `Function` localization, `MEVAL`
-     counters. Every `catch` in `src/` must rethrow these exceptions.
-   - Time `Continue` and `Throw` in loops before and after.
+4. Control flow. Done (branch `control-flow`), before C.3: its bugs are more common in
+   ordinary code. See section 8 for how it works now. Fixed:
+   - A `Throw` not directly in the body of `Catch` (inside `Map`, `Table`, `Plus`, `Sum`) was
+     not caught and left the throw flag set; later evaluations through `symparseeval` returned
+     their input unevaluated until something cleared it.
+   - `Break()` in a function called from a loop was ignored or left the break flag set.
+   - `h(x_) := (Return(x + 1); 0)` gave `Return(2)`.
+   - An error left the `meval` depth count raised.
+   - A chain of more than 10 rule applications (`f(n_) := f(n - 1)`, `f(11)`) threw
+     `RecursionLimitError`. The limit is now 4096, Mma's `$IterationLimit`.
+   - Found on the way: `Do(..., [i, a, a + 9])` with symbolic bounds ran 9 times, and
+     `Continue()` in it skipped the increment of `i`; `x -> (a; b)` was translated to a
+     `Function` whose body was only `a`.
+
+   Changed behavior: an uncaught `Throw` at the top level returns `Hold(Throw(v))` with a
+   warning (was `Throw(v)`); `Catch(expr)` does not catch a tagged `Throw` (as before, and as in
+   Mma). The flags `FLOWFLAGS`, `is_throw`, `is_break` and their polling are gone.
+
+   Timings (`scripts/bench_flow.jl`): loops that do not use `Break`, `Continue` or `Throw` are
+   unchanged. Each `Continue` or `Throw` costs about 11 µs more, because Julia records a
+   backtrace on every `throw`: `Do` over 1000 values with `Continue` on half of them 4.3 ->
+   9.8 ms, `For` likewise 6.4 -> 12.4 ms, 500 caught `Throw`s in a `Table` 2.9 -> 8.6 ms. A
+   function that uses `Return` costs the same as before (and now returns the right value).
+   If this matters, `Continue` directly in the body (not in a called function) could be
+   handled as a value again.
 
 ### D. Expression representation and builtin dispatch
 
