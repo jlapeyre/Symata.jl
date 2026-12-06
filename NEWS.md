@@ -73,6 +73,10 @@ Mostly a rework of the core: pattern matching, evaluation, and flow control.
 - `Sequence` in the arguments of `And` and `Or` is spliced in.
 - `Dot` of a vector and a matrix was an error.
 - `Subtract` is `Listable`. `ReplacePart(expr, new, n)` is accepted.
+- Definitions of the form `f(a_)(x_) := ...` (SubValues) were an error.
+- `f(x_) := Condition(r, c)` is tried before an earlier `f(x_) := r2`, as in Mathematica; it was never tried.
+- `Position(expr, pattern, levelspec, n)`.
+- `Expand`, `Simplify`, `Factor`, and the other SymPy simplifiers map over lists.
 - A definition whose argument pattern is a compound pattern such as `f_(x__List)` inside `Condition` was an error when another definition was added.
 - `Transpose` works on lists of lists whose elements are lists (it required a matrix of non-lists).
 - `Part` out of range (`[1][2]`) and `Take` or `Drop` past the end of a list or with an invalid specification raised Julia errors; they now warn and are left unevaluated.
@@ -92,7 +96,7 @@ Mostly a rework of the core: pattern matching, evaluation, and flow control.
 - `Cases(expr, pattern, levelspec, n)` returns at most `n` results; `DeleteCases` takes a level specification.
 - `Function(params, body, attrs)`: a pure function with attributes, such as `HoldFirst` or `Listable`.
 - `Function(body)` with `Slot(n)` and `SlotSequence(n)` (Mathematica's `#n` and `##n`); with no slots, a constant function (`body &`).
-- `Append`, `Prepend`, `AppendTo`, `PrependTo`, `Subsets`, `MapIndexed`, `MapAll`, `Scan`, `Tally`, `Det`, `Dispatch` (returns its rules), `Inner`, `Subtract`, `RotateLeft`, `RotateRight`, `Negative`, `NonNegative`, `NonPositive`, `StringTake`, `StringDrop`.
+- `Append`, `Prepend`, `AppendTo`, `PrependTo`, `Subsets`, `MapIndexed`, `MapAll`, `Scan`, `Tally`, `Det`, `Dispatch` (returns its rules), `Inner`, `Subtract`, `RotateLeft`, `RotateRight`, `Negative`, `NonNegative`, `NonPositive`, `StringTake`, `StringDrop`, `Delete`, `Distribute`.
 - `Options`, `SetOptions`, `OptionQ`. `ClearAll(f)` removes the options of `f`.
 - `Attributes(f) = [a, b]` sets the attributes of `f`. `SetAttributes` and `ClearAttributes` accept lists of symbols and of attributes.
 

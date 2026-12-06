@@ -448,3 +448,124 @@ info = Transpose(Prepend(Transpose(Prepend(values, functions)), Join(["\\"], arg
 T info[1] == ["\\", Sin, Cos, Tan, Cot]
 T info[All, 1] == ["\\", 0, Pi/6, Pi/4, Pi/2]
 ClearAll(binary, functions, args, values, info, a, b, c, d, e, f, g)
+# pg 282-283, grids for interpolation (Interpolation and Plot3D are not tested)
+ClearAll(f, g, a, b, c, d, e, x, y)
+f(x_, y_) := Sin(2 * Sqrt(x^4 + y^4))
+xgrid = Range(0., 2., 0.4)
+ygrid = Range(0., 2., 0.5)
+T ygrid == [0., 0.5, 1., 1.5, 2.]
+vals = Outer((u, v) -> [u, v, f(u, v)], xgrid, ygrid)
+T Dimensions(vals) == [6, 5, 3]
+T Length(Flatten(vals, 1)) == 30
+T Abs(Flatten(vals, 1)[2, 3] - 0.479426) < 10^(-6)
+ClearAll(f, xgrid, ygrid, vals)
+# pg 285-286, imitating Outer
+T Thread(List([a, b, c], d)) == [[a, d], [b, d], [c, d]]
+T Map(z -> Thread(g([a, b, c], z)), [d, e, f]) == [[g(a, d), g(b, d), g(c, d)], [g(a, e), g(b, e), g(c, e)], [g(a, f), g(b, f), g(c, f)]]
+myOuter(g_, list1_List, list2_List) := Map(z -> Thread(g(z, list2)), list1)
+T myOuter(g, [a, b, c], [d, e, f]) == Outer(g, [a, b, c], [d, e, f])
+T myOuter(List, Range(15), Range(20)) == Outer(List, Range(15), Range(20))
+myOuter1(g_, list1_List, list2_List) := MapThread(Function(Thread(g(SlotSequence(1)))), [list1, Table(list2, [Length(list1)])])
+T myOuter1(g, [a, b], [d, e, f]) == [[g(a, d), g(a, e), g(a, f)], [g(b, d), g(b, e), g(b, f)]]
+ClearAll(myOuter, myOuter1)
+# pg 286-290, ordered subsets
+pairs = Flatten(Outer(List, [a, b, c], [a, b, c]), 1)
+T pairs == [[a, a], [a, b], [a, c], [b, a], [b, b], [b, c], [c, a], [c, b], [c, c]]
+T DeleteCases(pairs, [z_, z_]) == [[a, b], [a, c], [b, a], [b, c], [c, a], [c, b]]
+orderedPairs(set_List) := DeleteCases(Flatten(Outer(List, set, set), 1), [z_, z_])
+T orderedPairs([a]) == []
+T orderedPairs([a, b]) == [[a, b], [b, a]]
+T orderedPairs([a, b, c, d]) == [[a, b], [a, c], [a, d], [b, a], [b, c], [b, d], [c, a], [c, b], [c, d], [d, a], [d, b], [d, c]]
+orderedSubsets(set_List, order_Integer) := Condition(DeleteCases(Flatten(Outer(List, Apply(Sequence, Table(set, [order]))), order - 1),
+     [x___, t_, y___, t_, z___]), order <= Length(set))
+orderedSubsets(set_List, order_Integer) := Condition([], order > Length(set))
+T orderedSubsets([a, b, c, d], 2) == orderedPairs([a, b, c, d])
+T Take(orderedSubsets([a, b, c, d], 3), 3) == [[a, b, c], [a, b, d], [a, c, b]]
+T Length(orderedSubsets([a, b, c, d], 4)) == 24
+T orderedSubsets([a, b, c, d], 5) == []
+T orderedSubsets([a, b, c, d], 7) == []
+orderedPairsNew(set_List) := Flatten(MapThread(Drop, [Outer(List, set, set), Map(List, Range(Length(set)))]), 1)
+T orderedPairsNew([a, b, c, d]) == orderedPairs([a, b, c, d])
+T orderedPairsNew(Range(20)) == orderedPairs(Range(20))
+testset = [a, b, c, d]
+T Subsets(testset, [3]) == [[a, b, c], [a, b, d], [a, c, d], [b, c, d]]
+T Permutations([a, b, c]) == [[a, b, c], [a, c, b], [b, a, c], [b, c, a], [c, a, b], [c, b, a]]
+T Take(Flatten(Map(Permutations, Subsets(testset, [3])), 1), 7) == [[a, b, c], [a, c, b], [b, a, c], [b, c, a], [c, a, b], [c, b, a], [a, b, d]]
+orderedSubsetsNew(set_List, order_Integer) := Flatten(Map(Permutations, Subsets(set, [order])), 1)
+T Sort(orderedSubsetsNew(testset, 3)) == Sort(orderedSubsets(testset, 3))
+T Length(orderedSubsetsNew(Range(20), 3)) == 20 * 19 * 18
+ClearAll(orderedPairs, orderedPairsNew, orderedSubsets, orderedSubsetsNew, pairs, testset)
+# pg 290-291, Outer on nested lists
+T Outer(f, [[1, 2], [3, 4]], [[5, 6], [7, 8]])[1, 1] == [[f(1, 5), f(1, 6)], [f(1, 7), f(1, 8)]]
+T Outer(f, [[1, 2], [3, 4]], [[5, 6], [7, 8]], 1) == [[f([1, 2], [5, 6]), f([1, 2], [7, 8])], [f([3, 4], [5, 6]), f([3, 4], [7, 8])]]
+T Distribute(f([[1, 2], [3, 4]], [[5, 6], [7, 8]]), List) == [f([1, 2], [5, 6]), f([1, 2], [7, 8]), f([3, 4], [5, 6]), f([3, 4], [7, 8])]
+# pg 292, Nest, NestList
+ClearAll(f, x)
+T Nest(f, x, 5) == f(f(f(f(f(x)))))
+f(x_) := x^2
+T Nest(f, 2, 3) == 256
+T NestList(f, 2, 3) == [2, 4, 16, 256]
+T NestList(f, x, 3) == [x, x^2, x^4, x^8]
+T NestList(z -> z^2, 2, 3) == [2, 4, 16, 256]
+ClearAll(f)
+# pg 293, imitating Nest
+myNest(f_, x_, n_Integer) := Module([var = x], (Do(var = f(var), [n]); var))
+T myNest(f, x, 5) == f(f(f(f(f(x)))))
+T myNest(z -> z^2, x, 4) == x^16
+T myNest(z -> z^1.001, 2, 100) == Nest(z -> z^1.001, 2, 100)
+T Abs(Nest(z -> z^1.001, 2, 100) - 2.15116) < 10^(-5)
+ClearAll(myNest)
+# pg 294-296, square roots
+T Abs(NestList(z -> (z + 3/z)/2, 5., 5)[3] - 1.93571) < 10^(-5)
+result = Nest(z -> (z + 3/z)/2, 5., 5)
+T Abs(result^2 - 3) < 2 * 10^(-9)
+mySquareRoot(number_`NumericQ`, iternum_Integer`Positive`) := Nest(z -> (z + number/z)/2, 1., iternum)
+T NumericQ(Pi)
+T Map(NumberQ, [Pi, 2]) == [False, True]
+reslist = Map(z -> mySquareRoot(z, 5), Range(10))
+T Max(Abs(reslist^2 - Range(10))) < 10^(-7)
+iterFun(number_`NumericQ`) := z -> (z + number/z)/2
+mySquareRootNew(number_`NumericQ`, iternum_Integer`Positive`) := Nest(iterFun(number), 1., iternum)
+T Abs(mySquareRootNew(2, 5) - 1.41421) < 10^(-5)
+T Abs(iterFun(2)(1.4) - 1.41429) < 10^(-5)
+# SubValues
+iterFunSV(number_`NumericQ`)(x_`NumericQ`) := (x + number/x)/2
+T iterFunSV(2)(1.4) == iterFun(2)(1.4)
+T Nest(iterFunSV(2), 1., 5) == mySquareRootNew(2, 5)
+fn = iterFun(5)
+T Map(fn, Range(10)) == [3, 9/4, 7/3, 21/8, 3, 41/12, 27/7, 69/16, 43/9, 21/4]
+T [iterFunSV(5), iterFunSV(5)(3)] == [iterFunSV(5), 7/3]
+ClearAll(result, reslist, mySquareRoot, mySquareRootNew, iterFun, iterFunSV, fn)
+# pg 296-297, Hermite polynomials
+ourHermiteH(n_Integer, x_) := Expand((-1)^n * Exp(x^2) * Nest(z -> D(z, x), Exp(-x^2), n))
+T Map(z -> ourHermiteH(z, x), Range(0, 3)) == [1, 2x, -2 + 4x^2, -12x + 8x^3]
+T Map(z -> HermiteH(z, x), Range(0, 3)) == Map(z -> ourHermiteH(z, x), Range(0, 3))
+# The book's ourHermiteList multiplies the k-th derivative by (-1)^n for all k, not (-1)^k.
+ourHermiteList(n_Integer, x_) := Expand((-1)^n * Exp(x^2) * NestList(z -> D(z, x), Exp(-x^2), n))
+T ourHermiteList(5, x) == [-1, 2x, 2 - 4x^2, -12x + 8x^3, -12 + 48x^2 - 16x^4, 120x - 160x^3 + 32x^5]
+ClearAll(ourHermiteH, ourHermiteList)
+# pg 297-300, sorting with Nest
+testlist = [3, 8, 4, 7, 7, 7, 4, 3, 8, 9]
+iterSort([sorted_List, unsorted_List]) := Module([max = Max(unsorted), pos], (
+    pos = Position(unsorted, max, 1, 1);
+    [Append(sorted, max), Delete(unsorted, pos)]))
+T Nest(iterSort, [[], testlist], 3) == [[9, 8, 8], [3, 4, 7, 7, 7, 4, 3]]
+T Nest(iterSort, [[], testlist], Length(testlist)) == [[9, 8, 8, 7, 7, 7, 4, 4, 3, 3], []]
+T Nest(iterSort, [[], testlist], Length(testlist) + 1) == [[9, 8, 8, 7, 7, 7, 4, 4, 3, 3, -Infinity], []]
+T Max([]) == -Infinity
+# Unlike in the book, Symata puts this rule before the general one: [] is more specific than unsorted_List.
+iterSort([sorted_List, []]) := [sorted, []]
+T Nest(iterSort, [[], testlist], Length(testlist) + 1) == [[9, 8, 8, 7, 7, 7, 4, 4, 3, 3], []]
+ClearAll(iterSort)
+iterSort([sorted_List, unsorted_List]) := Module([max = Max(unsorted), pos], (
+    pos = Position(unsorted, max, 1, 1);
+    [Append(sorted, max), Delete(unsorted, pos)]))
+# A definition with a Condition is put before the same definition without one.
+iterSort([sorted_List, unsorted_List]) := Condition([sorted, []], unsorted === [])
+T Length(DownValues(iterSort)) == 2
+T Head(DownValues(iterSort)[1, 2]) == Condition
+T Nest(iterSort, [[], testlist], Length(testlist) + 1) == [[9, 8, 8, 7, 7, 7, 4, 4, 3, 3], []]
+T Take(NestList(iterSort, [[], testlist], Length(testlist) + 1), 3) == [[[], [3, 8, 4, 7, 7, 7, 4, 3, 8, 9]], [[9], [3, 8, 4, 7, 7, 7, 4, 3, 8]], [[9, 8], [3, 4, 7, 7, 7, 4, 3, 8]]]
+ourSort(sortme_List) := First(Nest(iterSort, [[], sortme], Length(sortme)))
+T ourSort(Range(10)) == Range(10, 1, -1)
+ClearAll(ourSort, iterSort, testlist, a, b, c, d, e, f, g, x, y)
