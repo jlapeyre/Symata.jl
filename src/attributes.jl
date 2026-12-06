@@ -63,11 +63,24 @@ clear_attributes(sj::Qsym) =  empty!(getssym(sj).attr)
 ### i.e. the interface is above this line
 
 # Return true if head of mx has attribute attr
-# A head that is not a symbol has no attributes.
 function get_attribute(@nospecialize(mx::Mxpr), attr::Symbol)
-    h = mx.head
-    return isa(h, Symbol) ? get_attribute(h, attr) : false
+    headattr(mx.head, attr)
 end
+
+"""
+    headattr(h, attr)
+
+return `true` if the head `h` has attribute `attr`. A symbol has the attributes set for it.
+A pure function `Function(params, body, attrs)` has `attrs` (a symbol or a list). Other heads,
+including `Function(params, body)`, have none.
+"""
+headattr(h::Symbol, attr::Symbol) = get_attribute(h, attr)
+function headattr(@nospecialize(h::Mxpr), attr::Symbol)
+    (h.head === :Function && length(h) == 3) || return false
+    a = h.args[3]
+    a === attr || (is_Mxpr(a, :List) && any(==(attr), margs(a)))
+end
+headattr(h, attr::Symbol) = false
 
 ## need a version that warns for users and asserts for developing ?
 function set_attribute1(sj::SymString, attr::SymString)

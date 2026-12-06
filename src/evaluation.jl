@@ -593,14 +593,14 @@ function meval_arguments(@nospecialize(mx::Mxpr))
     len::Int = length(mxargs)
     if len == 0
         return mxpr(nhead)
-    elseif isHoldFirst(nhead)
+    elseif headattr(nhead, :HoldFirst)
         nargs = newargs(len)
         nargs[1] = mxargs[1]
         @inbounds for i in 2:length(mxargs)
             nargs[i] = argeval(mxargs[i])
             is_unwinding() && return mx
         end
-    elseif isHoldAll(nhead)
+    elseif headattr(nhead, :HoldAll)
         nargs = copy(mxargs)
         for i=1:length(nargs)
             if is_Mxpr(nargs[i], :Evaluate) && length(nargs[i]) > 0
@@ -608,9 +608,9 @@ function meval_arguments(@nospecialize(mx::Mxpr))
                 is_unwinding() && return mx
             end
         end
-    elseif isHoldAllComplete(nhead)
+    elseif headattr(nhead, :HoldAllComplete)
         nargs = copy(mxargs)
-    elseif isHoldRest(nhead)
+    elseif headattr(nhead, :HoldRest)
         nargs = copy(mxargs)
         nargs[1] = argeval(nargs[1])
     else      # Evaluate all arguments
@@ -620,13 +620,13 @@ function meval_arguments(@nospecialize(mx::Mxpr))
             is_unwinding() && return mx
         end
     end
-    if  (! isSequenceHold(nhead))  &&  (! isHoldAllComplete(nhead))
+    if  (! headattr(nhead, :SequenceHold))  &&  (! headattr(nhead, :HoldAllComplete))
         splice_sequences!(nargs)
         len = length(nargs)
     end
     for i=1:len
         if (is_Mxpr(nargs[i], :Unevaluated) && length(nargs[i]) > 0) &&
-            ! (isHoldAll(nhead) || isHoldAllComplete(nhead))  && !( (isHoldFirst(nhead) && i == 1) || (isHoldRest(nhead) && i > 1))
+            ! (headattr(nhead, :HoldAll) || headattr(nhead, :HoldAllComplete))  && !( (headattr(nhead, :HoldFirst) && i == 1) || (headattr(nhead, :HoldRest) && i > 1))
             nargs[i] = nargs[i][1]
             MEVAL.args_unevaluated = true  # after all recursive evaluation, so meval sees it
         end

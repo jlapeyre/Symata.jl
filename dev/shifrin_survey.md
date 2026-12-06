@@ -6,13 +6,14 @@ Symata. Plan and conventions: `plan.md`. Working examples become tests in
 
 Translation notes: `f[x]` is `f(x)`, `{a, b}` is `[a, b]`, `x_ /; c` is `Condition(x_, c)`,
 `_?p` is `` _`p` ``, `x : p` is `x::p`, `p ..` is `Repeated(p)`, `#1 != 0 &` is
-`(x, y) -> x != 0`, `f[x] =.` is `Unset(f(x))`, `<>` is `StringJoin`, `Attributes[f] = {a}` is `Attributes(f) = [a]`; `end` is a Julia keyword and cannot be a variable. The body of `Module` with several
+`(x, y) -> x != 0`, `f[x] =.` is `Unset(f(x))`, `<>` is `StringJoin`, `Attributes[f] = {a}` is `Attributes(f) = [a]`, `#1^2 &` is `x -> x^2` or `Function(Slot(1)^2)`, `##` is `SlotSequence()`; `end` is a Julia keyword and cannot be a variable. The body of `Module` with several
 statements needs parentheses, `Module([y], (a; b))`: in a call, Julia reads `;` as the start of keyword arguments. In the text extracted from the PDF, `->` and `:>` look the
 same; when a rule's right-hand side must not be evaluated early, the book means `:>`.
 
 ## Done
 
-Ch. IV pp. 121-194 (4.2.8-4.10).
+Ch. IV, pp. 121-210 (4.2.8-4.12): the rest of the chapter is about options and is not
+runnable code.
 
 Fixed (branch `fix-sameq-mod`, merged 2026-12-06):
 - `SameQ(f(x), f(x))` and `SameQ([], [])` were `False` (identity, not structure). Since 2016.
@@ -49,6 +50,11 @@ on lists of unequal length raised an error (p. 184); stored values were not eval
 after `SetAttributes(f, Flat)` (p. 187); `f(x_) := Condition(...)` was replaced by a later
 `f(x_) := ...` (p. 190); `Attributes(f) = list` (p. 193).
 
+Fixed or added (branch `pure-functions`): `Function(x, body, attrs)` overflowed the stack in a
+rule and ignored its attributes (p. 203-204); `Function(body)` with slots (Mma's `#`, `&`); a
+variable of an outer `Function` in the head of an inner application was not replaced (p. 204);
+rules whose rhs is `False` never applied (p. 209); `Options`, `SetOptions`, `OptionQ` (p. 207-210).
+
 Missing features:
 - `Unequal` of lists: `[4] != []` stays unevaluated; Mma gives `True` (p. 126).
 
@@ -58,6 +64,9 @@ Missing features:
 - `Function` does not substitute its arguments into held parts of its body:
   `Map(a -> Unevaluated(f(a)), [1])` gives `[Unevaluated(f(a!3))]`, with `a!3` the renamed
   local. Symata binds the renamed variable instead of substituting. Stage E (p. 179).
+- Same cause: `incrementByN(n_) := Function(x, x += n, HoldFirst)` increments the local copy,
+  not the variable passed (p. 203); `Function(t, Hold(t))(2)` gives `Hold(t!1)`;
+  `nestedF(3)` shows `y$(x!77 + y)` rather than Mma's `Function(y$, 3 + y$)`. Stage E.
 - Parameters are not substituted textually into the body of a rule. With `fM(x_) := Module([x = 10], Print(x))`,
   Mma gives `Module([5 = 10], ...)` and an error for `fM(5)`; with `HoldAll` and `fM(a)`, the
   local variable shadows `a`. Symata prints 10 in both cases. Stage E (p. 192-194).
@@ -77,4 +86,4 @@ Differences from Mathematica:
 
 ## Next
 
-Ch. IV from 4.11 (p. 194): pure functions, then options; then Ch. V.
+Ch. V (p. 214), functional programming.

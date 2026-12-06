@@ -549,3 +549,94 @@ ClearAll(fMHold)
 Attributes(fMHold) = [HoldAll]
 T Attributes(fMHold) == [HoldAll]
 ClearAll(fMHold)
+
+# pg 195-205, pure functions. Mma's `#^2 &` is `x -> x^2` or `Function(Slot(1)^2)`.
+T Map(x -> x^2, [1, 2, Pi, 10]) == [1, 4, Pi^2, 100]
+ClearAll(f)
+f = (x -> x^2)
+T [f(1), f(2), f(Pi), f(10)] == [1, 4, Pi^2, 100]
+T DownValues(f) == []
+f = (x -> x^4)
+T f(2) == 16
+ClearAll(f)
+takeFirst = (x -> x[1])
+T takeFirst(Range(10)) == 1
+takeFirst = (x -> If(AtomQ(x), x, x[1]))
+T [takeFirst(5), takeFirst([3, 4, 5, 6])] == [5, 3]
+takeFirstP(x_) := Condition(x[1], Not(AtomQ(x)))
+T [takeFirstP(5), takeFirstP([3, 4, 5, 6])] == [takeFirstP(5), 3]
+T ((x, y) -> Intersection(x, y))([1, 2, 3, 4], [3, 4, 5, 6]) == [3, 4]
+ClearAll(a, b, c, a1, b1, c1)
+T ((x, y) -> Outer(Times, x, y))([a, b, c], [a1, b1, c1]) == [[a*a1, a*b1, a*c1], [a1*b, b*b1, b*c1], [a1*c, b1*c, c*c1]]
+T (x -> [x, Length(x)])([5, 6, 7, 8, 9, 10]) == [[5, 6, 7, 8, 9, 10], 6]
+# pg 198, extra arguments are ignored; too few: a warning
+T (x -> x[1])([1, 2], [3, 4]) == 1
+T Head(Function(Slot(1)^2)) == Function
+ourPlus = Function(Plus(SlotSequence()))
+T [ourPlus(1), ourPlus(1, 2), ourPlus(1, 2, 3)] == [1, 3, 6]
+firstTimesSumRest = Function([SlotSequence()][1] * Total(Drop([SlotSequence()], 1)))
+T [firstTimesSumRest(1), firstTimesSumRest(1, 2), firstTimesSumRest(1, 2, 3), firstTimesSumRest(2, 3, 4, 5)] == [0, 2, 5, 24]
+firstTimesSumRest1 = Function(Slot(1) * Plus(SlotSequence(2)))
+T [firstTimesSumRest1(1), firstTimesSumRest1(1, 2), firstTimesSumRest1(1, 2, 3), firstTimesSumRest1(2, 3, 4, 5)] == [0, 2, 5, 24]
+# pg 200, nested slot functions
+sortFirstElem = Function(Sort(Slot(1), Function(First(Slot(1)) <= First(Slot(2)))))
+T sortFirstElem([[2, 3], [1, 4], [5, 7], [3, 8]]) == [[1, 4], [2, 3], [3, 8], [5, 7]]
+T Head(Array(1, 3)[2]) == 1   # 1(2); in Julia syntax `1(2)` is a product
+T Array(Function(1), 10) == [1, 1, 1, 1, 1, 1, 1, 1, 1, 1]
+ClearAll(f)
+f(x_, y_) := Sin(x * y)
+T Function(f(Pi, Slot(1)))(1) == 0
+ClearAll(f, takeFirst, takeFirstP, ourPlus, firstTimesSumRest, firstTimesSumRest1, sortFirstElem)
+# pg 201-202, Function
+f = Function(x, x^2)
+T [f(1), f(2), f(Pi), f(10)] == [1, 4, Pi^2, 100]
+takeFirst = Function(x, If(AtomQ(x), x, First(x)))
+T [takeFirst(a), takeFirst([1, 2, 3])] == [a, 1]
+intSets = Function([x, y], Intersection(x, y))
+T [intSets([1, 2, 3], [2, 3, 4]), intSets([1, 2, 3], [4, 5, 6])] == [[2, 3], []]
+ClearAll(extMultiply, a, b, c, d, e, f)
+extMultiply = Function([x, y], Outer(Times, x, y))
+T extMultiply([a, b, c], [d, e, f]) == [[a*d, a*e, a*f], [b*d, b*e, b*f], [c*d, c*e, c*f]]
+nestedF = Function(x, Function(y, x + y))
+add3 = nestedF(3)
+T [add3(1), add3(5), add3(7)] == [4, 8, 10]
+T nestedF(3)(1) == 4
+# pg 204, Function with attributes
+ClearAll(f)
+halfListable(f_, x_, y_) := Function(t, f(t, y), [Listable])(x)
+T halfListable(f, [1, 2], [3, 4, 5]) == [f(1, [3, 4, 5]), f(2, [3, 4, 5])]
+makeHalfListable(f_) := Function([x, y], Function(t, f(t, y), [Listable])(x))
+newf = makeHalfListable(f)
+T newf([1, 2], [3, 4, 5]) == [f(1, [3, 4, 5]), f(2, [3, 4, 5])]
+T newf([1, 2, 3], [4, 5]) == [f(1, [4, 5]), f(2, [4, 5]), f(3, [4, 5])]
+ClearAll(takeFirst, intSets, extMultiply, nestedF, add3, halfListable, makeHalfListable, newf)
+
+# pg 205-206, defaults
+ClearAll(f, g, a, b, c, d)
+f(x_, y_:1, z_:2) := x + y + z
+T [f(1), f(1, 3), f(1, 3, 5)] == [4, 6, 9]
+g(x_, y_:1, z_, t_:2) := [x, y, z, t]
+T [g(a), g(a, b), g(a, b, c), g(a, b, c, d)] == [g(a), [a, 1, b, 2], [a, b, c, 2], [a, b, c, d]]
+ClearAll(f, g)
+# pg 207-209, options. Mma's `opts___?OptionQ` is opts___`OptionQ`.
+ClearAll(findPrimes, printOption, showPrimes, searchNumber)
+findPrimes(x_List, opts___`OptionQ`) := Module([snumber], (
+    snumber = searchNumber ./ Flatten([opts]) ./ (searchNumber => 10);
+    Cases(x, _`PrimeQ`, 1, snumber)))
+showPrimes(x_List, opts___`OptionQ`) := Module([res, printq], (
+    printq = printOption ./ Flatten([opts]) ./ (printOption => True);
+    res = findPrimes(x, opts);
+    If(printq, Print("This is the printed result: ", res));
+    res))
+T showPrimes(Range(50), printOption => False) == [2, 3, 5, 7, 11, 13, 17, 19, 23, 29]
+T showPrimes(Range(50), searchNumber => 5, printOption => False) == [2, 3, 5, 7, 11]
+T Head(findPrimes(Range(50), 5)) == findPrimes
+ClearAll(findPrimes, showPrimes)
+# pg 210
+ClearAll(f)
+Options(f) = [Heads => True, anotherOption => someValue]
+T Options(f) == [Heads => True, anotherOption => someValue]
+SetOptions(f, anotherOption => differentValue)
+T Options(f) == [Heads => True, anotherOption => differentValue]
+T Head(SetOptions(f, thirdOption => itsValue)) == SetOptions   # warns
+ClearAll(f)
