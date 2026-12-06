@@ -1,0 +1,6 @@
+commit fbd759c
+date 2026-12-06
+time 1796536283
+subject Merge branch 'rule-order': stage C.3, user rules before builtins, upvalue fixes
+julia 1.13.4
+run 2026-12-06

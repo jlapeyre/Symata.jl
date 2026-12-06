@@ -1,0 +1,6 @@
+commit 7d2d2d4
+date 2026-12-05
+time 1796529972
+subject Merge branch 'eval-once': evaluate an expression once if no rule changes it (stage C.2)
+julia 1.13.4
+run 2026-12-06

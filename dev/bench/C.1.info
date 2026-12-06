@@ -1,0 +1,6 @@
+commit 2587375
+date 2026-12-05
+time 1796527683
+subject Merge branch 'freesyms': cheaper free-symbol sets (stage C.1)
+julia 1.13.4
+run 2026-12-06
