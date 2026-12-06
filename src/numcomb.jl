@@ -66,10 +66,10 @@ returns the number of primes less than or equal to `n`.
 @mkapprule Permutations nargs => 1:2  """
     Permutations(expr)
 
-give a list of all permutations of elements in `expr`.
+give a list of all distinct permutations of elements in `expr`.
 """
 
-@doap Permutations(x::Mxpr) = tolistoflistsfixed(Combinatorics.permutations(margs(x)))
+@doap Permutations(x::Mxpr) = tolistoflistsfixed(unique(Combinatorics.permutations(margs(x))))
 
 ### Subsets
 
