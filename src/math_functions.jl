@@ -963,7 +963,7 @@ end
 # TODO: handle 3rd argument
 #### Mod
 @mkapprule  Mod  :nargs => 2
-do_Mod(mx::Mxpr, x::T, y::V) where {T<:Integer, V<:Integer} = mod1(x,y)
+do_Mod(mx::Mxpr, x::Real, y::Real) = mod(x, y)
 
 #### DivRem
 @mkapprule  DivRem  :nargs => 2
