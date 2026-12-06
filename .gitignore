@@ -29,3 +29,4 @@ mma_attributes*
 pysrc/isympy.pyc
 Manifest.toml
 .CondaPkg/
+dev/bench_log*.html
