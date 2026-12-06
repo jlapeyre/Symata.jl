@@ -26,10 +26,10 @@ Most of the core is `doeval` and what it calls.
 
 ## 2. Data structures
 
-### Expressions: `Mxpr{T}` (mxpr.jl)
+### Expressions: `Mxpr` (mxpr.jl)
 
 ```julia
-mutable struct Mxpr{T}
+mutable struct Mxpr
     head::Any
     args::Vector{Any}
     fixed::Bool        # "at fixed point in the current environment"
@@ -39,9 +39,12 @@ mutable struct Mxpr{T}
 end
 ```
 
-- If the head is a `Symbol`, `T` is that symbol: `f(x)` is an `Mxpr{:f}`. Any other head (an
-  `Mxpr`, a Julia function) gives `Mxpr{GenHead}`. The head is also stored in `head`.
-- So the head cannot be changed in place; `mxprnewhead` builds a new object.
+- The head is only in the field `head` (since stage D.2; before, it was also the type parameter,
+  `Mxpr{:f}`). A head may be a symbol or anything else (an `Mxpr`, a Julia function).
+- `mxprnewhead` still builds a new object that shares the fields, rather than changing the head
+  in place.
+- Code that selects a method by the head of an argument uses `@headdispatch` (headdispatch.jl):
+  see section 4.
 - Every `mxpr(...)` call allocates the struct and the args vector, and increments the global
   timestamp. A new expression's `syms` is the shared empty vector `NOSYMS`; `ownsyms!` replaces it
   with a vector of its own before the first symbol is added.
@@ -154,7 +157,7 @@ allocates 245 kB, about 9 µs and 5 kB per level (1.26 ms and 530 kB before stag
 ```julia
 @mkapprule Cos nargs => 1        # registers BUILTIN_RULES[:Cos] = mx -> do_Cos(mx, margs(mx)...)
                                  # plus a fallback do_Cos(mx::Mxpr{:Cos}, args...) = mx
-@doap Cos(x::Number) = cos(x)    # defines do_Cos(mx::Mxpr{:Cos}, x::Number)
+@doap Cos(x::Number) = cos(x)    # defines do_Cos(mx::Mxpr, x::Number)
 @builtin apprules(mx::Mxpr{:Foo}) = ...   # a builtin rule written by hand; registered the same way
 ```
 
@@ -173,11 +176,18 @@ The evaluation loop calls `apply_builtin(mx)`, which looks up the head in `BUILT
 - A Python exception from SymPy is caught in `apprules_catch_python`, reported, and the
   expression returned unevaluated.
 
-**State.** The macro layer works and is easy to use. The cost is in the dispatch: argument types
-are `Any` and the head is a type parameter, so every `apprules` and `do_*` call is a runtime
-dispatch over a large method table, and each new head compiles new code. The evaluation loop is now
-`@nospecialize`, which removed per-head compilation of the loop itself (0.3 s for each new head) but
-not the dynamic dispatch.
+**Head dispatch.** A method that selects on the head of an argument is written as before,
+`do_Power(mx, b::Mxpr{:Times}, e::Integer)`, and goes through `@headdispatch` (directly, or via
+`@doap`, `@mkapprule` and the curry macros). The macro rewrites it to take a head tag for each
+argument, `_hd_do_Power_3(::Head{:Times}, ::HeadTag, mx::Mxpr, b::Mxpr, e::Integer)`, and `do_Power`
+gets one `@inline` entry method per arity that looks up the tags (a `Dict`, about 7 ns) and calls
+the rewritten methods. Julia's rules of specificity apply to the tags as they did to `Mxpr{:h}`.
+The functions that do this are listed in `HEAD_DISPATCHED`, and `check_headdispatch()` (run by the
+tests) verifies that none of their methods bypasses the macro. Details at the top of
+headdispatch.jl.
+
+**State.** The macro layer works and is easy to use. Argument types are `Any`, so `do_*` calls are
+a runtime dispatch, now with a tag lookup in front. The evaluation loop is `@nospecialize`.
 
 ## 5. The fixed-point cache: `fixed`, `canon`, `age`, `syms`
 
@@ -558,18 +568,10 @@ converted. Two findings on the way, both about Julia's dynamic dispatch:
   master too. Replaced by `length(nmx.args)`. Other dynamic calls to Base functions with
   large method tables (`length`, `==`, `getindex`) in the hot path may cost the same.
 
-**D.2, next: remove the type parameter.** Not started. Inventory (2026-12-06, excluding the
-generated `src/precompile.jl`, which is regenerated afterwards with `scripts/gen_precompile.jl`):
-- 94 `do_X(mx::Mxpr{:X}, ...)` first arguments: redundant, become `mx::Mxpr` (mechanical;
-  `@doap` and `@mkapprule` generate most of them).
-- About 277 sites that dispatch on the head of an argument: `do_X` methods with typed
-  arguments (`do_Power(mx, b::Mxpr{:Times}, e::Integer)`), `Base.show` and `latex_string`
-  methods (Output.jl, latex.jl), `jslexless` and the `Plus`/`Times` code (sortorderless.jl,
-  56 sites), `substcopy`, `_upset_one`, predicates. Per file: sortorderless 56, symbols 25,
-  latex 21, predicates 19, mxpr 19, math_functions 16, Output 15, sympy 14, expanda 10, ...
-- 19 type aliases (`Orderless`, `BlankXXX`, `Rules`, `Holds`, `FlatT`, `ListT`, ...) and 22
-  `isa(x, Mxpr{:X})` tests: become head tests.
-- Constructors in mxpr.jl (`mxpr`, `mxpra`, `mxprcf`, `mxprnewhead`, `Mxpr{GenHead}`).
+**D.2 done (branch `d2-head-param`): `Mxpr` has no type parameter.** Inventory before the
+change: 94 redundant `do_X(mx::Mxpr{:X}, ...)` first arguments, about 277 sites that selected a
+method by the head of an argument, 19 type aliases (`Orderless`, `ListT`, ...), 22
+`isa(x, Mxpr{:X})` tests, and the constructors.
 
 Design question (asked 2026-12-06). Decided 2026-12-06: option 1, the macro. Reason: the
 macros exist already, so a change in how head dispatch is compiled is a change to the macro
@@ -589,9 +591,43 @@ the tag at run time, `Head{h}()`, costs 66 ns, as much as the construction cost 
 hand-written `if` 3 ns. So the macro registers every head a method names in a tag table, and
 any other head (or non-symbol head) gets one generic tag. No method names those heads, so
 dispatch is unchanged.
-Whichever is chosen: one branch, small commits, tests on 1.10 and 1.13, then
-`scripts/bench_history.sh D.2:HEAD` before merging (expected: 2-17% faster where many
-expressions are built; see the construction measurement above).
+
+What was done:
+- `@headdispatch` (headdispatch.jl), as in option 1, for every function with several methods one
+  of which names a head (about 120 functions, listed in `HEAD_DISPATCHED`). `@doap`,
+  `@mkapprule`, the curry macros and the methods built from strings in math_functions.jl use it
+  for the functions in the list.
+- `do_X(mx::Mxpr{:X}, ...)` became `do_X(mx::Mxpr, ...)`; single-method functions take `Mxpr`.
+- By hand, where a macro did not fit: `meval_arguments` tests for `List` (hot path, two
+  methods); `canonexpr!` selects by head in `canonexpr_mxpr!` (it did already, with `isa`); the
+  two `jslexless` methods that used the parameter as a value (same head; order of heads) are
+  one method on `(Mxpr, Mxpr)`; `flatten` and `flatten_recursive` compared types to find nested
+  expressions with the same head and now compare heads (comparing types would now flatten
+  every nested expression); `Join` lost its same-head condition with the parameter and checks
+  it in the body; `isa(x, Mxpr{:h})` became `is_Mxpr(x, :h)`.
+- The aliases are not types any more; the macro understands them in signatures.
+
+Findings (Julia 1.13):
+- While the parameter still existed, a rewritten method took the abstract `Mxpr`, so code
+  below it was slower. Benchmarks taken half way were misleading.
+- With the head in the type, Julia compiled a call to a family of at most three methods on an
+  untyped argument into a chain of `isa` tests, and code specialized for one head resolved
+  its calls statically and inferred their results. Two consequences, both fixed: the macro's
+  catch-all method (which passes unmatched calls to the varargs methods) pushed small
+  families past three methods, so it is defined only for functions that have a varargs
+  method; and helpers in `collectmplus!` returned tuples of values with non-inferred types,
+  whose tuple type is looked up at run time (`jl_inst_arg_tuple_type`). They now return
+  `AnyTuple2`/`AnyTuple3` and are inlined. Entries are `@inline` (10 ns per call).
+- `src/precompile.jl`: 754 statements, was 1134. First evaluation of eight new expressions in a
+  fresh session: 1.6 s -> 0.6 s. Load time unchanged (2.6 s).
+
+Timings (`dev/bench_log_rel.md`, D.1 -> D.2, percent of 0.5.0): no case slower. `g(20)` 19 ->
+12, `Cases` 56 -> 33, `Table(f(i), ...)` 28 -> 17, `Table(mfun(i), ...)` 30 -> 18, `Do` 96 ->
+62, `Do` with `Continue` 81 -> 44, `Map(x -> x + 1, ...)` 94 -> 75, `Expand` 49 -> 45, SymPy
+calls unchanged. Not in the log: sorting a sum of 300 compound terms with the same head
+(`Apply(Plus, ...)`) is about 30% slower than with D.1 (two tag lookups and a dispatch over 4
+arguments in each `jslexless` call).
+
 
 Timings (Julia 1.13, master -> D.1): `bench_core.jl` 0-11% faster (`Map(x -> x + 1, ...)`
 66.6 -> 59.3 ms, `Table(f(i), ...)` 828 -> 742 µs), `bench_flow.jl` 6-25% faster (`Do` with
@@ -611,8 +647,7 @@ Depends on C (how the cache treats symbol changes).
 
 A first, as a cleanup release. Then B, since it fixes visible wrong answers and does not depend on
 the others. Done by 2026-12-06: A, B, C.1, C.2, C.4, C.3, then `With` and integer overflow,
-then D.1 (merged to master, not pushed). Next: D.2 (design question above), which should
-change no behavior. Performance items from the benchmark log wait until after D.2 or E
+then D.1 and D.2 (merged to master, not pushed). D.2 changed no behavior. Performance items from the benchmark log wait until after D.2 or E
 (see "Deferred performance work").
 E last. (C.3 was first in the earlier plan because C.4 unwraps `Return` where a user rule
 fires; that place exists already and C.3 only moves the builtin around it.) No release is planned for C.3 and C.4; each is tested and merged to master
