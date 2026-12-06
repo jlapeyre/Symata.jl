@@ -50,6 +50,48 @@ concatenate arguments of expressions with the same `Head`, returning an expressi
     mxpra(mhead(args[1]),nargs)
 end
 
+### Append, Prepend, AppendTo, PrependTo
+
+@mkapprule Append :nargs => 2  """
+    Append(expr, e)
+
+a copy of `expr` with `e` added at the end.
+"""
+@doap Append(x::Mxpr, e) = (a = copy(margs(x)); push!(a, e); mxpra(mhead(x), a))
+
+@mkapprule Prepend :nargs => 2  """
+    Prepend(expr, e)
+
+a copy of `expr` with `e` added at the beginning.
+"""
+@doap Prepend(x::Mxpr, e) = (a = copy(margs(x)); pushfirst!(a, e); mxpra(mhead(x), a))
+
+@mkapprule AppendTo :nargs => 2  """
+    AppendTo(s, e)
+
+set `s` to `Append(s, e)` and return the new value. The old value is not modified.
+"""
+@doap AppendTo(s::SJSym, e) = appendto(mx, :Append, s, e)
+
+@mkapprule PrependTo :nargs => 2  """
+    PrependTo(s, e)
+
+set `s` to `Prepend(s, e)` and return the new value.
+"""
+@doap PrependTo(s::SJSym, e) = appendto(mx, :Prepend, s, e)
+
+function appendto(mx, h, s, e)
+    val = symval(s)
+    if ! isa(val, Mxpr)
+        @symwarn("$(mhead(mx)): $s has no value that is an expression")
+        return mx
+    end
+    warncheckprotect(s) || return mx
+    new = doeval(mxpr(h, val, e))
+    setsymval(s, new)
+    new
+end
+
 ### Rest
 
 @mkapprule Rest :nargs => 1
