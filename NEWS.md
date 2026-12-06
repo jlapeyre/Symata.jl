@@ -24,6 +24,7 @@ Mostly a rework of the core: pattern matching, evaluation, and flow control.
 
 - A test on a blank with a head makes a rule more specific: `f(x_Integer`EvenQ`)` is tried before `f(x_Integer)`, as in Mathematica 6 and later.
 - A definition whose left-hand side differs from an existing one only in the names of pattern variables replaces it (`f(y_) := ...` replaces `f(x_) := ...`).
+- A `Condition` on the right-hand side counts as part of the left-hand side: `f(x_) := Condition(x^2, x > 0)` and `f(x_) := 0` are two definitions (the second replaced the first).
 
 ### Evaluation and flow control
 
@@ -38,6 +39,8 @@ Mostly a rework of the core: pattern matching, evaluation, and flow control.
 - Adjacent `Sequence` arguments are spliced correctly. `h(Sequence(), Sequence(), a)` applied a
   2-argument rule.
 - `FixedQ` of a freshly evaluated expression is `True`.
+- A listable function applied to lists of unequal length warns and is left unevaluated (it raised an error).
+- Changing the attributes of `f` causes stored expressions containing `f` to be evaluated again.
 
 ### Numbers
 
@@ -64,12 +67,14 @@ Mostly a rework of the core: pattern matching, evaluation, and flow control.
 ### New
 
 - `With` is implemented. Before, it evaluated its arguments and assigned them globally.
+- `Block` is implemented. Before, it did not exist: `Block([i = 5], a)` assigned `i` globally.
 - `Sort(list, p)` sorts with an ordering function.
 - `MemberQ`, `FromDigits`, `RealDigits`, `IntegerPart`, `FractionalPart`, `Pick`, `StringMatchQ`.
 - `Unset(x)` (Mathematica's `x =.`) removes the value of `x` and keeps its definitions; `Unset(f(args))` removes one definition of `f`.
 - `Reap`, `Sow`, `Outer`.
 - `x |> f` means `f(x)`, like Mathematica's `x // f`.
 - `Cases(expr, pattern, levelspec, n)` returns at most `n` results; `DeleteCases` takes a level specification.
+- `Attributes(f) = [a, b]` sets the attributes of `f`. `SetAttributes` and `ClearAttributes` accept lists of symbols and of attributes.
 
 ### Performance
 

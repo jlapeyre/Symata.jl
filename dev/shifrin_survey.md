@@ -6,13 +6,13 @@ Symata. Plan and conventions: `plan.md`. Working examples become tests in
 
 Translation notes: `f[x]` is `f(x)`, `{a, b}` is `[a, b]`, `x_ /; c` is `Condition(x_, c)`,
 `_?p` is `` _`p` ``, `x : p` is `x::p`, `p ..` is `Repeated(p)`, `#1 != 0 &` is
-`(x, y) -> x != 0`, `f[x] =.` is `Unset(f(x))`, `<>` is `StringJoin`. The body of `Module` with several
+`(x, y) -> x != 0`, `f[x] =.` is `Unset(f(x))`, `<>` is `StringJoin`, `Attributes[f] = {a}` is `Attributes(f) = [a]`; `end` is a Julia keyword and cannot be a variable. The body of `Module` with several
 statements needs parentheses, `Module([y], (a; b))`: in a call, Julia reads `;` as the start of keyword arguments. In the text extracted from the PDF, `->` and `:>` look the
 same; when a rule's right-hand side must not be evaluated early, the book means `:>`.
 
 ## Done
 
-Ch. IV pp. 121-179 (4.2.8-4.7).
+Ch. IV pp. 121-194 (4.2.8-4.10).
 
 Fixed (branch `fix-sameq-mod`, merged 2026-12-06):
 - `SameQ(f(x), f(x))` and `SameQ([], [])` were `False` (identity, not structure). Since 2016.
@@ -44,6 +44,11 @@ Fixed or added (branch `rules-reap-outer`): rule order with tests (p. 174), repl
 with renamed pattern variables (p. 175), `Unset(f(args))` (p. 176), `Set(Unevaluated(lhs), v)`
 and a `Sequence` in the lhs of `Set` (p. 179), `Reap`, `Sow`, `Outer` (p. 166-167).
 
+Fixed or added (branch `block-attributes`): `Block` did not exist (p. 181); a listable function
+on lists of unequal length raised an error (p. 184); stored values were not evaluated again
+after `SetAttributes(f, Flat)` (p. 187); `f(x_) := Condition(...)` was replaced by a later
+`f(x_) := ...` (p. 190); `Attributes(f) = list` (p. 193).
+
 Missing features:
 - `Unequal` of lists: `[4] != []` stays unevaluated; Mma gives `True` (p. 126).
 
@@ -53,6 +58,9 @@ Missing features:
 - `Function` does not substitute its arguments into held parts of its body:
   `Map(a -> Unevaluated(f(a)), [1])` gives `[Unevaluated(f(a!3))]`, with `a!3` the renamed
   local. Symata binds the renamed variable instead of substituting. Stage E (p. 179).
+- Parameters are not substituted textually into the body of a rule. With `fM(x_) := Module([x = 10], Print(x))`,
+  Mma gives `Module([5 = 10], ...)` and an error for `fM(5)`; with `HoldAll` and `fM(a)`, the
+  local variable shadows `a`. Symata prints 10 in both cases. Stage E (p. 192-194).
 
 Differences from Mathematica:
 - Reaching the iteration limit (4096, not settable; Mma's `$IterationLimit`) unwinds the whole
@@ -69,5 +77,4 @@ Differences from Mathematica:
 
 ## Next
 
-Ch. IV from 4.8 (p. 180): Module/Block/With, attributes, pure functions, options. Much of
-this is scoping, which stage E changes. Much of this is scoping, which stage E changes.
+Ch. IV from 4.11 (p. 194): pure functions, then options; then Ch. V.
