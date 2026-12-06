@@ -708,6 +708,34 @@ end
     MListA(nargs)
 end
 
+### Pick
+
+@sjdoc Pick """
+    Pick(list, sel)
+
+return the elements of `list` for which the corresponding element of `sel` is `True`.
+
+    Pick(list, sel, patt)
+
+return the elements of `list` for which the corresponding element of `sel` matches `patt`.
+"""
+@mkapprule Pick :nargs => 2:3
+
+@doap Pick(lst::Mxpr, sel::Mxpr) = pick(mx, lst, sel, x -> x === true)
+@doap function Pick(lst::Mxpr, sel::Mxpr, patt)
+    jp = compile_pattern(patt)
+    pick(mx, lst, sel, x -> cmatch(x, jp))
+end
+
+function pick(mx, lst, sel, keep)
+    length(lst) == length(sel) || return mx
+    nargs = newargs()
+    for (a, s) in zip(margs(lst), margs(sel))
+        keep(s) && push!(nargs, a)
+    end
+    mxpra(mhead(lst), nargs)
+end
+
 ### Union
 
 @mkapprule Union

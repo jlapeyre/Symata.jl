@@ -53,14 +53,15 @@ Mostly a rework of the core: pattern matching, evaluation, and flow control.
 - `FreeQ` looks at heads, as in Mathematica: `FreeQ(h(1), h)` is `False`.
 - `Union`, `Intersection`, and `Complement` sort their result.
 - `Transpose` works on lists of lists whose elements are lists (it required a matrix of non-lists).
-- `Take` past the end of a list threw a Julia `BoundsError`; it now warns and is left unevaluated.
+- `Part` out of range (`[1][2]`) and `Take` or `Drop` past the end of a list or with an invalid specification raised Julia errors; they now warn and are left unevaluated.
+- `(u, v) -> body` defines a function of two arguments (it raised an error when called).
 - Assigning to a protected head (`f(x_) := (x = 5); f(2a)`) raised an error that aborted evaluation. `Set` now warns and returns the right-hand side, as in Mathematica; so does assigning to a number.
 
 ### New
 
 - `With` is implemented. Before, it evaluated its arguments and assigned them globally.
 - `Sort(list, p)` sorts with an ordering function.
-- `MemberQ`, `FromDigits`, `RealDigits`.
+- `MemberQ`, `FromDigits`, `RealDigits`, `IntegerPart`, `FractionalPart`, `Pick`, `StringMatchQ`.
 - `Unset(x)` (Mathematica's `x =.`) removes the value of `x` and keeps its definitions.
 - `x |> f` means `f(x)`, like Mathematica's `x // f`.
 - `Cases(expr, pattern, levelspec, n)` returns at most `n` results; `DeleteCases` takes a level specification.

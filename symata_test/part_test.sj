@@ -55,3 +55,10 @@ T If(BigIntInput(), 1[0] == BigInt, 1[0] == Int64 || 1[0] == Int32)
 T z[0] == Symbol
 
 Apply(ClearAll,UserSyms())
+
+# Out-of-range Part and invalid Take/Drop specifications warn and are left unevaluated
+# (were Julia BoundsError, MethodError)
+T Head([1][2]) == Part
+T Head(Take([1, 2, 3], 2.5)) == Take
+T Head(Drop([1, 2, 3], x)) == Drop
+T Drop([1, 2, 3], 1) == [2, 3]

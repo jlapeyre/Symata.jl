@@ -476,3 +476,9 @@ T Transpose([[[1, 2], [3, 4]], [[5, 6], [7, 8]]]) == [[[1, 2], [5, 6]], [[3, 4],
 T Transpose([[[1, 5, 9], [1, 6, 9]], [[4], [41]]]) == [[[1, 5, 9], [4]], [[1, 6, 9], [41]]]
 # Take out of range is left unevaluated (was a Julia BoundsError)
 T Head(Take([1], 2)) == Take
+
+# Pick
+T Pick([a, b, c], [True, False, True]) == [a, c]
+T Pick([a, b, c], [1, 2, 3], _`OddQ`) == [a, c]
+T Head(Pick([a, b], [True])) == Pick
+ClearAll(a, b, c)

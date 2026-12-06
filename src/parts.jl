@@ -65,7 +65,16 @@ Julia types such as `Array`, or the element with key `n` for `Dict`'s.
 `Part` also indexes into some sympy objects, such as sympy Tuples.
 """
 
-@doap Part(texpr,tinds...) = getpart2(texpr,tinds...)
+# Mma: Part::partw, "Part n of expr does not exist". Warn and leave unevaluated.
+@doap function Part(texpr, tinds...)
+    try
+        getpart2(texpr, tinds...)
+    catch e
+        e isa BoundsError || rethrow()
+        @symwarn("Part: part $(join(map(wrapout, tinds), ", ")) of $(wrapout(texpr)) does not exist")
+        mx
+    end
+end
 
 function getpart2(texpr,tinds...)
     for tind in tinds
@@ -304,9 +313,18 @@ returns `expr` keeping only the `m`th through `n`th arguments, with step `s`.
 apply `spec1` at level `1`, `spec2` at level `2`...
 """
 @mkapprule Take
+function badseqspec(f, rawspecs, specs)
+    i = findfirst(isnothing, specs)
+    i === nothing && return false
+    @symwarn("$f: $(wrapout(rawspecs[i])) is not a valid sequence specification")
+    return true
+end
+
 @doap function Take(x::Mxpr, rawspecs...)
+    specs = map(sequencespec, rawspecs)
+    badseqspec("Take", rawspecs, specs) && return mx
     try
-        take(x, map(sequencespec, rawspecs)...)
+        take(x, specs...)
     catch e
         e isa BoundsError || rethrow()
         @symwarn("Take: cannot take positions $(join(map(wrapout, rawspecs), ", ")) of an expression of length $(length(x))")
@@ -337,7 +355,11 @@ take(x,spec::SequenceAll)   = mxpr(mhead(x), margs(x)...)
 """
 
 @mkapprule Drop
-@doap Drop(x::Mxpr, rawspecs...) = drop(x,map(sequencespec, rawspecs)...)
+@doap function Drop(x::Mxpr, rawspecs...)
+    specs = map(sequencespec, rawspecs)
+    badseqspec("Drop", rawspecs, specs) && return mx
+    drop(x, specs...)
+end
 drop(x, onespec, specs...) = mxpr(mhead(x),map(t -> drop(t,specs...), margs(drop(x,onespec)))...)
 drop(x,spec::SequenceN) = mxpr(mhead(x), margs(x)[spec.n>0 ? (((spec.n)+1):end) : (1:length(x)+spec.n)]...)
 drop(x,spec::SequenceUpToN) = drop(x,SequenceN(spec.n))

@@ -174,3 +174,9 @@ T Mod(9, 3) == 0
 T Mod(10, 3) == 1
 T Mod(-7, 3) == 2
 T Mod(7.5, 2) == 1.5
+
+# IntegerPart, FractionalPart
+T [IntegerPart(1.5), IntegerPart(-1.5), IntegerPart(3/2), IntegerPart(-7/2), IntegerPart(Pi), IntegerPart(-E), IntegerPart(7)] == [1, -1, 1, -3, 3, -2, 7]
+T [FractionalPart(1.5), FractionalPart(-7/2), FractionalPart(7)] == [0.5, -1/2, 0]
+T FractionalPart(Pi) == Pi - 3
+T IntegerPart([1.5, 2.7]) == [1, 2]

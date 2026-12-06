@@ -11,7 +11,7 @@ same; when a rule's right-hand side must not be evaluated early, the book means 
 
 ## Done
 
-Ch. IV pp. 121-151 (4.2.8-4.4.9).
+Ch. IV pp. 121-165 (4.2.8-4.6.3).
 
 Fixed (branch `fix-sameq-mod`, merged 2026-12-06):
 - `SameQ(f(x), f(x))` and `SameQ([], [])` were `False` (identity, not structure). Since 2016.
@@ -34,6 +34,11 @@ The book's p. 136 result `[998]` comes from rounding in `N(Pi, 1000)`; the test 
 Fixed (branch `set-unset-pipe`): `Set` on a protected head raised an error that aborted
 evaluation (p. 146); `Unset` did not exist (p. 143); `x |> f` was not translated (p. 149).
 
+Fixed or added (branch `fix-part-take-lambda`): `Part` out of range, `Take`/`Drop` with a bad
+specification raised Julia errors (p. 159, 162); `(u, v) -> body` (p. 129, 165); `IntegerPart`,
+`FractionalPart` (p. 152), `Pick`, `StringMatchQ` (p. 164). Mma's `<>` is `StringJoin`; `*`
+between strings is `Times`.
+
 Missing features:
 - `Unequal` of lists: `[4] != []` stays unevaluated; Mma gives `True` (p. 126).
 
@@ -41,6 +46,9 @@ Missing features:
 - `SetDelayed` on a protected head still raises an error that aborts evaluation (`Set` warns).
 
 Differences from Mathematica:
+- Reaching the iteration limit (4096, not settable; Mma's `$IterationLimit`) unwinds the whole
+  top-level evaluation: `r = f(x)` with `f(x_) := g(x); g(x_) := f(x)` returns `Hold(g(x))`
+  and does not assign `r`. In Mma only that subexpression becomes `Hold(...)` (p. 156).
 - `Trace()` switches tracing of evaluation on and off; Mma's `Trace(expr)` returns the list of
   evaluation steps (p. 139).
 - Mma's prefix `f @ x` has no Symata form; postfix `x // f` is `x |> f`.
@@ -52,5 +60,5 @@ Differences from Mathematica:
 
 ## Next
 
-Ch. IV from 4.5 (p. 151): functions of one and several variables, multiple definitions,
-Module/Block/With, attributes, pure functions, options. Much of this is scoping, which stage E changes.
+Ch. IV from 4.6.3.4 (p. 165): more examples of functions of several variables, multiple
+definitions, Module/Block/With, attributes, pure functions, options. Much of this is scoping, which stage E changes.

@@ -1024,6 +1024,32 @@ end
 @mkapprule  Mod  :nargs => 2
 do_Mod(mx::Mxpr, x::Real, y::Real) = mod(x, y)
 
+#### IntegerPart, FractionalPart
+
+@sjdoc IntegerPart """
+    IntegerPart(x)
+
+the integer part of `x`: `x` rounded toward zero.
+"""
+@mkapprule IntegerPart :nargs => 1
+set_sysattributes(:IntegerPart, :Listable)
+
+@doap IntegerPart(x::Integer) = x
+@doap IntegerPart(x::Real) = _narrow(trunc(BigInt, x))
+@doap IntegerPart(x) = is_Numeric(x) ? doeval(mxpr(:Times, mxpr(:Sign, x), mxpr(:Floor, mxpr(:Abs, x)))) : mx
+
+@sjdoc FractionalPart """
+    FractionalPart(x)
+
+the fractional part of `x`: `x - IntegerPart(x)`.
+"""
+@mkapprule FractionalPart :nargs => 1
+set_sysattributes(:FractionalPart, :Listable)
+
+@doap FractionalPart(x::Integer) = 0
+@doap FractionalPart(x::Real) = x - trunc(x)
+@doap FractionalPart(x) = is_Numeric(x) ? doeval(mxpr(:Plus, x, mxpr(:Times, -1, mxpr(:IntegerPart, x)))) : mx
+
 #### DivRem
 @mkapprule  DivRem  :nargs => 2
 do_DivRem(mx::Mxpr, x::T, y::V) where {T<:Integer, V<:Integer} = mxprcf(:List,divrem(x,y)...)
