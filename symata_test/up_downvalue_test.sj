@@ -276,3 +276,17 @@ g(Apply(Sequence, [1, 2])) = 3
 T g(1, 2) == 3
 T Length(DownValues(g)) == 1
 ClearAll(g)
+
+# A Condition on the rhs is part of the lhs when comparing definitions
+ClearAll(f)
+f(x_) := Condition(x^2, x > 0)
+f(x_) := 0
+T Length(DownValues(f)) == 2
+T [f(2), f(-2)] == [4, 0]
+f(y_) := Condition(y^3, y > 0)
+T Length(DownValues(f)) == 2
+T f(2) == 8
+Unset(f(x_))
+T Length(DownValues(f)) == 1
+T Head(f(-2)) == f
+ClearAll(f)

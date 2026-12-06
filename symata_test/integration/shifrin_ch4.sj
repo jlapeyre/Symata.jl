@@ -444,3 +444,108 @@ giveDefinitions(wordFunction, [["computer", "programs"], ["computer", "science"]
 T Length(DownValues(wordFunction)) == 4
 T wordFunction("computer", "science") == 15
 ClearAll(wordFunction, wlist, wlist1, giveDefinitions)
+
+# pg 181, Module
+ClearAll(numberSum, sum, i)
+numberSum(n_Integer) := Module([sum = 0, i], (For(i = 1, i <= n, i += 1, sum = sum + i); sum))
+T numberSum(10) == 55
+T [i, sum] == [i, sum]
+ClearAll(numberSum)
+# pg 181, Block
+ClearAll(a, i)
+a := i^2
+i = 3
+T a == 9
+T Block([i = 5], a) == 25
+T a == 9
+ClearAll(a, i)
+# pg 182, With
+T With([i = 2], i = 3) == 3   # warns: cannot assign to raw object 2
+# pg 183, Listable
+ClearAll(flst)
+flst(x_) := x^2
+SetAttributes(flst, Listable)
+testlist = Range(10)
+testlist1 = Map(Range, Range(5))
+T flst(testlist) == [1, 4, 9, 16, 25, 36, 49, 64, 81, 100]
+T flst(testlist1) == [[1], [1, 4], [1, 4, 9], [1, 4, 9, 16], [1, 4, 9, 16, 25]]
+# `end` is a Julia keyword
+ClearAll(intervalLength)
+intervalLength([start_, stop_]) := stop - start
+SetAttributes(intervalLength, Listable)
+T intervalLength([[1, 4], [2, 7], [5, 10]]) == [[intervalLength(1), intervalLength(4)],
+    [intervalLength(2), intervalLength(7)], [intervalLength(5), intervalLength(10)]]
+ClearAll(intervalLength)
+# pg 184. Warns about unequal lengths
+ClearAll(f)
+SetAttributes(f, Listable)
+T Head(f([1, 2], [3, 4, 5])) == f
+ClearAll(f)
+# pg 185
+T Length([[1, 2], [3, 4, 5], [6]] + [[1], [2, 3], [4, 5, 6]]) == 3
+T Head(([[1, 2], [3, 4, 5], [6]] + [[1], [2, 3], [4, 5, 6]])[1]) == Plus
+T Abs(Exp(Sin(N(Range(5)))^3)[1] - 1.81452) < 10^(-5)
+# pg 185-186, Clear and ClearAll
+Clear(flst)
+T flst([1, 2, 3]) == [flst(1), flst(2), flst(3)]
+ClearAll(flst)
+T Head(flst([1, 2, 3])) == flst
+# pg 186, Orderless
+ClearAll(fsort)
+SetAttributes(fsort, Orderless)
+T Apply(fsort, [13, 13, 15, 11, 10, 6, 5, 13, 3, 5]) == fsort(3, 5, 5, 6, 10, 11, 13, 13, 13, 15)
+ClearAll(fsort)
+# pg 186-187, Flat
+ClearAll(f, x)
+testlist = NestList(f, x, 5)
+SetAttributes(f, Flat)
+T testlist == [x, f(x), f(x), f(x), f(x), f(x)]
+ClearAll(a, b, c, d, e, g, h, i, j)
+T f(a, b, f(c, d, e, f(f(g, h))), i, f(f(j))) == f(a, b, c, d, e, g, h, i, j)
+T Attributes(Plus) == [Flat, Listable, NumericFunction, OneIdentity, Orderless, Protected]
+ClearAll(f, testlist, testlist1)
+# pg 187-188, Protected
+T (a + b = c) == c   # warns
+T Head(a + b) == Plus
+Unprotect(Plus)
+Plus(a, b) = c
+Protect(Plus)
+T a + b == c
+Unprotect(Plus)
+Clear(Plus)
+Protect(Plus)
+T Head(a + b) == Plus
+T 1 + 2 == 3
+# pg 189-191, Hold attributes and pattern matching
+ClearAll(f, a)
+f(x_Sin) := x^2
+f(x_) := "Not sine"
+T [f(Sin(a)), f(a), f(Sin(Pi))] == [Sin(a)^2, "Not sine", "Not sine"]
+SetAttributes(f, HoldFirst)
+T [f(Sin(a)), f(a), f(Sin(Pi))] == [Sin(a)^2, "Not sine", 0]
+a = Sin(b)
+T [a, f(a)] == [Sin(b), "Not sine"]
+ClearAll(f)
+f(x_) := Condition(x^2, Head(Evaluate(x)) === Sin)
+f(x_) := "Not sine"
+SetAttributes(f, HoldFirst)
+T [a, f(a)] == [Sin(b), Sin(b)^2]
+T f(Sin(Pi)) == "Not sine"
+ClearAll(f)
+f(x_) := Condition(x^2, Head(Evaluate(x)) === Sin)
+f(x_Sin) := x^2
+f(x_) := "Not sine"
+SetAttributes(f, HoldFirst)
+T [f(a), f(Sin(Pi))] == [Sin(b)^2, 0]
+ClearAll(f, a)
+# pg 191
+T Attributes(Set) == [HoldFirst, Protected, SequenceHold]
+T Attributes(SetDelayed) == [HoldAll, Protected, SequenceHold]
+T MemberQ(Attributes(Module), HoldAll)
+T MemberQ(Attributes(Block), HoldAll)
+T MemberQ(Attributes(With), HoldAll)
+# pg 193
+ClearAll(fMHold)
+Attributes(fMHold) = [HoldAll]
+T Attributes(fMHold) == [HoldAll]
+ClearAll(fMHold)

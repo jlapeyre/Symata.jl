@@ -530,12 +530,19 @@ import Base:  ==
 # `f(y_Integer) := ...` replaces `f(x_Integer) := ...`.
 downvalue_lhs_equal(x, y) = litequal(x, y) || litequal(canon_patvars(x), canon_patvars(y))
 
-# Rename the pattern variables in `ex` to `#1`, `#2`, ... in order of first appearance.
+# As in Mma, a `Condition` on the rhs counts as part of the lhs: `f(x_) := Condition(r, c)` and
+# `f(x_) := r2` are different definitions.
+downvalue_rule_equal(a, b) = downvalue_lhs_equal(rule_key(a), rule_key(b))
+rule_key(r) = is_Mxpr(r[2], :Condition) && length(r[2]) == 2 ? mxpr(:Condition, r[1], r[2][2]) : r[1]
+
+# Rename the pattern variables in `ex` to `#1`, `#2`, ... in order of first appearance, and
+# the occurrences of these names after that (in a condition, say).
 function canon_patvars(ex)
     names = Dict{Any,Symbol}()
     _canon_patvars(ex, names)
 end
 _canon_patvars(ex, names) = ex
+_canon_patvars(ex::SJSym, names) = get(names, ex, ex)
 function _canon_patvars(ex::Mxpr, names)
     if mhead(ex) === :Pattern && length(ex) == 2
         nm = get!(names, ex[1]) do
@@ -563,7 +570,7 @@ function unset_downvalue(s::SJSymbol, lhs)
         ss.age = increvalage()
         return true
     end
-    i = findfirst(r -> downvalue_lhs_equal(lhs, r[1]), ss.downvalues)
+    i = findfirst(r -> downvalue_lhs_equal(lhs, rule_key(r)), ss.downvalues)
     i === nothing && return false
     delete_downvalue_def(ss.downvalues[i][1])
     deleteat!(ss.downvalues, i)
@@ -601,7 +608,7 @@ function set_downvalue(mx::Mxpr, s::SS, val)
         end
     else
         dvs = s.downvalues
-        i = findfirst(r -> downvalue_lhs_equal(val[1], r[1]), dvs)
+        i = findfirst(r -> downvalue_rule_equal(val, r), dvs)
         if i !== nothing
             dvs[i] = val
             s.cdownvalues[i] = crule
