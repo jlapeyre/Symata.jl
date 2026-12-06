@@ -240,3 +240,32 @@ r(x_g, w) ^:= 3
 T [r(g(1), w), r(h(1), w)] == [3, r(h(1), w)]
 T Length(UpValues(g)) == 1
 ClearAll(p, q, r, z, a, b, g, h, w, x)
+
+# A test on a blank with a head makes a rule more specific: tried first (as Mma 6+)
+ClearAll(f)
+f(x_Integer) := 1
+f(x_) := -1
+f(x_Integer`EvenQ`) := 2
+T [f(1), f(1.5), f(2), f(4)] == [1, -1, 2, 2]
+# A lhs that differs only in pattern variable names replaces the old rule
+f(y_Integer`EvenQ`) := 6
+T Length(DownValues(f)) == 3
+T f(2) == 6
+# Unset removes one definition
+Unset(f(y_Integer`EvenQ`))
+T f(2) == 1
+T Length(DownValues(f)) == 2
+f(5) = 7
+T f(5) == 7
+Unset(f(5))
+T f(5) == 1
+# Different patterns are kept apart
+ClearAll(h)
+h(x_, x_) := same
+h(x_, y_) := diff
+T [h(1, 1), h(1, 2)] == [same, diff]
+# Set(Unevaluated(lhs), v) assigns to lhs
+ClearAll(w)
+MapThread(Set, [[Unevaluated(w(1)), Unevaluated(w(2))], [10, 20]])
+T [w(1), w(2)] == [10, 20]
+ClearAll(f, h, w)
