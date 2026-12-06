@@ -43,6 +43,7 @@ include("debug.jl") # must use include here, because @inc is defined in debug.jl
 @inc("util.jl")
 @inc("sjcompat.jl")
 @inc("mxpr.jl")
+@inc("headdispatch.jl")
 @inc("wrapout.jl") # move up once more !
 @inc("attributes.jl")
 @inc("mxpr_util.jl")

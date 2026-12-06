@@ -206,6 +206,7 @@ macro mkapprule(inargs...)
         defaultmethod = ""
     else
         defaultmethod = :($fns($mxarg, args...) = $defmx)
+        string(fns) in HEAD_DISPATCHED && (defaultmethod = headdispatch_def(defaultmethod))
     end
     if VERBOSE_DOAP
         verbosedoap = :(println($headstr))
@@ -312,6 +313,7 @@ macro doap(ex)
                               $(dict[:kwargs]...))::$rtype where {$(dict[:whereparams]...)}
       $(dict[:body].args...)
       end)
+    string(dict[:name]) in HEAD_DISPATCHED && return esc(headdispatch_def(newfunc))
     return :(($(esc(newfunc))))
 end
 
