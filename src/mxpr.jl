@@ -91,13 +91,11 @@ mutable struct Mxpr{T}
     the `head` of the Symata expression.
     """
     head::Any  # making this Any instead of Symbol slows things a bit. hmmm. we should subtype
-    args::MxprArgT
+    args::MxprArgs
     fixed::Bool
     canon::Bool
     syms::FreeSyms
     age::UInt64
-    key::UInt64
-    typ::DataType
 end
 
 const SJSymAttrs = Dict{Symbol,Bool}
@@ -167,6 +165,8 @@ symbol name is bound to.
 * `attr` stores the `Attributes` of the symbol.
 * `downvalues`, `upvalues` store Symata code defining
 up and down values.
+* `cdownvalues`, `cupvalues` store the same rules with their patterns compiled
+for matching. They are rebuilt whenever the rules change.
 * `age` the time of the last modification measured in
 passes through the evaluation sequence.
 * `definition` "function" definitions associated with
@@ -177,6 +177,8 @@ mutable struct SSJSym{T}  <: AbstractSJSym
     attr::SJSymAttrs
     downvalues::SJSymDVs
     upvalues::SJSymDVs
+    cdownvalues::SJSymDVs  # downvalues with patterns compiled by `compile_rule`. Same order.
+    cupvalues::SJSymDVs    # upvalues with patterns compiled by `compile_rule`. Same order.
     age::UInt64
     definition::Mxpr
 end
@@ -322,7 +324,6 @@ get_system_symbols() = sort!(collect(keys(system_symbols)))
 # can be written to a file.
 const DOWNVALUEDEFDICT = Dict{Any,Any}()
 
-#get_downvalue_def(lhs) = getkey(DOWNVALUEDEFDICT, lhs, NullMxpr)
 get_downvalue_def(lhs) = get(DOWNVALUEDEFDICT, lhs, NullMxpr)
 set_downvalue_def(lhs,rhs) = (DOWNVALUEDEFDICT[lhs] = rhs)
 delete_downvalue_def(lhs) =  haskey(DOWNVALUEDEFDICT,lhs) ? delete!(DOWNVALUEDEFDICT,lhs) : nothing
@@ -330,13 +331,9 @@ delete_downvalue_def(lhs) =  haskey(DOWNVALUEDEFDICT,lhs) ? delete!(DOWNVALUEDEF
 #### Up values
 
 const UPVALUEDEFDICT = Dict{Any,Any}()
-#get_upvalue_def(lhs) = getkey(UPVALUEDEFDICT[lhs], lhs, NullMxpr) # Wrong. below is correct
-get_upvalue_def(lhs) = getkey(UPVALUEDEFDICT, lhs, NullMxpr)
+get_upvalue_def(lhs) = get(UPVALUEDEFDICT, lhs, NullMxpr)
 set_upvalue_def(lhs,rhs) = (UPVALUEDEFDICT[lhs] = rhs)
 delete_upvalue_def(lhs) =  haskey(UPVALUEDEFDICT,lhs) ? delete!(UPVALUEDEFDICT,lhs) : nothing
-
-#### For storing hashed Mxpr. But, we do not use this now.
-const EXPRDICT = Dict{UInt64,Mxpr}()
 
 # Creating an Array of these Dicts and using them is slower than
 # Just creating them one at a time. So this is disabled.
@@ -380,7 +377,7 @@ end
 # Form of these functions depend on whether the symbol name is a type parameter
 # or a field
 
-ssjsym(s::Symbol) = SSJSym{Any}(Any[s],newattributes(),newdownvalues(),newupvalues(),0,NullMxpr)
+ssjsym(s::Symbol) = SSJSym{Any}(Any[s],newattributes(),newdownvalues(),newupvalues(),newdownvalues(),newupvalues(),0,NullMxpr)
 
 # Hmm. Careful, this only is the name if the symbol evaluates to itself
 """
@@ -404,11 +401,6 @@ So `syname` is the identity.
 """
 symname(s::SJSym) = s
 symname(s::Qsym) = s.name
-
-## Typed SJ Symbols. Only experimental
-
-#@inline ssjsym{T<:DataType}(s::Symbol,dT::T) = SSJSym{dT}(zero(dT),newattributes(),newdownvalues(),newupvalues(),0,NullMxpr)
-@inline ssjsym(s::Symbol,dT::DataType) = SSJSym{dT}(zero(dT),newattributes(),newdownvalues(),newupvalues(),0,NullMxpr)
 
 # intended to be used from within Julia, or quoted julia. not used anywhere in code
 # @inline sjval(s::SJSym) = getssym(s).val[1]
@@ -575,6 +567,7 @@ function set_downvalue(mx::Mxpr, s::SS, val)
     isnewrule && push!(s.downvalues,val)
     set_downvalue_def(val[1],mx)
     sort!(s.downvalues,lt=isless_patterns)
+    s.cdownvalues = map(compile_rule, s.downvalues)
     s.age = increvalage()
 end
 
@@ -589,10 +582,13 @@ end
 
 function clear_downvalues(s::SJSym)
     clear_downvalue_definitions(s)
-    getssym(s).downvalues = Array{Any}(undef, 0)
+    ss = getssym(s)
+    ss.downvalues = newdownvalues()
+    ss.cdownvalues = newdownvalues()
 end
 
 downvalues(s::SJSymbol) = getssym(s).downvalues
+compiled_downvalues(s::SJSymbol) = getssym(s).cdownvalues
 
 function jlistdownvaluedefs(sym::SJSymbol)
     s = getssym(sym)
@@ -621,10 +617,12 @@ function set_upvalue(mx, ins::SJSym,val)
     isnewrule && push!(s.upvalues,val)
     set_upvalue_def(val[1], mx)
     # How to sort upvalues ?
+    s.cupvalues = map(compile_rule, s.upvalues)
     s.age = increvalage()
 end
 
 upvalues(s::SJSym) = getssym(s).upvalues
+compiled_upvalues(s::SJSym) = getssym(s).cupvalues
 has_upvalues(s::SJSym) = length(upvalues(s)) > 0
 
 function clear_upvalue_definitions(sym::SJSym)
@@ -638,7 +636,9 @@ end
 
 function clear_upvalues(s::SJSym)
     clear_upvalue_definitions(s)
-    getssym(s).upvalues = Array{Any}(undef, 0)
+    ss = getssym(s)
+    ss.upvalues = newupvalues()
+    ss.cupvalues = newupvalues()
 end
 
 function jlistupvaluedefs(sym::SJSym)
@@ -859,52 +859,15 @@ getpart(mx::Mxpr, ind1, ind2, inds...) = getpart(getpart(getpart(mx,ind1),ind2),
 end
 @inline has_downvalues(x) = false
 
-# hash function for expressions.
-# Mma and Maple claim to use hash functions for all expressions. But, we find
-# this this is very expensive.
-#
-# Important that we do not hash any meta data, eg two expressions with
-# different timestamps, that are otherwise the same should map to the same key.
+# Hash an expression. Metadata (fixed bit, timestamp, etc.) is not hashed, so two
+# expressions that differ only in metadata have the same hash.
 function Base.hash(mx::Mxpr, h::UInt64)
-    dohash(mx,h)
-end
-
-# Hmm almost works
-function Base.hash(mx::Mxpr)
-    mx.key != 0 && return mx.key
-    hout = hash(mhead(mx))
+    hout = hash(mhead(mx), h)
     for a in margs(mx)
-        hout = hash(a,hout)
+        hout = hash(a, hout)
     end
     hout
 end
-
-function dohash(mx::Mxpr, h::UInt64)
-    hout = hash(mhead(mx),h)
-    for a in margs(mx)
-        hout = hash(a,hout)
-    end
-    hout
-end
-
-# We are not using this now. This is what Maple did when memory was scarce.
-# But, Mma and Maple still say they compute a hash of everything.
-# Input is Mxpr, output is the unique "copy" (can't really be a copy if it is unique)
-# 1. Check if mx already has a hash key, then it is good one, return
-# 2. Compute hash code of mx, look it up. Return unique copy, or make mx unique copy
-#  if none exists.
-#  Slows down some code by factor of 2 to 5 or more or less if we do it with all expressions
-function checkhash(mx::Mxpr)
-    mx.key != 0 && return mx
-    k = hash(mx)
-    if haskey(EXPRDICT,k)
-        return EXPRDICT[k]
-    end
-    mx.key = k
-    EXPRDICT[k] = mx
-    mx
-end
-checkhash(x) = x
 
 ##### Create Mxpr
 
@@ -934,7 +897,7 @@ end
 ## 1) we supply a list of args as arguments 2) we supply the entire array
 # Create a new Mxpr from Array of args
 @inline function mxpr(s::SJSym, args::MxprArgs)
-    mx = Mxpr{symname(s)}(s,args,false,false,newsymsdict(),0,0,Any)
+    mx = Mxpr{symname(s)}(s,args,false,false,newsymsdict(),0)
     setage(mx)
     mx
 end
@@ -952,13 +915,13 @@ is currently an alias for `Array{Any,1}` and can be instantiated with the functi
 `newargs()`.
 """
 @inline function mxpra(s::SJSym, args::MxprArgs)
-    mx = Mxpr{symname(s)}(s,args,false,false,newsymsdict(),0,0,Any)
+    mx = Mxpr{symname(s)}(s,args,false,false,newsymsdict(),0)
     setage(mx)
     return mx
 end
 
 function mxpra(s,args::MxprArgs)
-    mx = Mxpr{GenHead}(s,args,false,false,newsymsdict(),0,0,Any)
+    mx = Mxpr{GenHead}(s,args,false,false,newsymsdict(),0)
     setage(mx)
     return mx
 end
@@ -972,18 +935,18 @@ Create a copy of `mx` with a new head `head`. The fields
 of `mx` are not copied.
 """
 function mxprnewhead(mx::Mxpr,head::SJSym)
-    return Mxpr{head}(head,mx.args,mx.fixed,mx.canon,mx.syms,mx.age,mx.key,mx.typ)
+    return Mxpr{head}(head,mx.args,mx.fixed,mx.canon,mx.syms,mx.age)
 end
 
 # nonsymbolic head
 function mxprnewhead(mx::Mxpr,head)
-    mx = Mxpr{GenHead}(head,mx.args,mx.fixed,mx.canon,mx.syms,mx.age,mx.key,mx.typ)
+    mx = Mxpr{GenHead}(head,mx.args,mx.fixed,mx.canon,mx.syms,mx.age)
     setage(mx)
     return mx
 end
 
 function mxprnewhead(mx::Mxpr{GenHead},head::SJSym)
-    mx = Mxpr{head}(head,mx.args,mx.fixed,mx.canon,mx.syms,mx.age,mx.key,mx.typ)
+    mx = Mxpr{head}(head,mx.args,mx.fixed,mx.canon,mx.syms,mx.age)
     setage(mx)
     return mx
 end
@@ -1003,7 +966,7 @@ end
 # function mxpr(mxhead::Mxpr,args...)
 #     println("mxpr is  head method")
 #     nargs = Any[args...]
-#     mx = Mxpr{:Mxpr}(mxhead,nargs,false,false,newsymsdict(),0,0,Any)
+#     mx = Mxpr{:Mxpr}(mxhead,nargs,false,false,newsymsdict(),0)
 #     setage(mx)
 #     mx
 # end
@@ -1011,14 +974,14 @@ end
 # # New method May 2016
 # function mxpr(mxhead::Mxpr,args::MxprArgs)
 #     println("mxpr is  head method, with args mxhead is ", mxhead, ", args are ", args)
-#     mx = Mxpr{:Mxpr}(mxhead,args,false,false,newsymsdict(),0,0,Any)
+#     mx = Mxpr{:Mxpr}(mxhead,args,false,false,newsymsdict(),0)
 #     setage(mx)
 #     mx
 # end
 
 # Non-symbolic Heads have type GenHead, for now
 function mxpr(s, args::MxprArgs)
-    mx = Mxpr{GenHead}(s,args,false,false,newsymsdict(),0,0,Any)
+    mx = Mxpr{GenHead}(s,args,false,false,newsymsdict(),0)
     setage(mx)
     return mx
 end
@@ -1045,7 +1008,7 @@ function mxprcf(s::SJSym, iargs...)
 end
 
 function mxprcf(s::SJSym, args::MxprArgs)
-    return Mxpr{symname(s)}(s,args,true,true,newsymsdict(),0,0,Any)
+    return Mxpr{symname(s)}(s,args,true,true,newsymsdict(),0)
 end
 
 ## TODO: prefer mxprcfa to mxcprcf if we are not copying args.
@@ -1058,11 +1021,11 @@ Like `mxpr` but set the canonical and fixed bits (like `mxprcf`), and
 store `args` rather that a copy.
 """
 function mxprcfa(s::SJSym, args::MxprArgs)
-    return Mxpr{symname(s)}(s,args,true,true,newsymsdict(),0,0,Any)
+    return Mxpr{symname(s)}(s,args,true,true,newsymsdict(),0)
 end
 
 function mxprcf(s, args::MxprArgs)
-    mx = Mxpr{GenHead}(s,args,true,true,newsymsdict(),0,0,Any)
+    mx = Mxpr{GenHead}(s,args,true,true,newsymsdict(),0)
     setage(mx)
     return mx
 end

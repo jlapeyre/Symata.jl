@@ -5,7 +5,7 @@ types, the evaluation loop, builtin dispatch, rules and pattern matching, canoni
 scoping. It says how each part works, how it differs from Mathematica (Mma), and what state it is
 in. The last section lists candidate redesigns.
 
-Written 2026-12-05 against master `aabbe3e`. Timings are from Julia 1.13 on one machine; use
+Written 2026-12-05 against master `aabbe3e`; updated after stage A (section 9). Timings are from Julia 1.13 on one machine; use
 them to compare, not as absolutes. Line numbers will drift; function names will not.
 
 ## 1. The pipeline
@@ -31,13 +31,11 @@ Most of the core is `doeval` and what it calls.
 ```julia
 mutable struct Mxpr{T}
     head::Any
-    args::Any          # MxprArgT = Any. Always a Vector{Any} in practice.
+    args::Vector{Any}
     fixed::Bool        # "at fixed point in the current environment"
     canon::Bool        # "already in canonical order"
     syms::Dict{Symbol,Bool}   # free symbols, used to decide whether re-evaluation is needed
     age::UInt64        # timestamp, set at creation and by setfixed
-    key::UInt64        # hash cache. Only used by the disabled hash-consing code.
-    typ::DataType      # unused
 end
 ```
 
@@ -46,14 +44,12 @@ end
 - So the head cannot be changed in place; `mxprnewhead` builds a new object.
 - Every `mxpr(...)` call allocates the struct, the args vector, and an empty `Dict` for `syms`, and
   increments the global timestamp.
-- `args` is declared `Any`, so `margs(mx)` is not inferred anywhere. The intended type,
-  `MxprArgs = Vector{Any}`, is defined but not used in the field.
 
 ### Symbols (mxpr.jl)
 
 - A Symata symbol's name is a Julia `Symbol`. Its data is an `SSJSym` in a symbol table:
   value (`val`, a one-element vector), attributes (`Dict{Symbol,Bool}`), downvalues, upvalues,
-  `age`, and `definition` (the `Set`/`SetDelayed` expression, for printing definitions).
+  compiled copies of the downvalues and upvalues (section 6), `age`, and `definition` (the `Set`/`SetDelayed` expression, for printing definitions).
 - A symbol that has no value is bound to itself. `meval(s::Symbol) = symval(s)`. Looking up an
   unknown symbol creates its table entry.
 - Symbol tables are per context (`SYMTABLES`). There are two in use: `System` and `Main`.
@@ -61,8 +57,9 @@ end
   objects. Lookups go through `CurrentContext`. Qualified symbols (`Qsym`) are an unfinished
   experiment.
 - Downvalues and upvalues are vectors of `RuleDelayed(HoldPattern(lhs), rhs)`. Downvalues are
-  kept sorted by `isless_patterns` (sortpattern.jl), which only roughly orders specific before
-  general (its loop recomputes the same thing `n` times and ignores `i`).
+  kept sorted by `isless_patterns` (sortpattern.jl), which ranks each lhs: no patterns, then a
+  constrained first pattern (`x_Integer`), then a plain one. Rules of equal rank stay in
+  definition order. This is crude.
 
 ### Global state (mxpr.jl, kernelstate.jl)
 
@@ -136,9 +133,8 @@ Builtins running first means a user rule cannot refine a builtin's behavior for 
 arguments (builtins return the input unchanged when they do nothing, so user rules do run after
 them, but only on what the builtin left).
 
-Example, `g(0)=1; g(n_) := n*g(n-1)`, then `g(3)`: 13 `meval` calls. `n-1` is translated to
-`Plus(n, Times(-1, 1))`, so every step also evaluates `Times(-1,1)` to `-1`. `g(50)` takes 1.6 ms
-and allocates 530 kB, about 30 µs and 10 kB per level.
+Example, `g(0)=1; g(n_) := n*g(n-1)`, then `g(3)`: 10 `meval` calls. `g(50)` takes 0.44 ms and
+allocates 245 kB, about 9 µs and 5 kB per level (1.26 ms and 530 kB before stage A).
 
 ## 4. Builtins: `@mkapprule` and `@doap` (apprules_core.jl)
 
@@ -181,8 +177,7 @@ assigned (its `age` becomes newer than the expression's).
   each `meval`, and walks over free-symbol sets.
 - Whether it saves more than it costs is not measured. A first experiment: disable it (always
   dirty, never fixed) and compare the test suite's time and results.
-- `canon` is checked in `meval_apply_all_rules`, but a newly built `Mxpr` always has it false;
-  if it were true, `res` would be undefined there (latent bug).
+- `canon` is checked in `meval_apply_all_rules`, but a newly built `Mxpr` always has it false.
 
 ## 6. Rules and pattern matching (pattern.jl, sortpattern.jl)
 
@@ -202,8 +197,9 @@ assigned (its `age` becomes newer than the expression's).
 
 `trysymbolrule` -> `match_and_replace`:
 
-1. `patterntoBlank(lhs)` rebuilds the whole lhs, converting `Blank` to `BlankT` and resolving
-   blank heads (`_Integer` -> `Int`). This happens on **every attempt**, for every rule.
+1. The lhs was compiled when the rule was stored: `patterntoBlank` converts `Blank` to `BlankT`
+   and resolves blank heads (`_Integer` -> `Int`). Symbols keep these compiled rules in
+   `cdownvalues`/`cupvalues`. `ReplaceAll` and friends compile their rules on each call.
 2. `match_and_capt` walks pattern and expression together (`ematch` dispatches on the pattern
    node type) and fills a `Dict` of captures.
 3. A `Condition` on the rhs: deep-copy the condition, substitute captures, evaluate.
@@ -232,6 +228,8 @@ Other limits:
   inside the rhs (in a `Function` or `Module`) is replaced there too.
 - Rules are tried by a linear scan; there is no indexing by head or first argument.
 - `pattern2.jl` is an abandoned start on a new matcher (not included in the build).
+
+The cases above are recorded with `@test_broken` in `test/pattern_broken_test.jl`.
 
 For a rule-based language this is the largest functional gap. Algebraic rules (`a*x_ + b*x_`)
 mostly fail because of the missing `Orderless`/`Flat` matching.
@@ -281,14 +279,18 @@ Roughly in the order I would do them. Each stage should leave the test suite pas
 
 ### A. Small, safe fixes (no design change)
 
-1. Type the `args` field as `Vector{Any}` (and consider `head::Union{Symbol,Any}` handling).
-   Check first that nothing stores another container in `args`.
-2. Remove the unused `typ` field and the disabled hash-consing (`key`, `EXPRDICT`, `checkhash`),
-   unless hash-consing is wanted later.
-3. Run `patterntoBlank` once when a rule is stored, not on every attempt.
-4. Translate `n - 1` to `Plus(n, -1)` when the subtrahend is a number.
-5. Fix `isless_patterns`; fix the `res` undefined path in `meval_apply_all_rules`.
-6. Add tests for the matcher cases in section 6 (marked broken until B is done).
+Done (branch `core-cleanup`):
+
+1. `args` field typed `Vector{Any}`.
+2. Removed the `typ` and `key` fields, the disabled hash-consing, `alteval.jl`.
+3. Rule patterns compiled once when stored; `ReplaceAll` compiles once per call.
+4. `a - 1` translates to `Plus(a, -1)`.
+5. `isless_patterns` simplified; `res` undefined path fixed.
+6. `@test_broken` tests for the matcher (`test/pattern_broken_test.jl`).
+7. Also fixed: `Definition` printed the lhs instead of an `UpSet` definition; two references to
+   undefined variables.
+
+Speedups on small benchmarks: 1.3x (`x+y+z`) to 5x (`h(25)` with 21 rules); `g(50)` 2.8x.
 
 ### B. New pattern matcher
 
@@ -359,5 +361,4 @@ any time and informs both. E last.
 | `module.jl`, `function.jl`, `flowcontrol.jl`, `table_dyn.jl` | scoping, control flow, iteration |
 | `AST_translation.jl`, `AST_translation_tables.jl` | `Expr` -> `Mxpr` |
 | `kernelstate.jl` | counters, flags, options, history |
-| `alteval.jl` | `meval1`, a stripped-down evaluator used for timing experiments |
 | `pattern2.jl` | abandoned start on a new matcher (not loaded) |

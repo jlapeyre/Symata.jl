@@ -77,19 +77,22 @@ patterntoBlank(blank::Mxpr{:Blank}) = symlength(blank) == 0 ? BlankT(:All) : Bla
 patterntoBlank(blank::Mxpr{:BlankSequence}) = symlength(blank) == 0 ? BlankSequenceT(:All) : BlankSequenceT(process_blank_head(blank[1]))
 patterntoBlank(blank::Mxpr{:BlankNullSequence}) = symlength(blank) == 0 ? BlankNullSequenceT(:All) : BlankNullSequenceT(process_blank_head(blank[1]))
 
-# Try a downvalue
-# hmmm, is it possible is is Rule rather than RuleDelayed ?
-function trysymbolrule(mx::Mxpr,rd::Mxpr{:RuleDelayed})
-    (lhs, rhs) = (rd[1],rd[2])
-    ptp = patterntoBlank(lhs)
-    rrd = mxpr(:RuleDelayed, ptp, rhs)
-    match_and_replace(mx,rrd)
-end
+"""
+    compile_rule(rule)
+
+return `rule` with its pattern (lhs) prepared for matching by `patterntoBlank`.
+Up and down values are stored both as given and compiled, so that this is done
+once per definition rather than on each attempt to apply the rule.
+"""
+compile_rule(r::Mxpr) = mxpr(mhead(r), patterntoBlank(r[1]), r[2])
+
+# Try a compiled downvalue or upvalue
+trysymbolrule(mx::Mxpr, rd::Mxpr{:RuleDelayed}) = match_and_replace(mx, rd)
 
 #### DownValues
 
 function trydownvalues(mx::Mxpr)
-    dvs = downvalues(mhead(mx))
+    dvs = compiled_downvalues(mhead(mx))
     for r in dvs
         if is_down_trace() println("downvalue ",r) end
         increment_try_downvalue_count()
@@ -109,7 +112,7 @@ applydownvalues(x) = x
 #### UpValues
 
 function tryupvalues(mx::Mxpr,m::SJSym)
-    dvs = upvalues(m)
+    dvs = compiled_upvalues(m)
     for r in dvs
         if is_up_trace() println("upvalue ",r) end
         increment_try_upvalue_count()
@@ -738,14 +741,16 @@ end
 
 #### ReplaceAll
 
-function replaceall(ex,rule::Rules)
+replaceall(ex,rule::Rules) = _replaceall(ex, patterntoBlank(rule))
+
+# `rule` has been prepared with `patterntoBlank`.
+function _replaceall(ex,rule::Rules)
     # first try at current level
-    rule = patterntoBlank(rule)
     res = match_and_replace(ex,rule)
     res !== false && return res  # return if we had success
     if is_Mxpr(ex)               # no success so we try at lower levels.
-        ex = mxpr(replaceall(mhead(ex),rule),
-                    mapmargs((x)->replaceall(x,rule),margs(ex))...)
+        ex = mxpr(_replaceall(mhead(ex),rule),
+                    mapmargs((x)->_replaceall(x,rule),margs(ex))...)
     end
     ex                # if lower levels changed nothing, this is the same as the input ex.
 end
@@ -755,17 +760,20 @@ end
 
 # Apply an array of rules. each subexpression is tested.
 # Continue after first match for each expression.
-function replaceall(ex,rules::Array) # array needs to hold both Rule and RuleDelayed at once
+replaceall(ex,rules::Array) = _replaceall(ex, map(patterntoBlank, rules))
+
+# array needs to hold both Rule and RuleDelayed at once. `rules` have been prepared with `patterntoBlank`.
+function _replaceall(ex,rules::Array)
     if is_Mxpr(ex)
         args = margs(ex)
         nargs = newargs(length(args))
         for i in 1:length(args)
-            nargs[i] = replaceall(args[i],rules)
+            nargs[i] = _replaceall(args[i],rules)
         end
         ex = mxpr(mhead(ex),nargs)
     end
     for r in rules
-        res = match_and_replace(ex,patterntoBlank(r))
+        res = match_and_replace(ex,r)
         res !== false && return res
     end
     ex

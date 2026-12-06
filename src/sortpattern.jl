@@ -26,15 +26,19 @@ function has_pattern(x)
     return (false,false)
 end
 
-#  a == f(blah,blah) , b == f(foo,barblah), (or they can be at a deeper level)
-function isless_patterns(a::Mxpr, b::Mxpr)
-    n = min(length(a),length(b))
-    for i in 1:n
-        (haspata,blanka) = has_pattern(a)
-        (haspatb,blankb) = has_pattern(b)
-        res = haspatb && (! haspata)
-        if haspatb && (! haspata)  return true end
-        length(blanka) > length(blankb) && return true
-    end
-    return false
+"""
+    pattern_specificity(lhs)
+
+return a rank for ordering rules: `0` if `lhs` contains no `Pattern`, `1` if the first
+`Pattern` found has a constraint, such as the head in `x_Integer`, and `2` otherwise.
+Lower ranks are tried first. This gets only simple cases right.
+"""
+function pattern_specificity(lhs)
+    (haspat, pat) = has_pattern(lhs)
+    haspat || return 0
+    return length(pat) > 0 ? 1 : 2
 end
+
+# a and b are rules `RuleDelayed(HoldPattern(lhs), rhs)`. Only the lhs is examined.
+# `sort!` is stable, so rules of the same rank stay in the order they were defined.
+isless_patterns(a::Mxpr, b::Mxpr) = pattern_specificity(a[1]) < pattern_specificity(b[1])

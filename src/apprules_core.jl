@@ -41,7 +41,7 @@ end
 ## v0.6.0 bug.
 ## FIXME: Some things are being sent here to evaluate, eg 1:Inf
 ## that should not be evaluated. 1:Inf should be parsed above, not evaluated
-eval_app_directive(ex) = eval(x)
+eval_app_directive(ex) = eval(ex)
 
 function eval_app_directive(ex::Expr)
     if iscall(ex, :(=>)) &&  isa(ex.args[2],Symbol)

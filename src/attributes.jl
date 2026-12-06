@@ -155,8 +155,8 @@ function set_sysattributes(sym)
 end
 
 function set_sysattributes(syms::AbstractArray)
-    foreach(register_system_symbol, sym)
-    foreach(protect,sym)
+    foreach(register_system_symbol, syms)
+    foreach(protect, syms)
 end
 
 function protectedsymbols_strings()
