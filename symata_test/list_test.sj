@@ -574,3 +574,31 @@ mt(x_List) := x
 T mt(g([1, 2], [3, 4], [5, 6])) == [g(1, 3, 5), g(2, 4, 6)]
 T mt([1]) == [1]
 ClearAll(mt, f, g, h, x, a, b)
+
+# Inner
+ClearAll(f, g, a, b, c, d, x)
+T Inner(f, [a, b], [c, d], g) == g(f(a, c), f(b, d))
+T Inner(Times, [a, b], [c, d]) == a * c + b * d
+T Inner(Times, [[1, 2], [3, 4]], [[5, 6], [7, 8]], Plus) == Dot([[1, 2], [3, 4]], [[5, 6], [7, 8]])
+T Inner(Times, [1, 2], [[5, 6], [7, 8]], Plus) == Dot([1, 2], [[5, 6], [7, 8]])
+T Dot([1, 2], [[5, 6], [7, 8]]) == [19, 22]
+T VectorQ(1) == False
+T Inner(Times, [[1, 2], [3, 4]], [5, 6], Plus) == Dot([[1, 2], [3, 4]], [5, 6])
+T Inner(Rule, [1, 2], [3, 4], List) == [1 => 3, 2 => 4]
+T Head(Inner(f, [a, b], [c], g)) == Inner
+# Negative, NonNegative, NonPositive
+T Map(NonNegative, [2, 0, -1]) == [True, True, False]
+T Map(NonPositive, [2, 0, -1]) == [False, True, True]
+T Map(Negative, [2, 0, -1]) == [False, False, True]
+T Head(Negative(x)) == Negative
+# ReplacePart(expr, new, n)
+T ReplacePart([1, 2, 3], a, 2) == [1, a, 3]
+# Subtract is Listable
+T Subtract([5, 6], [1, 2]) == [4, 4]
+T Subtract([5, 6], 1) == [4, 5]
+# Sequence in And and Or
+T And(True, Sequence(True, True))
+T And(True, Sequence(True, False)) == False
+T Or(False, Sequence(False, True))
+T And(x, Sequence(True, a)) == And(x, a)
+ClearAll(f, g, a, b, c, d, x)

@@ -186,6 +186,13 @@ end
     nargs = newargs()
     for arg in args
         arg = doeval(arg) # And has attribute HoldAll
+        if is_Mxpr(arg, :Sequence)
+            for a in margs(arg)
+                a === false && return false
+                a === true || push!(nargs, a)
+            end
+            continue
+        end
         if isa(arg,Bool)
             arg == true && continue
             arg == false && return false
@@ -204,6 +211,13 @@ end
     nargs = newargs()
     for arg in args
         arg = doeval(arg) # Or has attribute HoldAll
+        if is_Mxpr(arg, :Sequence)
+            for a in margs(arg)
+                a === true && return true
+                a === false || push!(nargs, a)
+            end
+            continue
+        end
         if isa(arg,Bool)
             arg == true && return true
             arg == false && continue

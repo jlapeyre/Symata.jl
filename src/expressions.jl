@@ -747,11 +747,17 @@ end
 
 ### ReplacePart
 
-@mkapprule ReplacePart  nargs => 1:2  """
+@mkapprule ReplacePart  nargs => 1:3  """
     ReplacePart(expr, i => repl)
 
 returns a copy of `expr` with the `i`th part replaced by `repl`
+
+    ReplacePart(expr, repl, i)
+
+is the same as `ReplacePart(expr, i => repl)` (an older Mathematica form).
 """
+
+@doap ReplacePart(expr::Mxpr, new, pos) = doeval(mxpr(:ReplacePart, expr, mxpr(:Rule, pos, new)))
 
 @doap ReplacePart(expr::Mxpr,arg::Union{RulesT,ListT}) = replacepart1(mx,expr,arg)
 
