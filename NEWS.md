@@ -52,11 +52,15 @@ Mostly a rework of the core: pattern matching, evaluation, and flow control.
 - `Cases` with a `RuleDelayed` (`:>`) returned `[]`.
 - `FreeQ` looks at heads, as in Mathematica: `FreeQ(h(1), h)` is `False`.
 - `Union`, `Intersection`, and `Complement` sort their result.
+- `Transpose` works on lists of lists whose elements are lists (it required a matrix of non-lists).
+- `Take` past the end of a list threw a Julia `BoundsError`; it now warns and is left unevaluated.
 
 ### New
 
 - `With` is implemented. Before, it evaluated its arguments and assigned them globally.
 - `Sort(list, p)` sorts with an ordering function.
+- `MemberQ`, `FromDigits`, `RealDigits`.
+- `Cases(expr, pattern, levelspec, n)` returns at most `n` results; `DeleteCases` takes a level specification.
 
 ### Performance
 

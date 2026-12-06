@@ -443,3 +443,36 @@ T Sort([3, 1, 2], Greater) == [3, 2, 1]
 T Sort([3, 1, 2, 1], LessEqual) == [1, 1, 2, 3]
 T Sort([[a, 2], [b, 1], [c, 3]], Function([u, v], u[2] < v[2])) == [[b, 1], [a, 2], [c, 3]]
 ClearAll(x, y, a, b, c, d, u, v)
+
+# MemberQ
+T MemberQ([4, 6, 7], _`PrimeQ`)
+T ! MemberQ([4, 6, 8], _`PrimeQ`)
+T [MemberQ([[1], [1, 2]], _Integer), MemberQ([[1], [1, 2]], _List)] == [False, True]
+T [MemberQ([[1], [1, 2]], _Integer, [2]), MemberQ([[1], [1, 2]], _List, [2])] == [True, False]
+T [MemberQ([[1], [1, 2]], _Integer, 2), MemberQ([[1], [1, 2]], _List, 2)] == [True, True]
+T ! MemberQ(x, x)
+T MemberQ(_`PrimeQ`)([4, 5])
+# Cases with a maximum count; DeleteCases with a level specification
+T Cases([1, 2, 3, 4, 5, 6], _`EvenQ`, 1, 2) == [2, 4]
+T Cases([1, 2, 3, 4, 5, 6], x_`EvenQ` :> g(x), 1, 2) == [g(2), g(4)]
+T DeleteCases([[3, 0], [3, 1, 0], [0]], 0, [2]) == [[3], [3, 1], []]
+T DeleteCases([[0], 0, 1], 0, 2) == [[], 1]
+T DeleteCases(f(g(0), 0), 0, Infinity) == f(g())
+# FromDigits, RealDigits
+T FromDigits([1, 0, 0], 2) == 4
+T FromDigits([1, 2, 3]) == 123
+T FromDigits(Table(9, [30])) == 10^30 - 1
+T FromDigits("ff", 16) == 255
+T Head(FromDigits([a, 1])) == FromDigits
+T RealDigits(123) == [[1, 2, 3], 3]
+T RealDigits(0.0125) == [[1, 2, 5], -1]
+T RealDigits(-3.25) == [[3, 2, 5], 1]
+T RealDigits(1.5e20) == [[1, 5], 21]
+T Take(RealDigits(N(Pi, 30))[1], 10) == [3, 1, 4, 1, 5, 9, 2, 6, 5, 3]
+ClearAll(a, f, g, x)
+
+# Transpose exchanges the first two levels, whatever the elements are
+T Transpose([[[1, 2], [3, 4]], [[5, 6], [7, 8]]]) == [[[1, 2], [5, 6]], [[3, 4], [7, 8]]]
+T Transpose([[[1, 5, 9], [1, 6, 9]], [[4], [41]]]) == [[[1, 5, 9], [4]], [[1, 6, 9], [41]]]
+# Take out of range is left unevaluated (was a Julia BoundsError)
+T Head(Take([1], 2)) == Take

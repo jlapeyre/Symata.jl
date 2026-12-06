@@ -13,6 +13,8 @@ T f([a], [a, b], [a, b, c]) ./ ([x__, Optional(y_, 1)] :> [x + y]) == f([1 + a],
 
 # pg 122, Repeated
 T f(3/5, 4, 5, 2/3) ./ (f(x::Repeated(_Integer | _Rational)) :> [x]) == [3/5, 4, 5, 2/3]
+T [[1, 0, 0], [0, 1, 0], [1, 1, 1], [2, 0, 1], [1, 0], [1, 0, 3]] ./ (x::[Repeated(1 | 0)] :> FromDigits(x, 2)) ==
+    [4, 2, 7, [2, 0, 1], 2, [1, 0, 3]]
 
 # pg 123, Cases
 testlist = [3/2, Pi, 3, 1.4142135, 10, 99.99, 15, 25]
@@ -49,10 +51,12 @@ T Cases(testlist, Condition(x_List, OddQ(Count(x, _`OddQ`))) :> [Count(x, _`Even
 # pg 127
 testlist = [94, 27, 84, 57, 40, 12, 20, 76, 35, 47, 51, 62, 14, 71, 16, 87, 20, 29, 52, 46, 56, 20, 42, 18, 94, 71, 73, 86, 54, 99]
 T Cases(testlist, _`PrimeQ`, 3) == [47, 71, 29, 71, 73]
+T Cases(testlist, _`PrimeQ`, 1, 3) == [47, 71, 29]
 ClearAll(a, x, y)
 res = Cases(Expand((1 + x)^10 * (1 + y)^10), a_ * x^_`OddQ` * y^_`EvenQ`, Infinity)
 T Length(res) == 20
 T Count(res, 52920 * x^5 * y^4) == 1
+T MemberQ(res, 52920 * x^5 * y^4)
 
 # pg 128, DeleteCases
 testlist = Range(15)
@@ -64,12 +68,26 @@ T Length(DeleteCases(Range(100000), Condition(x_, Mod(x, 5) <= 2))) == 40000
 testdata = [3, 0, 3, 1, 3, 1, 0, 0, 3, 2, 1, 2, 1, 2, 1, 3, 1, 3, 2, 3]
 step1 = Split(testdata, Function([x, y], x != 0))
 T step1 == [[3, 0], [3, 1, 3, 1, 0], [0], [3, 2, 1, 2, 1, 2, 1, 3, 1, 3, 2, 3]]
-T DeleteCases([[1], [], [2]], []) == [[1], [2]]
+step2 = DeleteCases(step1, 0, [2])
+T step2 == [[3], [3, 1, 3, 1], [], [3, 2, 1, 2, 1, 2, 1, 3, 1, 3, 2, 3]]
+T DeleteCases(step2, []) == [[3], [3, 1, 3, 1], [3, 2, 1, 2, 1, 2, 1, 3, 1, 3, 2, 3]]
+nonzeroSubsequences(x::[__Integer]) := DeleteCases(DeleteCases(Split(x, Function([u, v], u != 0)), 0, [2]), [])
+T nonzeroSubsequences(testdata) == [[3], [3, 1, 3, 1], [3, 2, 1, 2, 1, 2, 1, 3, 1, 3, 2, 3]]
+
+# pg 130, MemberQ
+T ! MemberQ([4, 6, 8, 9, 10], _`PrimeQ`)
+T MemberQ([a, b, c, d, e], a)
+testlist = Map(Range, Range(6))
+T ! MemberQ(testlist, _Integer)
+T MemberQ(testlist, _List)
+T [MemberQ(testlist, _Integer, [2]), MemberQ(testlist, _List, [2])] == [True, False]
+T [MemberQ(testlist, _Integer, 2), MemberQ(testlist, _List, 2)] == [True, True]
 
 # pg 131
 list1 = [30, 13, 12, 15, 12, 1, 23, 26, 25, 26, 20, 5, 13, 30, 26, 12, 8, 6, 21, 6]
 list2 = [20, 5, 23, 17, 7, 7, 2, 8, 15, 7, 19, 6, 28, 3, 15, 14, 12, 11, 28, 18]
 T Cases(list1, Apply(Alternatives, list2)) == [12, 15, 12, 23, 20, 5, 12, 8, 6, 6]
+T Cases(list1, Condition(x_, MemberQ(list2, x))) == [12, 15, 12, 23, 20, 5, 12, 8, 6, 6]
 
 # pg 132, Position
 T Position(Range(30), Condition(x_, Mod(x, 3) == 0)) == [[3], [6], [9], [12], [15], [18], [21], [24], [27], [30]]
@@ -95,6 +113,27 @@ ourTimes(a__, x__Mat, b___) := Condition(Times(a, ourTimes(x, b)), FreeQ([a], Ma
 ourTimes(a___, x__Mat, b__, c___) := Condition(Times(b, ourTimes(a, x, c)), FreeQ([b], Mat))
 T ourTimes(a, Mat([1, 2], [3, 4]), b, c, Mat([5, 6], [7, 8]), d, Mat([9, 10], [11, 12])) ==
     a * b * c * d * ourTimes(Mat([1, 2], [3, 4]), Mat([5, 6], [7, 8]), Mat([9, 10], [11, 12]))
+
+# pg 135, digits of Pi
+T Take(RealDigits(N(Pi, 20))[1], 20) == [3, 1, 4, 1, 5, 9, 2, 6, 5, 3, 5, 8, 9, 7, 9, 3, 2, 3, 8, 4]
+digits = RealDigits(N(Pi, 2000))[1]
+T MemberQ([digits], [x___, 1, 2, 3, y___])
+T ! MemberQ([Take(digits, 1000)], [x___, 1, 2, 3, y___])
+T Position(Partition(digits, 3, 1), [1, 2, 3]) == [[1925]]
+pos = First(First(Position(Partition(digits, 3, 1), [1, 2, 3])))
+T Take(digits, [pos, pos + 2]) == [1, 2, 3]
+
+# pg 136
+digits = Take(RealDigits(N(Pi, 1010))[1], 1000)
+partdigits = Partition(digits, 3, 1)
+pos = Position(partdigits, [1, _, 9])
+# The book also has [998]: N(Pi, 1000) rounds digits 998-1000 (1, 9, 8, then 9) to 1, 9, 9.
+T pos == [[4], [41], [207], [439], [495], [500], [526], [548], [705], [713], [731], [923], [985]]
+T Extract(partdigits, pos) == Cases(partdigits, [1, _, 9])
+T Map(x -> x[2], Cases(partdigits, [1, _, 9])) == [5, 6, 0, 7, 1, 2, 3, 7, 9, 2, 5, 5, 1]
+indexedcombs = Transpose([Extract(partdigits, pos), pos])
+# pg 137
+T Take(indexedcombs ./ ([x_Integer] => x), 2) == [[[1, 5, 9], 4], [[1, 6, 9], 41]]
 
 # pg 138, functions
 ClearAll(f, x)

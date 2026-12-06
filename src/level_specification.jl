@@ -91,6 +91,12 @@ end
 
 LevelAction(data,doaction) = LevelAction(data,doaction,0,0,Null,false)
 
+# Is level `l` (>= 1) in `spec`?
+inlevel(spec::LevelSpecToDepth, l) = 1 <= l <= spec.level
+inlevel(spec::LevelSpecAtDepth, l) = l == spec.level
+inlevel(spec::LevelSpecRange, l) = spec.start <= l <= spec.stop
+inlevel(spec::LevelSpecAll, l) = l >= 1
+
 has_level_zero(spec::LevelSpecAtDepth) = spec.level == 0
 has_level_zero(spec::LevelSpecToDepth) = spec.level == 0
 has_level_zero(spec::LevelSpecRange) = spec.start == 0
