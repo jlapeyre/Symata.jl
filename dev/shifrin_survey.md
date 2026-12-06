@@ -13,7 +13,7 @@ same; when a rule's right-hand side must not be evaluated early, the book means 
 ## Done
 
 Ch. IV, pp. 121-210 (4.2.8-4.12): the rest of the chapter is about options and is not
-runnable code. Ch. V, pp. 214-282 (5.1-5.3.4.4), in `shifrin_ch5.sj`.
+runnable code. Ch. V, pp. 214-300 (5.1-5.4.1.7), in `shifrin_ch5.sj`.
 
 Fixed (branch `fix-sameq-mod`, merged 2026-12-06):
 - `SameQ(f(x), f(x))` and `SameQ([], [])` were `False` (identity, not structure). Since 2016.
@@ -66,7 +66,12 @@ indices (p. 252, 263); `Apply` at levels (p. 255); `Subtract`, `RotateRight`, `I
 pattern `f_(x__List)` in `Condition` broke rule ordering (p. 257); `Sequence` in `And` (p. 273);
 `ReplacePart(expr, new, n)` (p. 270); `Dot(vector, matrix)`.
 
+Fixed or added (branch `shifrin-nest`, Ch. V pp. 282-300): `Distribute`, `Delete` did not exist;
+`Position(expr, pat, lev, n)`; `Expand` of a list (p. 297); SubValues `f(a_)(x_) := ...` (p. 295);
+a definition with a `Condition` on the rhs is put before the same unconditional one (p. 299).
+
 Missing features:
+- `Interpolation`, `Plot3D` (p. 283).
 - `Unequal` of lists: `[4] != []` stays unevaluated; Mma gives `True` (p. 126).
 
 - SubValues: `g(1)(x_) := x^3` raises a Julia `MethodError` (p. 151).
@@ -83,6 +88,10 @@ Missing features:
   local variable shadows `a`. Symata prints 10 in both cases. Stage E (p. 192-194).
 
 Differences from Mathematica:
+- `iterSort([sorted_List, []])` is put before `iterSort([sorted_List, unsorted_List])`: Symata ranks
+  `[]` as more specific. In the book (Mma 5/6) it was put after and never tried (p. 298).
+- SubValues are stored and listed with the `DownValues` of the innermost head symbol.
+- A pure function returned by a function, `iterFun(2)`, is shown as `z$((z + 2*z^(-1))*2^(-1))` (p. 295).
 - `Sort(list, p)` keeps elements that are equal under `p` in their original order. Mma reversed
   them in the book's example (p. 252); the book says the order is not guaranteed.
 - `SetAttributes(Plus, ...)` is an error: Plus is Protected (p. 269). The book's `listsEqualQNew1`,
@@ -109,4 +118,4 @@ Differences from Mathematica:
 
 ## Next
 
-Ch. V from 5.3.4.5 (p. 282): Outer with interpolation, then Nest, Fold, ...
+Ch. V from 5.4.1.8 (p. 300): Nest, NestWhile, FixedPoint, Fold, ...

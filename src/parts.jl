@@ -112,14 +112,31 @@ represents elements `a` through `b` in steps of `c`.
 
 ### Position
 
-@mkapprule Position """
+@mkapprule Position :nargs => 2:4 """
     Position(expr,x)
 
 return a list of part specifications (indices) of positions in
 `expr` at which `x` occurs.
+
+    Position(expr, x, levelspec)
+
+only the positions at levels in `levelspec`.
+
+    Position(expr, x, levelspec, n)
+
+only the first `n` positions.
 """
 
 @doap Position(expr,subx) = tolistoflists(find_positions(expr,subx))
+@doap function Position(expr, subx, inspec)
+    spec = make_level_specification(expr, inspec)
+    tolistoflists(filter(p -> inlevel0(spec, length(p)), find_positions(expr, subx)))
+end
+@doap function Position(expr, subx, inspec, n::Integer)
+    spec = make_level_specification(expr, inspec)
+    ps = filter(p -> inlevel0(spec, length(p)), find_positions(expr, subx))
+    tolistoflists(ps[1:min(n, length(ps))])
+end
 @curry_second Position
 
 """
@@ -356,6 +373,66 @@ take(x,spec::SequenceMN)    = mxpr(mhead(x), margs(x)[posnegi(x,spec.m):posnegi(
 take(x,spec::SequenceMNS)   = mxpr(mhead(x), margs(x)[posnegi(x,spec.m):spec.s:posnegi(x,spec.n)]...)
 take(x,spec::SequenceNone)  = mxpr(mhead(x))
 take(x,spec::SequenceAll)   = mxpr(mhead(x), margs(x)...)
+
+### Delete
+
+@mkapprule Delete :nargs => 2
+
+@sjdoc Delete """
+    Delete(expr, n)
+
+delete the element at position `n` in `expr`.
+
+    Delete(expr, [i, j, ...])
+
+delete the part at position `[i, j, ...]`.
+
+    Delete(expr, [[i1, j1, ...], [i2, j2, ...], ...])
+
+delete the parts at several positions.
+"""
+@doap function Delete(ex::Mxpr, spec)
+    if is_Mxpr(spec, :List) && isempty(spec)
+        return ex
+    elseif isa(spec, Integer)
+        poss = [Int[spec]]
+    elseif is_Mxpr(spec, :List) && all(x -> isa(x, Integer), margs(spec))
+        poss = [collect(Int, margs(spec))]
+    elseif is_Mxpr(spec, :List) && all(p -> is_Mxpr(p, :List) && all(x -> isa(x, Integer), margs(p)), margs(spec))
+        poss = [collect(Int, margs(p)) for p in margs(spec)]
+    else
+        return mx
+    end
+    # Delete later positions first, so the earlier ones still point to the same parts.
+    poss = [abspos(ex, p) for p in poss]
+    any(p -> p === nothing, poss) && (@symwarn("Delete: part $(wrapout(spec)) of $(wrapout(ex)) does not exist"); return mx)
+    for p in sort(unique(poss), rev = true)
+        ex = deletepart(ex, p)
+    end
+    ex
+end
+
+# Position `p` with negative indices made positive, or `nothing` if a part does not exist.
+function abspos(ex, p)
+    q = Int[]
+    for i in p
+        (isa(ex, Mxpr) && i != 0 && abs(i) <= length(ex)) || return nothing
+        j = i > 0 ? i : length(ex) + i + 1
+        push!(q, j)
+        ex = ex[j]
+    end
+    isempty(q) ? nothing : q
+end
+
+function deletepart(ex::Mxpr, p)
+    args = copy(margs(ex))
+    if length(p) == 1
+        deleteat!(args, p[1])
+    else
+        args[p[1]] = deletepart(args[p[1]], p[2:end])
+    end
+    mxpra(mhead(ex), args)
+end
 
 ### Drop
 

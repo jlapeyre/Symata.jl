@@ -612,3 +612,34 @@ T StringDrop("abcde", 2) == "cde"
 T StringDrop("abcde", -2) == "abc"
 T StringDrop("abcde", [2]) == "acde"
 T Head(StringTake("abc", 5)) == StringTake
+
+# Delete
+ClearAll(a, b, c, d, f, g, x, y)
+T Delete([a, b, c], 2) == [a, c]
+T Delete([a, b, c], -1) == [a, b]
+T Delete([[a, b], c], [1, 2]) == [[a], c]
+T Delete([a, b, c, d], [[1], [3]]) == [b, d]
+T Delete([], []) == []
+T Head(Delete([a], 3)) == Delete
+# Position with a level and a count
+T Position([3, 8, 9, 8], 8, 1, 1) == [[2]]
+T Position([1, [1]], 1, [2]) == [[2, 1]]
+T Position([1, [1], 1], 1, 1) == [[1], [3]]
+# Distribute
+T Distribute(f(a + b, c + d)) == f(a, c) + f(a, d) + f(b, c) + f(b, d)
+T Distribute(f([a, b], [c, d]), List) == [f(a, c), f(a, d), f(b, c), f(b, d)]
+T Distribute(f(a, b)) == f(a, b)
+# Expand and the other SymPy simplifiers map over lists
+T Expand([(x + 1)^2, x * (x + 1)]) == [1 + 2x + x^2, x + x^2]
+# SubValues: definitions for f(a)(b)
+ClearAll(g)
+g(n_)(x_) := n + x
+T g(2)(3) == 5
+T Head(g(2)) == g
+T Nest(g(1), 0, 3) == 3
+ClearAll(g)
+# A definition with a Condition goes before the same definition without one
+f(x_) := 1
+f(x_) := Condition(2, x > 0)
+T [f(-1), f(1)] == [1, 2]
+ClearAll(f, a, b, c, d, x, y)

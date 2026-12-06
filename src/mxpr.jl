@@ -615,6 +615,11 @@ function set_downvalue(mx::Mxpr, s::SS, val)
         else
             # Insert after the rules that sort before or with `val`, as a stable sort would.
             i = something(findfirst(r -> isless_rules(crule, r), s.cdownvalues), length(dvs) + 1)
+            # As in Mma, `f(x_) := Condition(r, c)` goes before `f(x_) := r2`, which would hide it.
+            if is_Mxpr(val[2], :Condition)
+                j = findfirst(r -> ! is_Mxpr(r[2], :Condition) && downvalue_lhs_equal(val[1], r[1]), dvs)
+                j !== nothing && j < i && (i = j)
+            end
             insert!(dvs, i, val)
             insert!(s.cdownvalues, i, crule)
         end
