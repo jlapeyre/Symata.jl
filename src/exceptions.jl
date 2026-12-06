@@ -23,37 +23,59 @@ Base.showerror(io::IO, e::NoTranslationError) =
 
 #### Control flow
 
-# Throw, Break and Continue unwind the evaluation as Julia exceptions, so they pass through
-# any builtin (Map, Table, Plus, ...) between them and the Catch or loop that handles them.
-# Return is a value, not an exception: see unwrap_return.
+# Throw, Break and Continue do not use Julia exceptions: a Julia throw records a backtrace and
+# costs about 10 µs, too much for Continue in a loop. Instead they set FLOW, and evaluation
+# returns normally ("unwinds") until a Catch or loop handles it:
+# - infseval returns its input while FLOW is set, so any builtin that evaluates subexpressions
+#   gets them back quickly and unevaluated; its result is discarded.
+# - meval_arguments stops evaluating arguments, and meval applies no rules.
+# - Catch and loops read the thrown value or the kind from FLOW, not from the result.
+# - The top level (doeval_toplevel) reports an unhandled one and clears it.
+# Return is a value, not a FLOW kind: see unwrap_return.
 
-"""
-    ThrowException(value, tag, hastag)
+const FLOW_NONE = 0x00
+const FLOW_THROW = 0x01
+const FLOW_BREAK = 0x02
+const FLOW_CONTINUE = 0x03
 
-`Throw(value)` or `Throw(value, tag)`. Caught by `Catch`; `Catch(expr)` catches only untagged throws,
-`Catch(expr, form)` only tagged throws whose tag matches `form`.
-"""
-struct ThrowException <: Exception
-    value::Any
+mutable struct FlowState
+    kind::UInt8
+    value::Any      # Throw(value, tag)
     tag::Any
     hastag::Bool
 end
 
-struct BreakException <: Exception end
-struct ContinueException <: Exception end
+const FLOW = FlowState(FLOW_NONE, nothing, nothing, false)
 
-const BREAK = BreakException()
-const CONTINUE = ContinueException()
+@inline is_unwinding() = FLOW.kind !== FLOW_NONE
 
-is_flow_exception(e) = isa(e, ThrowException) || e === BREAK || e === CONTINUE
+function clear_flow()
+    FLOW.kind = FLOW_NONE
+    FLOW.value = nothing
+    FLOW.tag = nothing
+    FLOW.hastag = false
+    return nothing
+end
 
-# The expression that a control-flow exception came from, for reporting it uncaught.
-flow_expression(e::ThrowException) = e.hastag ? mxpr(:Throw, e.value, e.tag) : mxpr(:Throw, e.value)
-flow_expression(e::BreakException) = mxpr(:Break)
-flow_expression(e::ContinueException) = mxpr(:Continue)
+function set_flow(kind::UInt8, value = nothing, tag = nothing, hastag::Bool = false)
+    FLOW.kind = kind
+    FLOW.value = value
+    FLOW.tag = tag
+    FLOW.hastag = hastag
+    return nothing
+end
 
-Base.showerror(io::IO, e::Union{ThrowException,BreakException,ContinueException}) =
-    print(io, "Symata: uncaught ", wrapout(flow_expression(e)))
+save_flow() = (FLOW.kind, FLOW.value, FLOW.tag, FLOW.hastag)
+restore_flow(st) = set_flow(st...)
+
+# The expression for the current FLOW, for reporting it when it is not handled.
+function flow_expression()
+    k = FLOW.kind
+    k === FLOW_THROW && return FLOW.hastag ? mxpr(:Throw, FLOW.value, FLOW.tag) : mxpr(:Throw, FLOW.value)
+    k === FLOW_BREAK && return mxpr(:Break)
+    k === FLOW_CONTINUE && return mxpr(:Continue)
+    return Null
+end
 
 #### Arg checking exceptions
 

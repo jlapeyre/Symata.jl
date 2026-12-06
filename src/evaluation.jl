@@ -304,23 +304,27 @@ end
 """
     doeval_toplevel(mx)
 
-evaluate `mx` at the top level of an input. A `Throw`, `Break` or `Continue` that is not caught
-is reported, and `Hold(Throw(value))` etc. is returned. On any exception, the `meval` depth count
-is restored.
+evaluate `mx` at the top level of an input. A `Throw`, `Break` or `Continue` that is not handled
+is reported, and `Hold(Throw(value))` etc. is returned. On an error, the `meval` depth count is
+restored and the control-flow state is cleared.
 """
 function doeval_toplevel(mx)
     depth = get_meval_count()
+    local res
     try
-        return doeval(mx)
-    catch e
+        res = doeval(mx)
+    catch
         set_meval_count(depth)
-        if is_flow_exception(e)
-            fx = flow_expression(e)
-            @warn(string("Uncaught ", wrapout(fx)))
-            return mxprcf(:Hold, fx)
-        end
+        clear_flow()
         rethrow()
     end
+    if is_unwinding()
+        fx = flow_expression()
+        clear_flow()
+        @warn(string("Uncaught ", wrapout(fx)))
+        return mxprcf(:Hold, fx)
+    end
+    return res
 end
 
 function trysymataevaluate(mxin)
@@ -372,6 +376,7 @@ If a user rule fired in one `meval` and the next `meval` gives `Return(x)`, the 
 the body of that rule and is replaced by `x`: `Return` returns from the function.
 """
 function infseval(@nospecialize(mxin::Mxpr))
+    is_unwinding() && return mxin   # a Throw, Break or Continue is unwinding (exceptions.jl)
     @mdebug(2, "infseval ", mxin)
     if checkdirtysyms(mxin)                   # is timestamp on any free symbol in mxin more recent than timestamp on mxin ?
         unsetfixed(mxin)                      # Flag mxin as not being at its fixed point in this environment.
@@ -379,6 +384,7 @@ function infseval(@nospecialize(mxin::Mxpr))
     is_fixed(mxin) && return mxin # If mxin was already fixed and none of its free vars changed, just return.
     MEVAL.rule_fired = false
     mx = meval(mxin)                          # Do the first evaluation
+    is_unwinding() && return mx               # Do not mark anything fixed
     fired = MEVAL.rule_fired
     if is_Mxpr(mx)
         is_fixed(mx) && return mx # meval marks its result fixed if no rule changed it.
@@ -393,6 +399,7 @@ function infseval(@nospecialize(mxin::Mxpr))
     while true              # A rule changed the expression. Evaluate the result.
         MEVAL.rule_fired = false
         mx1 = meval(mx)
+        is_unwinding() && return mx1
         if fired && isa(mx1, Mxpr{:Return})
             mx1 = unwrap_return(mx1)
         end
@@ -471,6 +478,10 @@ function meval(@nospecialize(mx::Mxpr))
     nmx::Mxpr = meval_arguments(mx)
     complete = ! MEVAL.args_unevaluated
     MEVAL.args_unevaluated = false
+    if is_unwinding()          # A Throw, Break or Continue in the head or an argument
+        decrement_meval_count()
+        return nmx
+    end
     @mdebug(2, "meval: done meval_args ", nmx)
     setfreesyms(nmx,revisesyms(mx)) # set free symbol list in nmx
     @mdebug(2, "meval: done setfreesyms ")
@@ -490,6 +501,7 @@ function apprules_catch_python(@nospecialize(mx))
         return apprules(mx)
     catch e
         is_python_error(e) || rethrow()
+        is_unwinding() && return mx   # SymPy got arguments left unevaluated while unwinding
         setkerneloptions(:sympy_error, e)
         @warn(string(mhead(mx), ": SymPy error: ", python_error_message(e)))
         return mx
@@ -527,7 +539,7 @@ function meval_apply_all_rules(@nospecialize(nmx::Mxpr), complete::Bool = false)
     @mdebug(2, "meval_apply_all_rules: entering apprules: ", res)
     res1 = apprules_catch_python(res)  # apply "builtin" rules
     @mdebug(2, "meval_apply_all_rules: exited apprules ", res1)
-    if ! is_Mxpr(res1)
+    if ! is_Mxpr(res1) || is_unwinding()   # a builtin may Throw, Break or Continue
         MEVAL.rule_fired = false
         return res1
     end
@@ -560,8 +572,11 @@ end
 
 # Evaluate arguments of mx, construct and return a new Mxpr. If an argument is left unevaluated
 # (`Unevaluated(x)` unwrapped to `x`), set MEVAL.args_unevaluated for meval.
+# If a Throw, Break or Continue happens (is_unwinding()), the remaining arguments are left
+# unevaluated: meval discards the result.
 function meval_arguments(@nospecialize(mx::Mxpr))
     nhead = doeval(mhead(mx))
+    is_unwinding() && return mx
     local nargs::MxprArgs
     mxargs::MxprArgs = margs(mx)
     len::Int = length(mxargs)
@@ -572,12 +587,14 @@ function meval_arguments(@nospecialize(mx::Mxpr))
         nargs[1] = mxargs[1]
         @inbounds for i in 2:length(mxargs)
             nargs[i] = argeval(mxargs[i])
+            is_unwinding() && return mx
         end
     elseif isHoldAll(nhead)
         nargs = copy(mxargs)
         for i=1:length(nargs)
             if isa(nargs[i],Mxpr{:Evaluate}) && length(nargs[i]) > 0
                 nargs[i] = doeval(nargs[i][1])
+                is_unwinding() && return mx
             end
         end
     elseif isHoldAllComplete(nhead)
@@ -589,6 +606,7 @@ function meval_arguments(@nospecialize(mx::Mxpr))
         nargs = newargs(len)
         @inbounds for i in 1:len
             nargs[i] = argeval(mxargs[i])
+            is_unwinding() && return mx
         end
     end
     if  (! isSequenceHold(nhead))  &&  (! isHoldAllComplete(nhead))
@@ -620,6 +638,7 @@ function meval_arguments(mx::Mxpr{:List})
         nargs = newargs(len)
         @inbounds for i in 1:len
             nargs[i] = doeval(mxargs[i])
+            is_unwinding() && return mx
             if nargs[i] == :Nothing
                 got_nothing = true
             end

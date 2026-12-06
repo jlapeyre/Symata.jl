@@ -280,6 +280,7 @@ end
     end
     inds = map(doeval,tinds)
     val = doeval(rhs)
+    is_unwinding() && return mx   # a Throw in an index or the rhs: store nothing
     ex = ex0
     exlast = ex0
     for j in 1:length(inds)-1
@@ -514,6 +515,7 @@ function do_Set(mx::Mxpr{:Set}, lhs::Mxpr, rhs)
     # Say g(4) == 3
     # But if  f = g, n = 4, f(n) = 1 assigns 1 to g(4)
     newlhs = mxpra(doeval(mhead(lhs)), mapmargs(doeval, margs(lhs)))
+    is_unwinding() && return mx   # a Throw in the lhs: store nothing
     rule = mxpr(:RuleDelayed, mxpr(:HoldPattern, newlhs), rhs)
     set_downvalue(mx, mhead(newlhs), rule) # push DownValue
     return rhs # Set always returns the rhs. This is checked

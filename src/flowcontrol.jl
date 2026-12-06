@@ -4,25 +4,29 @@
 # Block is automatically used to localize values of iterators in iteration constructs such as Do, Sum, and Table
 # Hmmm. looks like I noted this a long time ago in the doc for Do.
 
-# Break() and Continue() throw BREAK and CONTINUE (exceptions.jl). A loop evaluates its body with
-# loopeval, which returns BREAK or CONTINUE if the body threw one. The handling is dynamic, as
-# in Mma: a Break() in a function called from the body of a loop exits the loop.
+# Break() and Continue() set FLOW (exceptions.jl). A loop evaluates its body with loopeval,
+# which handles them. The handling is dynamic, as in Mma: a Break() in a function called from
+# the body of a loop exits the loop.
+
+struct LoopBreak end
+struct LoopContinue end
+const BREAK = LoopBreak()
+const CONTINUE = LoopContinue()
+
 """
     loopeval(body)
 
-evaluate the body of a loop. Return `BREAK` or `CONTINUE` if the evaluation threw it.
+evaluate the body of a loop. Return `CONTINUE` after a `Continue()`, and `BREAK` after a `Break()`
+or a `Throw`. The loop stops on `BREAK`. A `Break` or `Continue` is cleared; a `Throw` is left
+set for an enclosing `Catch`.
 """
 function loopeval(body)
-    depth = get_meval_count()
-    try
-        return doeval(body)
-    catch e
-        if e === BREAK || e === CONTINUE
-            set_meval_count(depth)
-            return e
-        end
-        rethrow()
-    end
+    res = doeval(body)
+    k = FLOW.kind
+    k === FLOW_NONE && return res
+    k === FLOW_THROW && return BREAK
+    clear_flow()
+    return k === FLOW_BREAK ? BREAK : CONTINUE
 end
 
 # Get Return(x), we return Return(x), rather than x.
@@ -172,7 +176,10 @@ exit the nearest enclosing `For`, `While`, or `Do` loop.
 
 @mkapprule Break
 
-do_Break(mx::Mxpr{:Break}) = throw(BREAK)
+function do_Break(mx::Mxpr{:Break})
+    set_flow(FLOW_BREAK)
+    return Null
+end
 
 #### Return
 
@@ -202,7 +209,10 @@ expressions in the body.
 
 @mkapprule Continue
 
-do_Continue(mx::Mxpr{:Continue}) = throw(CONTINUE)
+function do_Continue(mx::Mxpr{:Continue})
+    set_flow(FLOW_CONTINUE)
+    return Null
+end
 
 ### Do
 
@@ -341,6 +351,7 @@ function apprules(mx::Mxpr{:CompoundExpression})
     local res
     @inbounds for i in 1:length(mx)
         res = doeval(mx[i])
+        is_unwinding() && return res
         @checkthrowreturn(res)
     end
     res
@@ -369,8 +380,15 @@ A `Throw` that is not caught is reported, and the input evaluates to `Hold(Throw
 
 @mkapprule Throw :nargs => 1:2
 
-@doap Throw(x) = throw(ThrowException(x, nothing, false))
-@doap Throw(x, tag) = throw(ThrowException(x, tag, true))
+@doap function Throw(x)
+    set_flow(FLOW_THROW, x)
+    return mx
+end
+
+@doap function Throw(x, tag)
+    set_flow(FLOW_THROW, x, tag, true)
+    return mx
+end
 
 ### Catch
 
@@ -388,27 +406,22 @@ evaluate `expr` and return its value, or the value of the first `Throw(value, ta
 @mkapprule Catch :nargs => 1:2
 
 @doap function Catch(x)
-    depth = get_meval_count()
-    try
-        return doeval(x)
-    catch e
-        if isa(e, ThrowException) && ! e.hastag
-            set_meval_count(depth)
-            return e.value
-        end
-        rethrow()
+    res = doeval(x)
+    if FLOW.kind === FLOW_THROW && ! FLOW.hastag
+        v = FLOW.value
+        clear_flow()
+        return v
     end
+    return res
 end
 
 @doap function Catch(x, form)
-    depth = get_meval_count()
-    try
-        return doeval(x)
-    catch e
-        if isa(e, ThrowException) && e.hastag && matchq(e.tag, form)
-            set_meval_count(depth)
-            return e.value
-        end
-        rethrow()
+    res = doeval(x)
+    if FLOW.kind === FLOW_THROW && FLOW.hastag
+        st = save_flow()
+        clear_flow()          # matching may evaluate (PatternTest, Condition)
+        matchq(st[3], form) && return st[2]
+        restore_flow(st)
     end
+    return res
 end
