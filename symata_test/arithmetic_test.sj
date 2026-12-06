@@ -124,15 +124,14 @@ T J( mpow(-9,2//3) == mxpr(:Times, 3, mxpr(:Power, 3, 1//3), mxpr(:Power,-1,2//3
 
 T J(mmul(2 + 2*im, 1//2) == Complex(1,1))
 
-## FIXME: this behavior is strange and wrong.
 n1 = 1/(2+2I)
 n2 = (2+2I)
 r = n1 * n2
 T (Isa(r,Integer) && r == 1)
 T (r === (n2 * n1))
 T Isa(n2 * n1, Integer)
-T Not( n2 * n1 === n1 * n2)
-T Not(Isa(n1 * n2, Integer))
+T n2 * n1 === n1 * n2
+T Isa(n1 * n2, Integer)
 # We cant change these. The user must use mpow here.
 # T J( 2^(1//2) ) == mxpr(:Power, 2, 1//2)
 # T J( 2^(-1//2)) == mxpr(:Power, 2, -1//2) )
@@ -149,5 +148,23 @@ T Sqrt(-1)^2 == -1   # same bug
 ## Fix domain error bug in _mpow{T<:Integer, V<:Integer}(x::T,y::Rational{V})
 ## d02b2a74cc6a1ee99597486c23a6d85de292cce9
 T (2^(1/3))^(-4) == (1/2)*2^(-1/3)
+
+# Exact arithmetic promotes to BigInt instead of overflowing, and back to Int when the result fits.
+T 2^100 == 1267650600228229401496703205376
+T 10^18 * 10 == 10000000000000000000
+T 9223372036854775807 + 1 == 9223372036854775808
+T -9223372036854775807 - 2 == -9223372036854775809
+T (-2)^64 == 18446744073709551616
+T 2^(-70) == 1/1180591620717411303424
+T 1/(2^40) * 1/(2^40) == 1/1208925819614629174706176
+T 1/3 + 2^62 == 13835058055282163713/3
+T (2/3)^(-50) == 717897987691852588770249/1125899906842624
+T (1+I)^200 == 1267650600228229401496703205376
+T I * 2^62 * 4 == 18446744073709551616 * I
+T 2^62 * a + 2^62 * a == 9223372036854775808 * a
+T Times(2^40, 2^40, b) == 1208925819614629174706176 * b
+T 170141183460469231731687303715884105727 * 2 == 340282366920938463463374607431768211454
+T If(BigIntInput(), True, Head(2^100 - 2^100 + 1) == Int)
+T If(BigIntInput(), True, Head((-2)^63) == Int)
 
 ClearAll(a,b,n1,n2)

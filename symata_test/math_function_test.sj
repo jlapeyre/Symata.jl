@@ -65,7 +65,7 @@ T  Abs(Sqrt(2)) ==  Sqrt(2)
  bigintval = BigIntInput(True)
 T   2^1000 != 0
  BigIntInput(False)
-T   2^1000 == 0
+T   2^1000 != 0
  BigIntInput(bigintval)
  ClearAll(bigintval)
 
