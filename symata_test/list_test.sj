@@ -482,3 +482,30 @@ T Pick([a, b, c], [True, False, True]) == [a, c]
 T Pick([a, b, c], [1, 2, 3], _`OddQ`) == [a, c]
 T Head(Pick([a, b], [True])) == Pick
 ClearAll(a, b, c)
+
+# Append, Prepend, AppendTo, PrependTo
+ClearAll(q, r, f, a, b, c, g)
+T Append([], 1) == [1]
+T Append(f(a), b) == f(a, b)
+T Prepend([1], 0) == [0, 1]
+q = [0]
+T AppendTo(q, 1) == [0, 1]
+T PrependTo(q, -1) == [-1, 0, 1]
+T q == [-1, 0, 1]
+T Module([r = []], (Map(x -> AppendTo(r, x^2), [1, 2]); r)) == [1, 4]
+# Subsets
+T Subsets([a, b, c]) == [[], [a], [b], [c], [a, b], [a, c], [b, c], [a, b, c]]
+T Subsets([a, b, c], 1) == [[], [a], [b], [c]]
+T Subsets([a, b, c], [2]) == [[a, b], [a, c], [b, c]]
+T Subsets([a, b, c], [2, 3]) == [[a, b], [a, c], [b, c], [a, b, c]]
+# Map on an atom; Map at a level evaluates the results
+T Map(f, a) == a
+T Map(Sort, [[[3, 1], [2, 1]]], [2]) == [[[1, 3], [1, 2]]]
+# MapAt
+T MapAt(f, [a, b, c], -1) == [a, b, f(c)]
+T MapAt(f, [a, b, c], [[1], [3]]) == [f(a), b, f(c)]
+T MapAt(g, Range(5), [[1], [2], [4], [2], [4], [4]]) == [g(1), g(g(2)), 3, g(g(g(4))), 5]
+T MapAt(f, [[1, 2], 3], [[1], [1, 2]]) == [f([1, f(2)]), 3]
+T MapAt(f, [2])([a, b]) == [a, f(b)]
+T Head(MapAt(f, [a, b], [2, 3])) == MapAt
+ClearAll(q, r, f, a, b, c, g)

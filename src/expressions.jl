@@ -255,10 +255,80 @@ end
     if has_level_zero(levelspec)
         ex = mxpr(f,ex)
     end
-    ex
+    # The copied parts are marked evaluated; the new f(...) inside them must be evaluated.
+    deepunsetfixed!(ex)
 end
 
+# An atom has no parts: Map(f, a) is a
+@doap Map(f, x) = x
+
 @curry_first Map
+
+### MapAt
+
+@mkapprule MapAt :nargs => 2:3  """
+    MapAt(f, expr, n)
+
+apply `f` to the part at position `n` in `expr`. Negative `n` counts from the end.
+
+    MapAt(f, expr, [i, j, ...])
+
+apply `f` to the part at position `[i, j, ...]`.
+
+    MapAt(f, expr, [[i, j, ...], [k, l, ...], ...])
+
+apply `f` to the parts at several positions, as returned by `Position`. If a position occurs
+more than once, `f` is applied that many times.
+
+    MapAt(f, positions)
+
+an operator that applies `f` at `positions`.
+"""
+
+@doap function MapAt(f, expr::Mxpr, spec)
+    posns = mapat_positions(spec)
+    posns === nothing && return mx
+    # Deeper positions first, so that applying `f` does not move the parts still to be done.
+    sort!(posns, by = length, rev = true, alg = Base.Sort.DEFAULT_STABLE)
+    res = expr
+    for p in posns
+        r = mapat1(f, res, p, 1)
+        if r === NOMATCH
+            @symwarn("MapAt: part $(wrapout(MListA(collect(Any, p)))) of $(wrapout(expr)) does not exist")
+            return mx
+        end
+        res = r
+    end
+    res
+end
+
+function mapat_positions(spec)
+    isa(spec, Integer) && return [[spec]]
+    is_Mxpr(spec, :List) || return nothing
+    all(x -> isa(x, Integer), margs(spec)) && return [collect(Int, margs(spec))]
+    all(p -> is_Mxpr(p, :List) && all(x -> isa(x, Integer), margs(p)), margs(spec)) || return nothing
+    [collect(Int, margs(p)) for p in margs(spec)]
+end
+
+# `ex` with `f` applied to the part at `p[k:end]`, or NOMATCH if there is no such part.
+function mapat1(f, ex, p, k)
+    k > length(p) && return mxpr(f, ex)
+    isa(ex, Mxpr) || return NOMATCH
+    n = length(ex)
+    i = p[k] < 0 ? n + 1 + p[k] : p[k]
+    if i == 0
+        h = mapat1(f, mhead(ex), p, k + 1)
+        return h === NOMATCH ? h : mxpra(h, copy(margs(ex)))
+    end
+    1 <= i <= n || return NOMATCH
+    a = mapat1(f, ex[i], p, k + 1)
+    a === NOMATCH && return a
+    args = copy(margs(ex))
+    args[i] = a
+    mxpra(mhead(ex), args)
+end
+
+@curry_split MapAt
 
 ### ToExpression
 
