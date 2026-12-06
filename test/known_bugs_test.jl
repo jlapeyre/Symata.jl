@@ -23,4 +23,51 @@ sjtry(f, s) = try f(symparseeval(s)) catch; false end
     # More than one statement on a line ("1; 2") throws UndefVarError `res` instead of
     # reporting the parse error, or evaluating both.
     @test_broken try symparseeval("1; 2"); true catch e; !(e isa UndefVarError) end
+
+    ## Rule order (dev/core.md, stage C.3)
+
+    # Builtin rules run before user rules, so a user rule on a builtin never fires.
+    symparseeval("Unprotect(Length)"); symparseeval("Length(zkb) := 99")
+    @test_broken sjtry(==(99), "Length(zkb)")
+    symparseeval("Clear(Length)"); symparseeval("Protect(Length)")
+
+    # Only the first free symbol (in sorted order) that has upvalues is tried.
+    symparseeval("pkb(akb) ^:= 1"); symparseeval("qkb(zkb, x_) ^:= 2")
+    @test sjtry(==(2), "qkb(zkb, bkb)")
+    @test_broken sjtry(==(2), "qkb(zkb, akb)")
+
+    # UpSet stores a rule for a pattern argument x_ in the upvalues of Pattern.
+    @test_broken isempty(Symata.getssym(:Pattern).upvalues)
+    symparseeval("ClearAll(pkb, qkb, akb, bkb, zkb)")
+
+    # Plus combines terms before user rules run, so a rule for Plus(u, u) never fires.
+    symparseeval("Plus(ukb, ukb) ^:= twou")
+    @test_broken sjtry(x -> x == :twou, "ukb + ukb")
+    symparseeval("ClearAll(ukb)")
+
+    ## Control flow (dev/core.md, stage C.4). Break and Throw set global flags; reset them after
+    ## each case so a leaked flag does not break later tests.
+
+    function sjflow(f, s)
+        r = Base.CoreLogging.with_logger(() -> sjtry(f, s), Base.CoreLogging.NullLogger())
+        Symata.clear_throw(); Symata.clear_break()
+        return r
+    end
+
+    # A Throw not directly in the body of Catch is not caught (and leaves the flag set).
+    @test_broken sjflow(==(2), "Catch(Map(x -> If(x == 2, Throw(x), x), [1,2,3]))")
+    @test_broken sjflow(==(2), "Catch(Table(If(i == 2, Throw(i), i), [i, 5]))")
+    @test_broken sjflow(==(3), "Catch(Plus(Throw(3), 4))")
+    @test_broken sjflow(==(2), "Catch(Sum(If(i == 2, Throw(i), i), [i, 1, 5]))")
+
+    # Break in a function called from Table returns Null and leaves the break flag set.
+    symparseeval("gkb(x_) := (If(x > 1, Break()); x)")
+    @test_broken (symparseeval("Table(gkb(i), [i, 3])"); r = !Symata.is_break();
+                  Symata.clear_break(); r)
+    symparseeval("ClearAll(gkb)")
+
+    # Return from a user function returns Return(x), not x.
+    symparseeval("hkb(x_) := (Return(x + 1); 0)")
+    @test_broken sjtry(==(2), "hkb(1)")
+    symparseeval("ClearAll(hkb)")
 end
