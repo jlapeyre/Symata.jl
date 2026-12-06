@@ -5,7 +5,7 @@ types, the evaluation loop, builtin dispatch, rules and pattern matching, canoni
 scoping. It says how each part works, how it differs from Mathematica (Mma), and what state it is
 in. The last section lists candidate redesigns.
 
-Written 2026-12-05 against master `aabbe3e`. Timings are from Julia 1.13 on one machine; use
+Written 2026-12-05 against master `aabbe3e`; updated after stage A (section 9). Timings are from Julia 1.13 on one machine; use
 them to compare, not as absolutes. Line numbers will drift; function names will not.
 
 ## 1. The pipeline
@@ -133,9 +133,8 @@ Builtins running first means a user rule cannot refine a builtin's behavior for 
 arguments (builtins return the input unchanged when they do nothing, so user rules do run after
 them, but only on what the builtin left).
 
-Example, `g(0)=1; g(n_) := n*g(n-1)`, then `g(3)`: 13 `meval` calls. `n-1` is translated to
-`Plus(n, Times(-1, 1))`, so every step also evaluates `Times(-1,1)` to `-1`. `g(50)` takes 1.6 ms
-and allocates 530 kB, about 30 µs and 10 kB per level.
+Example, `g(0)=1; g(n_) := n*g(n-1)`, then `g(3)`: 10 `meval` calls. `g(50)` takes 0.44 ms and
+allocates 245 kB, about 9 µs and 5 kB per level (1.26 ms and 530 kB before stage A).
 
 ## 4. Builtins: `@mkapprule` and `@doap` (apprules_core.jl)
 
@@ -280,14 +279,18 @@ Roughly in the order I would do them. Each stage should leave the test suite pas
 
 ### A. Small, safe fixes (no design change)
 
-1. Type the `args` field as `Vector{Any}` (and consider `head::Union{Symbol,Any}` handling).
-   Check first that nothing stores another container in `args`.
-2. Remove the unused `typ` field and the disabled hash-consing (`key`, `EXPRDICT`, `checkhash`),
-   unless hash-consing is wanted later.
-3. Run `patterntoBlank` once when a rule is stored, not on every attempt.
-4. Translate `n - 1` to `Plus(n, -1)` when the subtrahend is a number.
-5. Fix `isless_patterns`; fix the `res` undefined path in `meval_apply_all_rules`.
-6. Add tests for the matcher cases in section 6 (marked broken until B is done).
+Done (branch `core-cleanup`):
+
+1. `args` field typed `Vector{Any}`.
+2. Removed the `typ` and `key` fields, the disabled hash-consing, `alteval.jl`.
+3. Rule patterns compiled once when stored; `ReplaceAll` compiles once per call.
+4. `a - 1` translates to `Plus(a, -1)`.
+5. `isless_patterns` simplified; `res` undefined path fixed.
+6. `@test_broken` tests for the matcher (`test/pattern_broken_test.jl`).
+7. Also fixed: `Definition` printed the lhs instead of an `UpSet` definition; two references to
+   undefined variables.
+
+Speedups on small benchmarks: 1.3x (`x+y+z`) to 5x (`h(25)` with 21 rules); `g(50)` 2.8x.
 
 ### B. New pattern matcher
 
