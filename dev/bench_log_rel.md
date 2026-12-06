@@ -20,7 +20,7 @@ is the time of that run as a percentage of it (100: the same; 50: twice as fast)
 | With     | d5be8ee | 2026-12-06 | 1.13.4 | Merge branch 'with': implement With                                                     |
 | Overflow | a1f6842 | 2026-12-06 | 1.13.4 | Merge branch 'int-overflow': exact arithmetic promotes to BigInt                        |
 | D.1      | 39e2867 | 2026-12-06 | 1.13.4 | Merge branch 'head-dispatch': stage D.1, builtin rules in a table                       |
-| D.2      | bf9fa04 | 2026-12-06 | 1.13.4 | Regenerate src/precompile.jl after D.2                                                  |
+| D.2      | bf9fa04 | 2026-12-06 | 1.13.4 | Merge branch 'd2-head-param': D.2, remove the type parameter of Mxpr                    |
 
 | Group      | Expression                                                     | 0.5.0 time |    A | Matcher |      B |     C.1 |     C.2 |    C.4 |     C.3 |    With | Overflow |    D.1 | D.2 |
 |------------|----------------------------------------------------------------|-----------:|-----:|--------:|-------:|--------:|--------:|-------:|--------:|--------:|---------:|-------:|----:|
