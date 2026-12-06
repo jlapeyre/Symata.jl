@@ -548,6 +548,33 @@ converted. Two findings on the way, both about Julia's dynamic dispatch:
   master too. Replaced by `length(nmx.args)`. Other dynamic calls to Base functions with
   large method tables (`length`, `==`, `getindex`) in the hot path may cost the same.
 
+**D.2, next: remove the type parameter.** Not started. Inventory (2026-12-06, excluding the
+generated `src/precompile.jl`, which is regenerated afterwards with `scripts/gen_precompile.jl`):
+- 94 `do_X(mx::Mxpr{:X}, ...)` first arguments: redundant, become `mx::Mxpr` (mechanical;
+  `@doap` and `@mkapprule` generate most of them).
+- About 277 sites that dispatch on the head of an argument: `do_X` methods with typed
+  arguments (`do_Power(mx, b::Mxpr{:Times}, e::Integer)`), `Base.show` and `latex_string`
+  methods (Output.jl, latex.jl), `jslexless` and the `Plus`/`Times` code (sortorderless.jl,
+  56 sites), `substcopy`, `_upset_one`, predicates. Per file: sortorderless 56, symbols 25,
+  latex 21, predicates 19, mxpr 19, math_functions 16, Output 15, sympy 14, expanda 10, ...
+- 19 type aliases (`Orderless`, `BlankXXX`, `Rules`, `Holds`, `FlatT`, `ListT`, ...) and 22
+  `isa(x, Mxpr{:X})` tests: become head tests.
+- Constructors in mxpr.jl (`mxpr`, `mxpra`, `mxprcf`, `mxprnewhead`, `Mxpr{GenHead}`).
+
+Design question, to be decided by the user before starting (asked 2026-12-06, not answered
+yet; the user wanted to clarify something first). Options for the head-dispatch sites:
+1. A macro keeps the current syntax (recommended). Signatures still say `x::Mxpr{:Times}`;
+   the macro (`@doap`, `@builtin`, and a new one for `show`, `latex_string` etc.) rewrites
+   them to `x::Mxpr` plus a head-tag argument (`::Head{:Times}`), and a generated method
+   computes the tags and calls it. Julia's dispatch and specificity rules stay as they are;
+   the tag is built only at those calls.
+2. Explicit head checks written by hand (`if is_Mxpr(b, :Times) ...`) at each site. No macro,
+   but about 277 hand edits, and the order of checks must reproduce method specificity.
+3. Stop after D.1: keep `Mxpr{T}`, optionally cache constructors for builtin heads (above).
+Whichever is chosen: one branch, small commits, tests on 1.10 and 1.13, then
+`scripts/bench_history.sh D.2:HEAD` before merging (expected: 2-17% faster where many
+expressions are built; see the construction measurement above).
+
 Timings (Julia 1.13, master -> D.1): `bench_core.jl` 0-11% faster (`Map(x -> x + 1, ...)`
 66.6 -> 59.3 ms, `Table(f(i), ...)` 828 -> 742 µs), `bench_flow.jl` 6-25% faster (`Do` with
 `Continue` 4.60 -> 3.51 ms, `Table(fr(i), ...)` 6.96 -> 5.54 ms).
@@ -565,10 +592,9 @@ Depends on C (how the cache treats symbol changes).
 ### Order
 
 A first, as a cleanup release. Then B, since it fixes visible wrong answers and does not depend on
-the others. A, B, C.1, C.2, C.4 and C.3 are done (2026-12-06), then `With` and integer
-overflow. C.3, C.4 and D
-touch the same code. Order: C.4, C.3 (reduced), then `With` and integer overflow (below), then
-D, which should change no behavior.
+the others. Done by 2026-12-06: A, B, C.1, C.2, C.4, C.3, then `With` and integer overflow,
+then D.1 (merged to master, not pushed). Next: D.2 (design question above), which should
+change no behavior. Possible side task: the loop slowdown from C.2 (benchmark log).
 E last. (C.3 was first in the earlier plan because C.4 unwraps `Return` where a user rule
 fires; that place exists already and C.3 only moves the builtin around it.) No release is planned for C.3 and C.4; each is tested and merged to master
 with `--no-ff`, so that it can be reverted as a unit.
