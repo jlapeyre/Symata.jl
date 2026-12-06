@@ -351,9 +351,6 @@ end
 # We could make this user settable somehow
 recursion_limit() =  1024
 
-# Diagnostic. Count number of exits from points in infseval
-global const exitcounts = Int[0,0,0,0]
-
 """
     infseval(mxin::Mxpr)
 

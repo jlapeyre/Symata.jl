@@ -359,5 +359,4 @@ any time and informs both. E last.
 | `module.jl`, `function.jl`, `flowcontrol.jl`, `table_dyn.jl` | scoping, control flow, iteration |
 | `AST_translation.jl`, `AST_translation_tables.jl` | `Expr` -> `Mxpr` |
 | `kernelstate.jl` | counters, flags, options, history |
-| `alteval.jl` | `meval1`, a stripped-down evaluator used for timing experiments |
 | `pattern2.jl` | abandoned start on a new matcher (not loaded) |

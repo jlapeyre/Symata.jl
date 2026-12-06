@@ -60,7 +60,6 @@ include("debug.jl") # must use include here, because @inc is defined in debug.jl
 @inc("autoload.jl")
 @inc("namedparts.jl")
 @inc("AST_translation.jl")
-@inc("alteval.jl")
 @inc("doc.jl")
 @inc("misc_doc.jl")
 @inc("symbols.jl")
