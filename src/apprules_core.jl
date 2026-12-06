@@ -328,7 +328,7 @@ apprules(x) = x
 # 165 ns instead of 15, Julia 1.13).
 function apply_builtin(@nospecialize(mx::Mxpr))
     h = mx.head
-    h isa Symbol || return do_GenHead(mx, h)     # only Mxpr{GenHead} has a non-symbol head
+    h isa Symbol || return do_GenHead(mx, h)
     f = get(BUILTIN_RULES, h, nothing)
     f === nothing ? mx : f(mx)
 end

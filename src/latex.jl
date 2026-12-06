@@ -215,7 +215,7 @@ end
     end
     s = latex_string(opt, terms[1])
     for i in 2:length(terms)
-        if isa(terms[i],Mxpr{:Minus})
+        if is_Mxpr(terms[i], :Minus)
             s *=  " - " * latex_string(opt, (terms[i]).terms[1])
         # following is slightly broken. Fix it later
         # elseif  is_Mxpr(terms[i], :Times) && typeof(terms[i][1])  <:Union{AbstractFloat,Integer} && terms[i][1] < 0
@@ -257,7 +257,7 @@ function separate_negative_powers(facs)
             push!(rationals,x)
         elseif t <: WORational
             push!(rationals,x.x)
-        elseif t == Mxpr{:Power} && exponent(x) isa Number && exponent(x) < 0  # Complex exponents ?
+        elseif is_Mxpr(x, :Power) && exponent(x) isa Number && exponent(x) < 0  # Complex exponents ?
             push!(negpows,x)
         else
             push!(other,x)

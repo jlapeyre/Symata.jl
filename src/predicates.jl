@@ -5,8 +5,9 @@ is_SJSym(x) = isa(x,SJSym)
 
 is_Mxpr(x) = isa(x,Mxpr)
 
-# True if `x` is an expression with head `s`.
+# True if `x` is an expression with head `s`, or with one of the heads in the tuple `s`.
 is_Mxpr(x, s::Symbol) = x isa Mxpr && x.head === s
+is_Mxpr(x, s::Tuple) = x isa Mxpr && x.head in s
 
 ## Ruleq or ruleq ? need lc somewhere to signify it is lower level
 @headdispatch ruleq(x::Mxpr{:Rule}) = true
@@ -20,7 +21,7 @@ Base.isempty(mx::Mxpr) = isempty(margs(mx))
 
 return false if any element at level 1 of mx is an Mxpr with head `head`.
 """
-mxpr_head_freeq(mx::Mxpr, head) = ! any(t -> isa(t,Mxpr{head}), margs(mx))
+mxpr_head_freeq(mx::Mxpr, head) = ! any(t -> is_Mxpr(t, head), margs(mx))
 
 ## probably should not use these. isa signals that we are interested in Julia type rather
 ## than a paraphyletic class of numbers.
@@ -56,7 +57,7 @@ is_Indeterminate(x) = false
 # use hasProtected instead
 #is_protected(sj::SJSym) = get_attribute(sj,:Protected)
 
-is_blankxxx(x) = isa(x,BlankXXX)
+is_blankxxx(x) = is_Mxpr(x, (:Blank, :BlankSequence, :BlankNullSequence))
 
 ## question: shold we do isxxx, is_xxx, or xxxq ?
 ## Julia does isxxx (or is_xxx in a few cases). Mma uses XxxQ uniformly (almost)
@@ -270,7 +271,7 @@ return `True` if `x` is a `List`, none of whose elements is a `List`.
 return `True` if `x` is a vector, all of whose elements satisfy the predicate `test`.
 For example, `VectorQ(expr, IntegerQ)` returns `True` if `x` is a vector of `Integers`.
 """
-@headdispatch vectorq(x::Mxpr{:List}) = all( t -> (! isa(t,Mxpr{:List})), margs(x))
+@headdispatch vectorq(x::Mxpr{:List}) = all( t -> (! is_Mxpr(t, :List)), margs(x))
 @headdispatch vectorq(x::Mxpr{:List}, test) = isa(test,Function) ? all(t -> test(t), margs(x)) : all(t ->doeval(mxpr(test,t)), margs(x))
 @doap VectorQ(x) = false
 @doap VectorQ(x::Mxpr{:List}) = vectorq(x)

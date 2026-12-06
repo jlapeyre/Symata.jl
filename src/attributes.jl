@@ -63,11 +63,10 @@ clear_attributes(sj::Qsym) =  empty!(getssym(sj).attr)
 ### i.e. the interface is above this line
 
 # Return true if head of mx has attribute attr
-# The type parameter is read at run time, to avoid compiling a method for each head.
-# The parameter is a Symbol, or GenHead for heads that are not symbols.
+# A head that is not a symbol has no attributes.
 function get_attribute(@nospecialize(mx::Mxpr), attr::Symbol)
-    T = typeof(mx).parameters[1]
-    return isa(T, Symbol) ? get_attribute(T, attr) : false
+    h = mx.head
+    return isa(h, Symbol) ? get_attribute(h, attr) : false
 end
 
 ## need a version that warns for users and asserts for developing ?

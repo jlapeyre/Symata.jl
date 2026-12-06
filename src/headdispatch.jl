@@ -24,8 +24,9 @@
 #   fixed-arity method accepts is passed to them.
 # - All methods of a given arity forward keyword arguments, or none does. Put a method with
 #   keyword arguments first.
-# - In `do_X`, the first argument is the expression being evaluated, whose head is `X`. It is
-#   not tagged, and `mx::Mxpr{:X}` there just means `mx::Mxpr`.
+# - In `do_X`, where `X` starts with a capital letter (a builtin), the first argument is the
+#   expression being evaluated, whose head is `X`. It is not tagged, and `mx::Mxpr{:X}` there
+#   just means `mx::Mxpr`.
 # - A docstring before the macro call documents the rewritten method (`_hd_f_n`).
 # - For a function owned by another module (`Base.show`), the entry methods are typed with
 #   the method's argument types with heads removed (`Base.show(io::IO, x::Mxpr)`), so that
@@ -78,7 +79,7 @@ const HEAD_DISPATCHED = Set{String}([
     "do_Factorial", "do_Flatten", "do_FromCharacterCode", "do_GenHead", "do_Help", "do_HypergeometricPFQ",
     "do_IntegerPartitions", "do_ListQ", "do_Log", "do_Map", "do_Mean", "do_MeijerG",
     "do_Module", "do_NIntegrate", "do_Norm", "do_Not", "do_Numerator", "do_PermutationQ",
-    "do_Power", "do_Random", "do_RandomInteger", "do_ReleaseHold", "do_Replace", "do_ReplaceAll",
+    "do_Power", "do_Random", "do_RandomInteger", "do_ReleaseHold", "do_ReplacePart", "do_Replace", "do_ReplaceAll",
     "do_ReplaceRepeated", "do_Riffle", "do_Save", "do_Set", "do_SetAttributes", "do_Sign",
     "do_Solve", "do_Sort", "do_Split", "do_StringJoin", "do_SymataCall", "do_Total",
     "do_Tr", "do_Transpose", "do_VectorQ", "do_With", "do_expand_power", "doexpand",
@@ -185,7 +186,7 @@ function headdispatch_def(def::Expr)
     fstr in HEAD_DISPATCHED || error("@headdispatch: $fstr is not listed in HEAD_DISPATCHED")
     short = _shortname(name)
     owned = name isa Symbol
-    isdo = owned && startswith(short, "do_")
+    isdo = owned && length(short) > 3 && startswith(short, "do_") && isuppercase(short[4])   # a builtin, do_Head
     alltags = Symbol[]
     positional = Any[]   # (name, newtype)
     tags = Any[]         # tag types, `nothing` for an untagged position

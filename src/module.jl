@@ -31,7 +31,7 @@ function localize_module!(mx::Mxpr)
     (is_Mxpr(locvars) && symname(mhead(locvars)) == :List) ||
     symerror("Module: Local variable specification $locvars is not a list")
 #    body = is_Mxpr(body) && symname(mhead(body)) == :CompoundExpression ? body : mxpr(:CompoundExpression,Null,body)
-    body = isa(body,Mxpr{:CompoundExpression}) ? body : mxpr(:CompoundExpression,Null,body)
+    body = is_Mxpr(body, :CompoundExpression) ? body : mxpr(:CompoundExpression,Null,body)
     lvtab = Dict{Symbol,SJSym}()
     setlines = []
     for v in margs(locvars)

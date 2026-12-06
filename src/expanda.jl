@@ -118,7 +118,7 @@ end
     for ax in a.args
         i += 1
 #        if is_Mxpr(ax) && mxprtype(ax) == :Times
-        if isa(ax, Mxpr{:Times})
+        if is_Mxpr(ax, :Times)
             facs = copy(margs(ax))
             _pushfacs!(facs,b)  # I hope type inference optimizes this.
             terms[i] = mxpr(:Times,facs)

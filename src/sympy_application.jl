@@ -140,7 +140,7 @@ register_sjfunc_pyfunc("Integrate", "integrate")
     length(mx) < 2 && return mx
     last = mx[end]
     isempty(last) && return mx
-    if isa(last,Mxpr{:ConditionalExpression})
+    if is_Mxpr(last, :ConditionalExpression)
         isa(last[1], mxprtype) && return mx[1]
     end
     return length(mx) == 1 ? mx[1] : mx
@@ -278,7 +278,7 @@ function do_Series(mx::Mxpr, expr, varspecs...)
     pymx = sjtopy(expr)
     pyspec = []
     for dspec in margs(mx)[2:end]    # Following is more than necessary. Also, maybe we could use tuples instead of lists
-        if isa(dspec,ListT)
+        if is_Mxpr(dspec, :List)
             for xdspec in margs(dspec)
                 push!(pyspec,sjtopy(xdspec))
             end
@@ -315,7 +315,7 @@ give the mixed derivative.
     pymx = sjtopy(mx[1])
     pyspec = []
     for dspec in margs(mx)[2:end]  # D(expr, [x,1], y, ...) --> diff(expr,x,1,y,...)
-        if isa(dspec,ListT)
+        if is_Mxpr(dspec, :List)
             for xdspec in margs(dspec)
                 push!(pyspec,sjtopy(xdspec))
             end
@@ -556,9 +556,9 @@ register_sjfunc_pyfunc("RealRoots", "real_roots")
 
 @doap function Singularities(expr,var)
     res = pytosj(sympy.singularities(sjtopy(expr),sjtopy(var)))
-    if isa(res,Mxpr{:EmptySet})
+    if is_Mxpr(res, :EmptySet)
         return List()
-    elseif isa(res,Mxpr{:FiniteSet})
+    elseif is_Mxpr(res, :FiniteSet)
         mxpr(:List, mapmargs( x -> mxpr(:Rule, var, x), margs(res))...)
     else
         return res
@@ -688,8 +688,8 @@ end
 function varspecs_to_tuples_of_sympy(args::Array)
     oarr = []
     for x in args
-        push!(oarr, isa(x,ListT) ? tuple(map(sjtopy, margs(x))...) : sjtopy(x))
-        # if isa(x,ListT)
+        push!(oarr, is_Mxpr(x, :List) ? tuple(map(sjtopy, margs(x))...) : sjtopy(x))
+        # if is_Mxpr(x, :List)
         #     push!(oarr, tuple(map(sjtopy, margs(x))...))
         # else
         #     push!(oarr,sjtopy(x))

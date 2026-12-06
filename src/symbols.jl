@@ -275,7 +275,7 @@ end
 @doap function Set(lhs::Mxpr{:Part}, rhs)
     ex0 = meval(expr(lhs))  # evaluate once, eg, to get expr from symbol.
     tinds = indices(lhs)
-    if isa(tinds[1],Mxpr{:Sequence}) ## is this the correct place to unwrap the Sequence ?
+    if is_Mxpr(tinds[1], :Sequence) ## is this the correct place to unwrap the Sequence ?
         tinds[1] = margs(tinds[1])
     end
     inds = map(doeval,tinds)
@@ -494,7 +494,7 @@ end
 
 # A pattern argument: attach the rule to `g` in `x_g`, and to nothing for `x_`, as Mma does.
 @headdispatch _upset_one(mx,m::Union{Mxpr{:Pattern},Mxpr{:PatternTest},Mxpr{:Condition},Mxpr{:HoldPattern}},rule) =
-    length(m) > 0 ? _upset_one(mx, m[length(m) == 2 && isa(m, Mxpr{:Pattern}) ? 2 : 1], rule) : nothing
+    length(m) > 0 ? _upset_one(mx, m[length(m) == 2 && is_Mxpr(m, :Pattern) ? 2 : 1], rule) : nothing
 @headdispatch _upset_one(mx,m::Union{Mxpr{:Blank},Mxpr{:BlankSequence},Mxpr{:BlankNullSequence}},rule) =
     length(m) == 1 ? _upset_one(mx, m[1], rule) : nothing
 @headdispatch _upset_one(mx,m::Union{Mxpr{:Alternatives},Mxpr{:Optional},Mxpr{:Repeated},Mxpr{:Except}},rule) = nothing

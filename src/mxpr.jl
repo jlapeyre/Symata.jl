@@ -79,24 +79,22 @@ UnitRangeInf(start) = UnitRangeInf(start, :Inf)
 
 # AbstractMxpr is not used for anything
 # abstract AbstractMxpr
-# type Mxpr{T} <: AbstractMxpr
 
 ## Help for builtin types print documentation for fields, or at least lists them.
 ## How can we do this ?
-### NOTE: Julia apparently allows any object for T. But, maybe we still need GenHead
 
 """
-    Mxpr{T}
+    Mxpr
 
-is the type representing Symata expressions. If `T` is a symbol it is also the head of the Symata
-expression. Otherwise, `T` is the type `GenHead`. In any case, the head is stored in the field `head`.
+is the type representing Symata expressions. The head is stored in the field `head`. Methods that
+select on the head of an argument are written with `@headdispatch` (headdispatch.jl).
 """
-mutable struct Mxpr{T}
+mutable struct Mxpr
     """
        head
     the `head` of the Symata expression.
     """
-    head::Any  # making this Any instead of Symbol slows things a bit. hmmm. we should subtype
+    head::Any
     args::MxprArgs
     fixed::Bool
     canon::Bool
@@ -358,8 +356,8 @@ const SJSymbol = Union{SJSym,Qsym}
 """
     GenHead
 
-"Generic" head. The parameter `x` in any `Mxpr{x}` is either a symbol or `GenHead`.
-The actual head is stored in a field of the `Mxpr`.
+Stands for any head that is not a symbol, where heads are compared or ordered
+(`jslexless`). It is not a type parameter of `Mxpr` any more.
 """
 mutable struct GenHead
 end
@@ -933,8 +931,7 @@ end
     mxpr(head, iargs...)
 
 Create a Symata expression with head `head` and arguments `iargs`.
-The arguments are copied. An object of type `Mxpr{head}` is returned
-if `head` is a symbol, and of type `Mxpr{GenHead}` otherwise.
+The arguments are copied.
 """
 function mxpr(s::SJSym, iargs...)
     args = newargs(length(iargs))
@@ -947,7 +944,7 @@ end
 ## 1) we supply a list of args as arguments 2) we supply the entire array
 # Create a new Mxpr from Array of args
 @inline function mxpr(s::SJSym, args::MxprArgs)
-    mx = Mxpr{symname(s)}(s,args,false,false,newsymsdict(),0)
+    mx = Mxpr(s,args,false,false,newsymsdict(),0)
     setage(mx)
     mx
 end
@@ -959,51 +956,29 @@ end
     mxpra(head, args::MxprArgs)
 
 Create a Symata expression with head `head` and arguments `args`.
-The arguments are not copied. An object of type `Mxpr{head}` is returned
-if `head` is a symbol, and of type `Mxpr{GenHead}` otherwise. The type `MxprArgs`
+The arguments are not copied. The type `MxprArgs`
 is currently an alias for `Array{Any,1}` and can be instantiated with the function
 `newargs()`.
 """
 @inline function mxpra(s::SJSym, args::MxprArgs)
-    mx = Mxpr{symname(s)}(s,args,false,false,newsymsdict(),0)
+    mx = Mxpr(s,args,false,false,newsymsdict(),0)
     setage(mx)
     return mx
 end
 
 function mxpra(s,args::MxprArgs)
-    mx = Mxpr{GenHead}(s,args,false,false,newsymsdict(),0)
+    mx = Mxpr(s,args,false,false,newsymsdict(),0)
     setage(mx)
     return mx
 end
 
-## We can't change the head of an expression (except for genhead). The head is also the type.
-## Next best thing is create a new Mxpr and use the fields from the old Mxpr without copying
 """
-    mxprnewhead(mx::Mxpr,head::SJSym)
+    mxprnewhead(mx::Mxpr, head)
 
-Create a copy of `mx` with a new head `head`. The fields
-of `mx` are not copied.
+Create a new expression with head `head` that shares the fields of `mx` (they are not copied).
 """
-function mxprnewhead(mx::Mxpr,head::SJSym)
-    return Mxpr{head}(head,mx.args,mx.fixed,mx.canon,mx.syms,mx.age)
-end
-
-# nonsymbolic head
-function mxprnewhead(mx::Mxpr,head)
-    mx = Mxpr{GenHead}(head,mx.args,mx.fixed,mx.canon,mx.syms,mx.age)
-    setage(mx)
-    return mx
-end
-
-function mxprnewhead(mx::Mxpr{GenHead},head::SJSym)
-    mx = Mxpr{head}(head,mx.args,mx.fixed,mx.canon,mx.syms,mx.age)
-    setage(mx)
-    return mx
-end
-
-## For GenHead to GenHead we don't need to copy
-function mxprnewhead(mx::Mxpr{GenHead},head)
-    mx.head = head
+function mxprnewhead(mx::Mxpr, head)
+    mx = Mxpr(head,mx.args,mx.fixed,mx.canon,mx.syms,mx.age)
     setage(mx)
     return mx
 end
@@ -1029,9 +1004,8 @@ end
 #     mx
 # end
 
-# Non-symbolic Heads have type GenHead, for now
 function mxpr(s, args::MxprArgs)
-    mx = Mxpr{GenHead}(s,args,false,false,newsymsdict(),0)
+    mx = Mxpr(s,args,false,false,newsymsdict(),0)
     setage(mx)
     return mx
 end
@@ -1058,7 +1032,7 @@ function mxprcf(s::SJSym, iargs...)
 end
 
 function mxprcf(s::SJSym, args::MxprArgs)
-    return Mxpr{symname(s)}(s,args,true,true,newsymsdict(),0)
+    return Mxpr(s,args,true,true,newsymsdict(),0)
 end
 
 ## TODO: prefer mxprcfa to mxcprcf if we are not copying args.
@@ -1071,11 +1045,11 @@ Like `mxpr` but set the canonical and fixed bits (like `mxprcf`), and
 store `args` rather that a copy.
 """
 function mxprcfa(s::SJSym, args::MxprArgs)
-    return Mxpr{symname(s)}(s,args,true,true,newsymsdict(),0)
+    return Mxpr(s,args,true,true,newsymsdict(),0)
 end
 
 function mxprcf(s, args::MxprArgs)
-    mx = Mxpr{GenHead}(s,args,true,true,newsymsdict(),0)
+    mx = Mxpr(s,args,true,true,newsymsdict(),0)
     setage(mx)
     return mx
 end
@@ -1312,32 +1286,16 @@ end
 
 #### typealiases
 
-const Orderless = Union{Mxpr{:Plus},Mxpr{:Times}}
+# The aliases Orderless, BlankXXX, Rules, RulesT, Holds, FlatT, ListT, PowerT, TimesT, PlusT
+# and RuleT stand for expressions with given heads. They are understood by @headdispatch
+# (HD_ALIASES in headdispatch.jl) in method signatures, and are not types.
 
 # Everything except Bool is what we want
 # Maybe we actually need a separate Bool from julia
 const SJReal = Union{AbstractFloat, Irrational, Rational{Integer},BigInt,Signed, Unsigned}
 
-# used in predicates.jl
-const BlankXXX = Union{Mxpr{:Blank},Mxpr{:BlankSequence},Mxpr{:BlankNullSequence}}
-
-# used in apprules.jl
-const Rules = Union{Mxpr{:Rule},Mxpr{:RuleDelayed}}  ## find uses of this and remove them
-const RulesT = Union{Mxpr{:Rule},Mxpr{:RuleDelayed}}
-
-# used in expressions.jl
-const Holds = Union{Mxpr{:Hold}, Mxpr{:HoldForm}, Mxpr{:HoldPattern}, Mxpr{:HoldComplete}}
-
 # used in sortorderless.jl
 const ExpNoCanon = Union{SJSym,Number}
-
-# used in flatten.jl
-const FlatT = Union{Mxpr{:Plus},Mxpr{:Times},Mxpr{:And},Mxpr{:Or}, Mxpr{:LCM}, Mxpr{:GCD} }
-
-## Alias types for convenience and clarity.
-for s in (:List, :Power, :Times, :Plus, :Rule)
-    @eval const $(Symbol(s,"T"))  = Mxpr{$(QuoteNode(s))}
-end
 
 ## For many Julia functions that take real or complex floating point args.
 ## Complex{AbstractFloat} does not do what we want. The inner type must be concrete

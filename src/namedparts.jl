@@ -5,7 +5,7 @@
 # They can also be accessed by eg margs(h(a,b,c,d))[1]
 # The arguments (parts) have varying semantic interpretation depending on the head 'h'.
 # We can get cheap, consistent, semantic access to the parts using multiple dispatch.
-# For example if p is an instance of Mxpr{:Power}, we can write base(p) to get the base.
+# For example if p is an expression with head Power, we can write base(p) to get the base.
 # This works for getting, but not for setting yet.
 
 # There may be a performance penalty, in some cases, for getting the

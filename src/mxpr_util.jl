@@ -121,9 +121,9 @@ sjcopy(x) = copy(x)
 """
     mxpr_count_heads(mx::Mxpr, head)
 
-Count the number of first-level elements of mx that are of type Mxpr{head}.
+Count the number of first-level elements of mx that are expressions with head `head`.
 """
-mxpr_count_heads(mx::Mxpr, head) = count(x -> isa(x,Mxpr{head}), mx)
+mxpr_count_heads(mx::Mxpr, head) = count(x -> is_Mxpr(x, head), mx)
 
 ### MList
 

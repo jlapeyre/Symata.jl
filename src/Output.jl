@@ -6,7 +6,7 @@ for use at the REPL, and for other purposes, such as writing to files.
 """
 module SymataIO
 
-import Symata: Mxpr, SJSym, SSJSym, ListT, TimesT, PowerT,
+import Symata: Mxpr, SJSym, SSJSym, is_Mxpr,
        getsym, symname, mhead, margs,  getoptype, mtojsym, newargs, mapmargs,
        mxpr, mxprcf, Infinity, getkerneloptions, unicode_output, Qsym,
        CurrentContext, wrapout, using_unicode_output, comparison_translation,
@@ -370,7 +370,7 @@ end
 
 
 function show_prefix_function(io::IO, mx::Mxpr)
-    if ! isa(mx,ListT)
+    if ! is_Mxpr(mx, :List)
         mh = mhead(mx)
         wantparen::Bool = false
         if isa(mh,Mxpr)
@@ -459,11 +459,11 @@ end
     end
     Base.show(io,args[1])
     for i in 2:length(args)
-        if isa(args[i],Mxpr{:Minus})
+        if is_Mxpr(args[i], :Minus)
             print(io, " - ")
             Base.show(io,(args[i]).args[1])
         else
-            if isa(args[i], TimesT) && typeof(args[i][1])  <:Union{AbstractFloat,Integer} && args[i][1] < 0
+            if is_Mxpr(args[i], :Times) && typeof(args[i][1])  <:Union{AbstractFloat,Integer} && args[i][1] < 0
                 show_infix(io, args[i], true)
             else
                 print(io, " + ")
@@ -485,7 +485,7 @@ function show_infix(io::IO, mx::Mxpr, spaceminus::Bool)
     # so we can copy output to input.
 #    if mhead(mx) == :Times sepsym = " " end # not a sym. Maybe we should make them all strings
     startind = 1
-    if isa(mx,TimesT) && ! isempty(args)
+    if is_Mxpr(mx, :Times) && ! isempty(args)
         a1 = args[1]
         if a1 == -1
             print(io, spaceminus ? " - " : "-")
@@ -497,7 +497,7 @@ function show_infix(io::IO, mx::Mxpr, spaceminus::Bool)
                 print(io, a1)
             end
             # Juxtaposition only for symbols: 2x, but 2*3^(1/2)
-            if length(args) > 1 && isa(args[2],Union{Number,PowerT})
+            if length(args) > 1 && (isa(args[2], Number) || is_Mxpr(args[2], :Power))
                 print(io, spc, sepsym, spc)
             end
             startind = 2
@@ -554,7 +554,7 @@ end
 
 @headdispatch function Base.show(io::IO, mx::Mxpr{:Pattern})
     Base.show(io,mx[1])
-    if isa(mx[2],Mxpr{:Blank})
+    if is_Mxpr(mx[2], :Blank)
         Base.show(io,mx[2])
     else
         print(io,"::(")

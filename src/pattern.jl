@@ -86,7 +86,7 @@ function match_and_replace(ex,r::Mxpr)
     (lhs,rhs) = (r[1],r[2])
     cp = compile_pattern(lhs)
     st = MState(cp)
-    if isa(rhs, Mxpr{:Condition})
+    if is_Mxpr(rhs, :Condition)
         condition = rhs[2]
         pmatch(cp.root, ex, st, () -> evalcond(condition, st)) || return false
         rhs = rhs[1]
@@ -282,7 +282,7 @@ function replacerepeated(ex, rules::Array; kws...)
     return res1
 end
 
-replacerepeated(ex, therule::T; kws...) where {T<:Rules} =  replacerepeated(ex,Rules[therule]; kws...)
+replacerepeated(ex, therule::Mxpr; kws...) =  replacerepeated(ex, Any[therule]; kws...)   # a Rule or RuleDelayed
 
 
 nothing

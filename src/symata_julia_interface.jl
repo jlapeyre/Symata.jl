@@ -362,7 +362,7 @@ macro symExpr(expr)
     mx = symataevaluate(expr, EvaluateJuliaSyntaxSimple())
     mx = doeval(mx)
     local ex
-    if isa(mx,Mxpr{:JuliaExpression})
+    if is_Mxpr(mx, :JuliaExpression)
        ex = mx[1]
     else
        ex = mxpr_to_expr(mx, MtoECompile())

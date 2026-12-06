@@ -366,7 +366,7 @@ end
 
 function _doCases(levelspec::LevelSpec, expr ,pat)
     new_args = newargs()
-    if isa(pat,RuleT)
+    if is_Mxpr(pat, :Rule)
         data = CasesData(new_args,compile_rule(pat))
         action = LevelAction(data, function (data, expr)
                              (gotmatch,res) = replace_ptob(expr,data.jp)
@@ -496,7 +496,7 @@ end
 returns a copy of `expr` with the `i`th part replaced by `repl`
 """
 
-@doap ReplacePart(expr::Mxpr,arg::T) where {T<:Union{RulesT,ListT}} = replacepart1(mx,expr,arg)
+@doap ReplacePart(expr::Mxpr,arg::Union{RulesT,ListT}) = replacepart1(mx,expr,arg)
 
 @curry_second ReplacePart
 

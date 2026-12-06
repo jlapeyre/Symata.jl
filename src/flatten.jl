@@ -23,10 +23,10 @@
 
 # Flatten one level only
 function flatten(@nospecialize(mx))
-    T = typeof(mx)
+    h = mhead(mx)
     needsflat::Bool = false
     for x in margs(mx)
-        if isa(x,T)
+        if is_Mxpr(x) && mhead(x) == h
             needsflat = true
             break
         end
@@ -34,7 +34,7 @@ function flatten(@nospecialize(mx))
     needsflat == false && return mx
     na = newargs()
     for x in margs(mx)
-        if isa(x,T)
+        if is_Mxpr(x) && mhead(x) == h
             for y in margs(x)
                 push!(na,y)
             end
@@ -49,10 +49,11 @@ end
 @headdispatch maybeflatten(mx::FlatT) = flatten(mx)
 @headdispatch maybeflatten(x) = x
 # Flatten to all levels
-function flatten_recursive(mx::T) where T
+function flatten_recursive(mx)
+    h = mhead(mx)
     needsflat::Bool = false
     for x in margs(mx)
-        if isa(x,T)
+        if is_Mxpr(x) && mhead(x) == h
             needsflat = true
             break
         end
@@ -60,7 +61,7 @@ function flatten_recursive(mx::T) where T
     needsflat == false && return mx
     na = newargs()
     for x in margs(mx)
-        if isa(x,T)
+        if is_Mxpr(x) && mhead(x) == h
             for y in margs(flatten_recursive(x))
                 push!(na,y)
             end

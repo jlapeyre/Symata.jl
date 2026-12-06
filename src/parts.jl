@@ -194,11 +194,8 @@ end
 ## setpart! is intended for dev code where negative indices won't appear. But, it is probably not
 ## necessary to have setpart!
 ##
-## A complication arises because the head (Head) of an Mxpr cannot be changed because the head is
-## also in the type Mxpr{sym}. If the head needs to be changed, a copy must be made. The exception
-## is if the head is not a symbol. In this case, the type is Mxpr{GenHead}. The head is always stored
-## in a field as well. It is possible, but undesirable for the type and field disagree.
-## This is why the previous level expression is stored in setpart2!
+## Changing the head (part 0) makes a new expression (mxprnewhead), which must be stored in the
+## expression one level up. This is why the previous level expression is stored in setpart2!
 function setpart2!(mx::Mxpr, val, inds...)
     ex = mx
     exlast = ex
@@ -377,7 +374,7 @@ operator form of `Extract`.
 
 @doap function Extract(expr, p::ListT)
     isa(p[1],Integer) && return expr[margs(p)...]
-    ! isa(p[1],ListT) && symerror("Extract: Bad part specification ", p)
+    ! is_Mxpr(p[1], :List) && symerror("Extract: Bad part specification ", p)
     nargs = newargs(length(p))
     for i in 1:length(p)
         nargs[i] = expr[margs(p[i])...]
@@ -387,7 +384,7 @@ end
 
 @doap function Extract(expr, p::ListT, h)
     isa(p[1],Integer) && return mxpr(h,expr[margs(p)...])
-    ! isa(p[1],ListT) && symerror("Extract: Bad part specification ", p)
+    ! is_Mxpr(p[1], :List) && symerror("Extract: Bad part specification ", p)
     nargs = newargs(length(p))
     for i in 1:length(p)
         nargs[i] = mxpr(h,expr[margs(p[i])...])
@@ -479,7 +476,7 @@ end
 function _doreplaceall(mx,expr,rs::Mxpr)
     rsa = Array{Any}(undef, 0)
     for i in 1:length(rs)
-        if isa(rs[i],Rules)
+        if is_Mxpr(rs[i], (:Rule, :RuleDelayed))
             push!(rsa, rs[i])
         else
             @symwarn("ReplaceAll expected Rule  got ", rs[i])
@@ -506,14 +503,14 @@ end
 perform `ReplaceAll(expr,rules)` repeatedly until `expr` no longer changes.
 """
 
-@doap ReplaceRepeated(expr,r::T; kws...) where {T<:Rules} = replacerepeated(expr,r; kws...)
+@doap ReplaceRepeated(expr,r::Rules; kws...) = replacerepeated(expr,r; kws...)
 
 ## FIXME: use get to get keywords
 #function do_ReplaceRepeated(mx::Mxpr,expr,rs::Mxpr{:List}; kws...)
 @doap function ReplaceRepeated(expr,rs::Mxpr{:List}; kws...)
     rsa = Array{Any}(undef, 0)
     for r in rs
-        if isa(r,Rules)
+        if is_Mxpr(r, (:Rule, :RuleDelayed))
             push!(rsa, r)
         else
             @symwarn("ReplaceRepeated expected Rule, got ", r)

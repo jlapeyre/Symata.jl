@@ -209,7 +209,7 @@ function parse_colon!(a, newa)
     local mxhead
     if length(a) == 2
         lhs = extomx(a[1])
-        if typeof(lhs) <: Union{BlankXXX, Mxpr{:Pattern}}  # This is probably not good enough!
+        if is_Mxpr(lhs, (:Blank, :BlankSequence, :BlankNullSequence, :Pattern))  # This is probably not good enough!
             # Maybe : represents too many things.
             return mxpr(:Optional, lhs, extomx(a[2]))
         end
@@ -243,7 +243,7 @@ end
 """
     parse_function(ex::Expr)
 
-Create an object of type `Mxpr{:Function}` from `ex`.
+Create an expression with head `Function` from `ex`.
 (Add someting more here.)
 """
 function parse_function(ex::Expr)
@@ -257,7 +257,7 @@ end
     parse_macrocall(ex::Expr, newa::MxprArgs)
 
 If `ex` is a Julia `cmd` macrocall (i.e. entered with backticks)
-return an object of type `Mxpr{:PatternTest}`. Otherwise Julia-evaluate
+return an expression with head `PatternTest`. Otherwise Julia-evaluate
 the macrocall.
 """
 function parse_macrocall(ex::Expr, newa::MxprArgs)
@@ -464,9 +464,8 @@ end
 """
     extomx(expr::Expr)
 
-Translate a Julia expression `expr`, to a Symata expression of
-type `Mxpr{T}`, where `T` is typically determined by the operator
-in `expr`.
+Translate a Julia expression `expr` to a Symata expression (an `Mxpr`), whose head is
+typically determined by the operator in `expr`.
 """
 function extomx(ex::Expr)
     newa = newargs()
@@ -500,7 +499,7 @@ function extomx(ex::Expr)
         error("This should never happen. Put assert or something here")
         if length(a) == 2
             lhs = extomx(a[1])
-            if typeof(lhs) <: Union{BlankXXX, Mxpr{:Pattern}}  # This is probably not good enough!
+            if is_Mxpr(lhs, (:Blank, :BlankSequence, :BlankNullSequence, :Pattern))  # This is probably not good enough!
                 # Maybe : represents too many things.
                 return mxpr(:Optional,lhs,extomx(a[2]))
             end

@@ -400,7 +400,7 @@ function infseval(@nospecialize(mxin::Mxpr))
         MEVAL.rule_fired = false
         mx1 = meval(mx)
         is_unwinding() && return mx1
-        if fired && isa(mx1, Mxpr{:Return})
+        if fired && is_Mxpr(mx1, :Return)
             mx1 = unwrap_return(mx1)
         end
         fired = MEVAL.rule_fired
@@ -569,7 +569,7 @@ function meval_apply_all_rules(@nospecialize(nmx::Mxpr), complete::Bool = false)
 end
 
 @inline function argeval(arg)
-    if isa(arg,Mxpr{:Unevaluated}) && length(arg) > 0
+    if is_Mxpr(arg, :Unevaluated) && length(arg) > 0
         ## We may want to strip Unevaluated here, to make it exactly like Mma
         ## But, then it will not prevent Sequence substitution below
         ## And it is not held is some other forms as well.
@@ -603,7 +603,7 @@ function meval_arguments(@nospecialize(mx::Mxpr))
     elseif isHoldAll(nhead)
         nargs = copy(mxargs)
         for i=1:length(nargs)
-            if isa(nargs[i],Mxpr{:Evaluate}) && length(nargs[i]) > 0
+            if is_Mxpr(nargs[i], :Evaluate) && length(nargs[i]) > 0
                 nargs[i] = doeval(nargs[i][1])
                 is_unwinding() && return mx
             end
@@ -625,7 +625,7 @@ function meval_arguments(@nospecialize(mx::Mxpr))
         len = length(nargs)
     end
     for i=1:len
-        if (isa(nargs[i],Mxpr{:Unevaluated}) && length(nargs[i]) > 0) &&
+        if (is_Mxpr(nargs[i], :Unevaluated) && length(nargs[i]) > 0) &&
             ! (isHoldAll(nhead) || isHoldAllComplete(nhead))  && !( (isHoldFirst(nhead) && i == 1) || (isHoldRest(nhead) && i > 1))
             nargs[i] = nargs[i][1]
             MEVAL.args_unevaluated = true  # after all recursive evaluation, so meval sees it
