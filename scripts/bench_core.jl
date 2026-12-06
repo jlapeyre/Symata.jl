@@ -30,6 +30,9 @@ benches = [
     "MatchQ(Range(200), [x__, 200])",
     "Map(x -> x + 1, Range(10000))",
     "x + y + z",
+    "Table(f(i), [i, 1000])",
+    "Table(a * i + b, [i, 1000])",
+    "Expand((a + b + c)^10)",
 ]
 
 foreach(symparseeval, setup)

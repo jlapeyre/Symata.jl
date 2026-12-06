@@ -68,9 +68,10 @@ mutable struct Meval
     try_downvalue_count::Int
     try_upvalue_count::Int
     localization_counter::Int
+    args_unevaluated::Bool      # set by meval_arguments, read and cleared by meval
 #    is_sjinteractive::Bool
 end
-const MEVAL = Meval(0, false, false, false, false, 0, 0, 0)
+const MEVAL = Meval(0, false, false, false, false, 0, 0, 0, false)
 
 reset_meval_count() = MEVAL.entrycount = 0
 get_meval_count() = MEVAL.entrycount

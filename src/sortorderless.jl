@@ -425,6 +425,10 @@ function whichinfinity(mx::Mxpr{:Plus})
     return mxprcf(:DirectedInfinity, 1)
 end
 
+# canonexpr_orderless! works in place. The evaluation loop (meval_apply_all_rules) relies on
+# this: if it returns `mx` itself with the same number of arguments, it changed nothing but
+# their order (and may have replaced a number with an equal one). Every other change must merge
+# arguments, or return a different object.
 function canonexpr_orderless!(mx::Mxpr{:Times})
     length(mx) == 0 && return 1
     length(mx) == 1 && return mx[1]
