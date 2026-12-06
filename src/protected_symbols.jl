@@ -11,7 +11,7 @@
 set_sysattributes(["Pattern", "SetJ", "SetAttributes", "ClearAttributes", "TimesBy", "AddTo", "Catch"], :HoldFirst)
 
 ## Piecewise is also read protected in Mma
-set_sysattributes(["Module","LModule", "Clear", "ClearAll", "Condition", "HoldPattern", "HoldForm", "Hold",
+set_sysattributes(["Module","LModule","With", "Clear", "ClearAll", "Condition", "HoldPattern", "HoldForm", "Hold",
                    "DumpHold", "DownValues", "UpValues", "HAge", "Table", "NTable", "For", "If", "While", "Do",
                    "Jxpr", "JuliaExpression", "Protect", "Unprotect", "Function", "Definition", "DirtyQ", "ToSymata",
                    "NIntegrate", "Compile","SymataCall", "Piecewise", "ExportJ", "OwnValues"],

@@ -47,4 +47,24 @@ T f(10) == 10
 #T f("dog") == "dog"
  ClearAll(f,x)
 
+# With: values substituted into the unevaluated body; nothing assigned.
+ ClearAll(b,c,x,f,g)
+T With([b = 2], b + 1) == 3
+T Head(b) == Symbol
+T With([b = 2, c = b], [b, c]) == [2, b]
+ x = 5
+T With([x = 1], Hold(x)) == Hold(1)
+T x == 5
+T With([b := 1 + 1], Hold(b)) == Hold(1 + 1)
+ f(y_) := With([z = y^2], z + 1)
+T f(3) == 10
+T With([b = 2], Function(b, b + 1)(10)) == 11
+T With([b = 2], Function(c, b + c)(10)) == 12
+T With([b = 2], With([b = 3], b)) == 3
+T With([b = 2], Module([c = b], c + 1)) == 3
+ g(n_) := With([m = n - 1], If(m <= 0, 0, g(m) + 1))
+T g(5) == 4
+T Catch(With([b = Throw(7)], b)) == 7
+ ClearAll(b,c,x,f,g)
+
  ClearTemporary()
