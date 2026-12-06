@@ -68,3 +68,24 @@ T Catch(With([b = Throw(7)], b)) == 7
  ClearAll(b,c,x,f,g)
 
  ClearTemporary()
+
+# Block localizes values, not names
+ClearAll(a, i, f, g)
+a := i^2
+i = 3
+T Block([i = 5], a) == 25
+T a == 9
+T i == 3
+T Block([i], i) == i
+T Block([i = i + 1], i) == 4
+f(x_) := x + 1
+T Block([f], Hold(f(1))) == Hold(f(1))
+# The result is evaluated again after the values are restored, as in Mma
+T Block([f], f(1)) == 2
+T f(1) == 2
+g(x_) := Block([i = x], a)
+T g(7) == 49
+T Catch(Block([i = 10], Throw(a))) == 100
+T i == 3
+T Attributes(Block) == [HoldAll, Protected]
+ClearAll(a, i, f, g)

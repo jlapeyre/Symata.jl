@@ -106,6 +106,84 @@ end
     return res
 end
 
+#### Block
+
+@sjdoc Block """
+    Block([x, y = y0, ...], body)
+
+evaluates `body` with the values and definitions of `x`, `y`, ... cleared, and `y` set to `y0`,
+and restores them afterwards. Unlike `Module`, `Block` localizes values, not names: functions
+called from `body` see the local values. The initial values `y0` are evaluated before the
+values are cleared.
+"""
+@sjexamp( Block,
+         ("ClearAll(a, i)",""),
+         ("a := i^2",""),
+         ("i = 3",""),
+         ("Block([i = 5], a)", "25"),
+         ("a", "9"))
+
+@mkapprule Block :nargs => 2
+
+# The parts of a symbol's data that `Block` saves and restores
+const BLOCK_FIELDS = (:downvalues, :upvalues, :cdownvalues, :cupvalues, :ldownvalues,
+                      :cldownvalues, :ldvindex, :definition)
+
+@doap function Block(vars::Mxpr{:List}, body)
+    syms = SJSym[]
+    inits = Any[]
+    for v in margs(vars)
+        if is_Mxpr(v, :Set) && length(v) == 2 && isa(v[1], SJSym)
+            push!(syms, v[1])
+            push!(inits, doeval(v[2]))
+        elseif isa(v, SJSym)
+            push!(syms, v)
+            push!(inits, nothing)
+        else
+            @symwarn("Block: local variable specification $(wrapout(v)) is not a symbol or an assignment to a symbol")
+            return mx
+        end
+    end
+    saved = map(syms) do s
+        ss = getssym(s)
+        (ss.val[1], map(f -> getfield(ss, f), BLOCK_FIELDS))
+    end
+    local res
+    try
+        for (s, init) in zip(syms, inits)
+            ss = getssym(s)
+            ss.downvalues = newdownvalues()
+            ss.upvalues = newdownvalues()
+            ss.cdownvalues = newdownvalues()
+            ss.cupvalues = newdownvalues()
+            ss.ldownvalues = newdownvalues()
+            ss.cldownvalues = newdownvalues()
+            ss.ldvindex = Dict{Any,Int}()
+            ss.definition = NullMxpr
+            setsymval(ss, init === nothing ? s : init)
+        end
+        res = doeval(body)
+    finally
+        for (s, (val, fields)) in zip(syms, saved)
+            ss = getssym(s)
+            for (f, x) in zip(BLOCK_FIELDS, fields)
+                setfield!(ss, f, x)
+            end
+            setsymval(ss, val)   # also updates the age, so cached results are recomputed
+        end
+    end
+    # The result was evaluated with the local values. Mark it unevaluated, so that it is evaluated
+    # again with the restored values, as in Mma: `Block([f], f(1))` gives `f(1)` evaluated outside.
+    deepunsetfixed!(res)
+end
+
+deepunsetfixed!(x) = x
+function deepunsetfixed!(mx::Mxpr)
+    unsetfixed(mx)
+    foreach(deepunsetfixed!, margs(mx))
+    mx
+end
+
 #### With
 
 @sjdoc With "
