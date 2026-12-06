@@ -52,6 +52,8 @@ Mostly a rework of the core: pattern matching, evaluation, and flow control.
 - `Cases` with a `RuleDelayed` (`:>`) returned `[]`.
 - `FreeQ` looks at heads, as in Mathematica: `FreeQ(h(1), h)` is `False`.
 - `Union`, `Intersection`, and `Complement` sort their result.
+- `Transpose` works on lists of lists whose elements are lists (it required a matrix of non-lists).
+- `Take` past the end of a list threw a Julia `BoundsError`; it now warns and is left unevaluated.
 
 ### New
 

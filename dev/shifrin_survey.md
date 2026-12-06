@@ -28,6 +28,9 @@ Added (branch `builtins-shifrin`): `MemberQ`, `FromDigits`, `RealDigits`, the fo
 of `Cases`, `DeleteCases` with a level specification. `RealDigits` of a float gives the digits
 Julia prints, which can be one or two more than Mma gives (`RealDigits(N(Pi, 20))`: 21 digits).
 
+Also fixed there: `Transpose` of a list of lists of lists; `Take` out of range threw a Julia error.
+The book's p. 136 result `[998]` comes from rounding in `N(Pi, 1000)`; the test uses exact digits.
+
 Missing features:
 - `Unequal` of lists: `[4] != []` stays unevaluated; Mma gives `True` (p. 126).
 
