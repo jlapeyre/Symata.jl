@@ -50,6 +50,22 @@ Stay with SymPy for now: `Simplify` and the other simplifiers, `Integrate`, `Lim
 
 While both exist, SymPy can serve as a test oracle for the Julia versions.
 
+Before writing a function from scratch, look for it in Julia: Base (`digits`, `evalpoly`,
+`string(x; base)`), the standard library, or a package. Small, stable code can be vendored
+from a package instead of adding a dependency. This applies to missing builtins as well
+(`FromDigits`, `RealDigits`, ...).
+
+## Canonical order
+
+Orderless expressions (`Plus`, `Times`) are sorted into a canonical order, and `Sort` uses the
+same order. More depends on it than display: structural equality (`a + b` and `b + a` must be
+the same expression), the result of `Part` and `Position` on sums and products, the order in
+which Orderless matching tries terms, and anything a user writes that assumes Mma's order.
+Symata's order differs from Mma's for products of several factors (`core.md`, "Other known
+problems"), and there is no written specification. To do: write down the order Symata
+uses (following Mma where it is known), then add tests that check it, including mixed numbers,
+symbols, powers, products, and nested expressions.
+
 ## Notebooks
 
 The ten notebooks in `TutorialNotebooks/` show what worked when they were written.
