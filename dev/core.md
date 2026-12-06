@@ -683,6 +683,9 @@ Found in a review on 2026-12-05.
 - `With` was not implemented: `With([b = 2], b + 1)` assigned `b` globally. Done (branch
   `with`): it evaluates the values and substitutes them into the held body with the hygienic
   `substcopy` used for rule right-hand sides (section 8). `Block` is part of stage E.
+- Canonical order of products with several factors differs from Mma: `x^9*y^2 + x^3*y^2`
+  (Mma: `x^3 y^2 + x^9 y^2`). Display and the order of `Cases`/`Position` results only.
+  Found in the Shifrin survey (`shifrin_survey.md`); not fixed.
 
 ## File map
 

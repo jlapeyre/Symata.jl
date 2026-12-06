@@ -26,6 +26,7 @@ with every test run. The rest: Ch. IV to p. 214, Ch. V pp. 214-355, Ch. VI pp. 3
   variable), not on every test run. Maybe an occasional CI job.
 - Bugs in code that E will change: record the failure, don't pin the current output.
 - Store short examples with page references, not text from the book.
+- Progress and open findings: `shifrin_survey.md`.
 
 ## SymPy to Julia
 
