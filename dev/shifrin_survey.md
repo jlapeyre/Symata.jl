@@ -24,11 +24,11 @@ Fixed (branch `fix-sameq-mod`, merged 2026-12-06):
 
 ## Open
 
+Added (branch `builtins-shifrin`): `MemberQ`, `FromDigits`, `RealDigits`, the fourth argument
+of `Cases`, `DeleteCases` with a level specification. `RealDigits` of a float gives the digits
+Julia prints, which can be one or two more than Mma gives (`RealDigits(N(Pi, 20))`: 21 digits).
+
 Missing features:
-- `MemberQ` (pp. 130-131, 135). Used throughout the book.
-- `FromDigits` (p. 122), `RealDigits` (p. 135).
-- `Cases(expr, pat, levelspec, n)`, the fourth argument (p. 127).
-- `DeleteCases(expr, pat, levelspec)` (p. 129): only level 1 is implemented.
 - `Unequal` of lists: `[4] != []` stays unevaluated; Mma gives `True` (p. 126).
 
 Differences from Mathematica:

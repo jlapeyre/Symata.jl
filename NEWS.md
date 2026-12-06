@@ -57,6 +57,8 @@ Mostly a rework of the core: pattern matching, evaluation, and flow control.
 
 - `With` is implemented. Before, it evaluated its arguments and assigned them globally.
 - `Sort(list, p)` sorts with an ordering function.
+- `MemberQ`, `FromDigits`, `RealDigits`.
+- `Cases(expr, pattern, levelspec, n)` returns at most `n` results; `DeleteCases` takes a level specification.
 
 ### Performance
 
