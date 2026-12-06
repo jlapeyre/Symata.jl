@@ -13,6 +13,7 @@ import Test: @test
 include("juliainterface_test.jl")
 include("mxpr_test.jl")
 include("known_bugs_test.jl")
+include("flow_test.jl")
 
 # Run Symata language tests
 function runtests()

@@ -161,22 +161,16 @@ for head in (:Nest, :NestList)
                 $(nl ? :(nargs[1] = x) : nothing)
                 if isa(f,Function)
                     res = doeval(Base.invokelatest(f,x))
-                    if is_throw() return res end
                     $(nl ? :(nargs[2] = res) : nothing)
                     for i in 2:n
                         res = invokelatest(f,res)
-                        if is_throw() return res end
                         $(nl ? :(nargs[i+1] = res) : nothing)
                     end
                 else
                     res = doeval(mxpr(f,x))
-                    if is_throw() return res end
                     $(nl ? :(nargs[2] = res) : nothing)
                     for i in 2:n
                         res = doeval(mxpr(f,res))
-                        if is_throw()
-                            return res
-                        end
                         $(nl ? :(nargs[i+1] = res) : nothing)
                     end
                 end

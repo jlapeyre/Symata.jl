@@ -77,7 +77,7 @@ function make_sjiter(mx,args::Array{T,1}) where T
             # do we need deepcopy here ?
             num_iters = doeval(mxpr(:Plus, args[3], mmul(-1, args[2])))
             if isa(num_iters, Number) # args3 - args2  # FIXME: can we use <:  ?
-                return SJIter3(args[1],doeval(args[2]),doeval(args[3]),floor(Int,num_iters)) # use splat ?
+                return SJIter3(args[1],doeval(args[2]),doeval(args[3]),floor(Int,num_iters)+1)
             else
                 itererror(mx)
             end

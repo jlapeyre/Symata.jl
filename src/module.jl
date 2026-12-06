@@ -94,12 +94,14 @@ end
 function apprules(mx::Mxpr{:LModule})
     body = mx[1]
     vars = margs(body[1])
-    res = doeval(body)
-    for v in vars
-        delete_sym(v)
+    local res
+    try
+        res = doeval(body)
+    finally
+        for v in vars
+            delete_sym(v)
+        end
     end
-    if is_Mxpr(res, :Return) # TODO: check somewhere for excess args
-        return length(res) == 0 ? Null : res[1]
-    end
+    is_Mxpr(res, :Return) && return unwrap_return(res)
     return res
 end

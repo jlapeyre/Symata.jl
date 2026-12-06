@@ -19,3 +19,9 @@ T Function(x,(3,x^2)) == x -> (3,x^2)
 T Function([x,y],(3,x^2+y)) == [x,y] -> (3,x^2+y)
 
 Apply(ClearAll,UserSyms())
+
+# The body of x -> (a; b) has both statements.
+T Map(x -> (If(x > 1, 0); x), [1, 2, 3]) == [1, 2, 3]
+T Function(x, (y = x; y + 1))(2) == 3
+T (x -> (y = x; y + 1))(2) == 3
+ClearAll(y)

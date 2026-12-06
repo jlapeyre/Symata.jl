@@ -69,14 +69,18 @@ mutable struct Meval
     try_upvalue_count::Int
     localization_counter::Int
     args_unevaluated::Bool      # set by meval_arguments, read and cleared by meval
+    rule_fired::Bool            # set by meval_apply_all_rules, read and cleared by infseval
 #    is_sjinteractive::Bool
 end
-const MEVAL = Meval(0, false, false, false, false, 0, 0, 0, false)
+const MEVAL = Meval(0, false, false, false, false, 0, 0, 0, false, false)
 
 reset_meval_count() = MEVAL.entrycount = 0
 get_meval_count() = MEVAL.entrycount
 increment_meval_count() = MEVAL.entrycount += 1
 decrement_meval_count() = MEVAL.entrycount -= 1
+# meval does not decrement the count when an exception passes through it. Code that catches
+# an exception restores the count it saved.
+set_meval_count(n::Int) = MEVAL.entrycount = n
 
 set_meval_trace() = MEVAL.trace_ev_flag = true
 unset_meval_trace() = MEVAL.trace_ev_flag = false
@@ -250,36 +254,6 @@ end
 global do_we_print_Out_label = true
 
 
-##### Break
-
-mutable struct FlowFlags
-    breakflag::Bool
-    throwflag::Bool
-end
-
-const FLOWFLAGS = FlowFlags(false, false)
-
-# const FLOWFLAGS = Dict{Symbol, Bool}()
-# FLOWFLAGS[:Break] = false
-
-function is_break()
-    return FLOWFLAGS.breakflag
-#    return FLOWFLAGS[:Break]
-end
-
-function clear_break()
-    return FLOWFLAGS.breakflag = false
-#    FLOWFLAGS[:Break] = false
-end
-
-function set_break()
-    return FLOWFLAGS.breakflag = true
-#    FLOWFLAGS[:Break] = true
-end
-
-is_throw()  = FLOWFLAGS.throwflag
-clear_throw() = FLOWFLAGS.throwflag = false
-set_throw() = FLOWFLAGS.throwflag = true
 
 ##### User options and info
 
