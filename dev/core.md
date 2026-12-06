@@ -5,7 +5,7 @@ types, the evaluation loop, builtin dispatch, rules and pattern matching, canoni
 scoping. It says how each part works, how it differs from Mathematica (Mma), and what state it is
 in. The last section lists candidate redesigns.
 
-Written 2026-12-05 against master `aabbe3e`; updated after stage A (section 9). Timings are from Julia 1.13 on one machine; use
+Written 2026-12-05 against master `aabbe3e`; updated through stage C.2 (section 9). Timings are from Julia 1.13 on one machine; use
 them to compare, not as absolutes. Line numbers will drift; function names will not.
 
 ## 1. The pipeline
@@ -82,9 +82,10 @@ For an `Mxpr`:
 1. If any free symbol in `mx.syms` is newer than `mx.age`, clear `mx.fixed`
    (`checkdirtysyms`). An empty `syms` counts as dirty.
 2. If `mx.fixed`, return `mx`. This is the cache hit.
-3. `mx = meval(mxin)`. If the result is fixed, or `== mxin` (a full structural comparison), set
-   fixed on both and return.
-4. Otherwise loop: `mx1 = meval(mx)` until `mx1` is fixed or `== mx`. More than 10 extra passes
+3. `mx = meval(mxin)`. If the result is fixed, return it. `meval` marks its result fixed when no
+   rule changed it (below), so this is the usual exit.
+4. If `mx == mxin` (a full structural comparison), set fixed on both and return.
+5. Otherwise loop: `mx1 = meval(mx)` until `mx1` is fixed or `== mx`. More than 10 extra passes
    throws `RecursionLimitError`.
 
 For a `Symbol`: `meval` it (look up its value); if that changed, `infseval` the value. Numbers,
@@ -117,8 +118,13 @@ strings and other atoms are returned as is, except that `Complex` with zero imag
    6. **User downvalues**: look up a downvalue with a literal lhs, then try the others in order;
       the first match wins.
    7. Merge argument free-symbol sets into `res.syms` if it is still empty.
+   8. If none of steps 1-6 changed the expression, mark it fixed. "Changed" is by identity: each
+      step returns its input object when it does nothing. Canonicalizing `Plus` and `Times`
+      works in place, so there the test is also that the length did not change (sorting keeps
+      it; every other change merges arguments). Not done if `meval_arguments` unwrapped an
+      `Unevaluated` argument: that argument has not been evaluated.
 
-The result goes back to `infseval`, which decides whether to call `meval` again.
+The result goes back to `infseval`, which calls `meval` again only if a rule changed it.
 
 ### Comparison with Mma's standard evaluation
 
@@ -128,8 +134,8 @@ The result goes back to `infseval`, which decides whether to call `meval` again.
 | Splice `Sequence` | yes | yes |
 | `Flat`, `Orderless`, `Listable` | Flat, Orderless, then Listable | Flat, Listable, then sort |
 | Rule order | user upvalues, builtin upvalues, user downvalues, builtin downvalues | builtin, user upvalues, user downvalues |
-| Re-evaluation | evaluate the result of any rule that fires, until nothing changes | repeat `meval` on the whole expression until `==` the previous result |
-| Avoiding re-evaluation | internal "evaluated" flag and timestamps | `fixed` bit, `age`, free-symbol `Dict` |
+| Re-evaluation | evaluate the result of any rule that fires, until nothing changes | the same; then repeat `meval` on the result until it is fixed or `==` the previous result |
+| Avoiding re-evaluation | internal "evaluated" flag and timestamps | `fixed` bit, `age`, free-symbol vector |
 
 Builtins running first means a user rule cannot refine a builtin's behavior for particular
 arguments (builtins return the input unchanged when they do nothing, so user rules do run after
@@ -175,8 +181,8 @@ assigned (its `age` becomes newer than the expression's).
   The code has `unsetfixed` and `setfixed` calls placed to fix particular bugs (`do_Set`,
   `applyupvalues`, `Part` assignment, `canonexpr!(::Power)` has a commented-out `setfixed` with a
   counterexample). `mxprcf` creates expressions pre-marked fixed and canonical, on trust.
-- It costs a timestamp increment per expression, a copy of the free-symbol set and a structural
-  `==` after each `meval`, and walks over free-symbol sets.
+- It costs a timestamp increment per expression, a copy of the free-symbol set, a structural
+  `==` after each `meval` that changed the expression, and walks over free-symbol sets.
 - `canon` is checked in `meval_apply_all_rules`, but a newly built `Mxpr` always has it false.
 - Measured in stage C.1 (below): the cache is essential, and its bookkeeping costs 5-20% on
   freshly built expressions.
@@ -376,8 +382,15 @@ Timings (`scripts/bench_core.jl`, Julia 1.13, master -> new matcher):
 
 1. Measure the fixed-point cache (section 5). Done: keep it. The free-symbol set is now a shared
    empty vector until needed, which made most benchmarks 5-10% faster.
-2. Re-evaluate only where something changed: evaluate the result of a rule that fired, instead of
-   re-running `meval` on the whole expression and comparing with `==`.
+2. Re-evaluate only where something changed. Done: `meval` marks its result fixed if no rule
+   changed it (section 3, step 8), so `infseval` stops after one pass. Before, an expression
+   whose arguments changed but to which no rule applied (`f(i)` in a `Table`) got a second
+   `meval` and a structural `==`.
+   `Table(f(i), [i, 1000])` 2.0 -> 0.86 ms, `Table(a * i + b, [i, 1000])` 10.5 -> 3.9 ms,
+   `Expand((a + b + c)^10)` 1.63 -> 1.42 ms; the other `scripts/bench_core.jl` timings did not
+   change. This exposed a bug that the second pass had hidden: `splice_sequences!` skipped the
+   argument after a spliced `Sequence`, so a rule that fired on the first pass saw
+   `h(Sequence(), a)` for `h(Sequence(), Sequence(), a)`.
 3. Decide the rule order (user rules before builtins, as in Mma, or not) and document it.
 4. Replace the break/throw flags with Julia exceptions or explicit return values.
 
@@ -405,8 +418,8 @@ Depends on C (how the cache treats symbol changes).
 ### Order
 
 A first, as a cleanup release. Then B, since it fixes visible wrong answers and does not depend on
-the others. A and B are done. C and D touch the same code and are best planned together; C.1 (measurement) can come
-any time and informs both. E last.
+the others. A, B, C.1 and C.2 are done. C.3, C.4 and D touch the same code and are best planned together.
+E last.
 
 ## File map
 
