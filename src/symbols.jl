@@ -490,6 +490,13 @@ end
 
 _upset_one(mx,m::Mxpr,rule) = _upset_one(mx,mhead(m),rule)
 
+# A pattern argument: attach the rule to `g` in `x_g`, and to nothing for `x_`, as Mma does.
+_upset_one(mx,m::Union{Mxpr{:Pattern},Mxpr{:PatternTest},Mxpr{:Condition},Mxpr{:HoldPattern}},rule) =
+    length(m) > 0 ? _upset_one(mx, m[length(m) == 2 && isa(m, Mxpr{:Pattern}) ? 2 : 1], rule) : nothing
+_upset_one(mx,m::Union{Mxpr{:Blank},Mxpr{:BlankSequence},Mxpr{:BlankNullSequence}},rule) =
+    length(m) == 1 ? _upset_one(mx, m[1], rule) : nothing
+_upset_one(mx,m::Union{Mxpr{:Alternatives},Mxpr{:Optional},Mxpr{:Repeated},Mxpr{:Except}},rule) = nothing
+
 _upset_one(args...) = nothing
 
 function _upset(mx,lhs::Mxpr, rhs)

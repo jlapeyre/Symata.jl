@@ -114,13 +114,15 @@ strings and other atoms are returned as is, except that `Complex` with zero imag
       numbers, collects like terms, and handles `0`, `Infinity`, `Indeterminate`. For `Power` it
       distributes numeric powers over products. For other `Orderless` heads it only sorts.
       Arithmetic on `Plus`/`Times` lives here, not in builtin rules.
-   4. **Builtin rule**: `apprules(res)` (section 4). If the result is not an `Mxpr`, return it.
-   5. **User upvalues**: for each free symbol of `res` (sorted), if it has upvalues, try them;
-      stop after the first symbol that has any.
-   6. **User downvalues**: look up a downvalue with a literal lhs, then try the others in order;
+   4. **User upvalues**: for each symbol at level 1 (an argument, or the head of an argument)
+      that has upvalues, in sorted order, try its upvalues until one fires. Skipped while no
+      symbol has upvalues (`NUM_UPVALUE_SYMS`).
+   5. **User downvalues**: look up a downvalue with a literal lhs, then try the others in order;
       the first match wins.
-   7. Merge argument free-symbol sets into `res.syms` if it is still empty.
-   8. If none of steps 1-6 changed the expression, mark it fixed. "Changed" is by identity: each
+   6. If a user rule fired, return its result; `infseval` evaluates it again.
+   7. **Builtin rule**: `apprules(res)` (section 4). If the result is not an `Mxpr`, return it.
+   8. Merge argument free-symbol sets into `res.syms` if it is still empty.
+   9. If none of steps 1-7 changed the expression, mark it fixed. "Changed" is by identity: each
       step returns its input object when it does nothing. Canonicalizing `Plus` and `Times`
       works in place, so there the test is also that the length did not change (sorting keeps
       it; every other change merges arguments). Not done if `meval_arguments` unwrapped an
@@ -135,13 +137,14 @@ The result goes back to `infseval`, which calls `meval` again only if a rule cha
 | Head, then args, Hold attributes, `Evaluate`, `Unevaluated` | yes | yes |
 | Splice `Sequence` | yes | yes |
 | `Flat`, `Orderless`, `Listable` | Flat, Orderless, then Listable | Flat, Listable, then sort |
-| Rule order | user upvalues, builtin upvalues, user downvalues, builtin downvalues | builtin, user upvalues, user downvalues |
+| Rule order | user upvalues, builtin upvalues, user downvalues, builtin downvalues | `Plus`/`Times` arithmetic, user upvalues, user downvalues, builtin |
 | Re-evaluation | evaluate the result of any rule that fires, until nothing changes | the same; then repeat `meval` on the result until it is fixed or `==` the previous result |
 | Avoiding re-evaluation | internal "evaluated" flag and timestamps | `fixed` bit, `age`, free-symbol vector |
 
-Builtins running first means a user rule cannot refine a builtin's behavior for particular
-arguments (builtins return the input unchanged when they do nothing, so user rules do run after
-them, but only on what the builtin left).
+User rules run before the builtin rule, so a user rule can refine a builtin for particular
+arguments (after `Unprotect`). The exception is `Plus` and `Times` arithmetic, done in
+canonicalization before user rules, so a rule for `Plus(u, u)` never sees it (`u + u` is already
+`2u`). In Mma arithmetic is part of the builtin rule.
 
 Example, `g(0)=1; g(n_) := n*g(n-1)`, then `g(3)`: 10 `meval` calls. `g(50)` takes 0.44 ms and
 allocates 245 kB, about 9 µs and 5 kB per level (1.26 ms and 530 kB before stage A).
@@ -243,8 +246,9 @@ a new symbol from a string, sets its `Temporary` attribute, and `deepcopy`s the 
   stores a rule the same way.
 - `x = v` and `x := v` both store into the symbol's value; `:=` stores it unevaluated, and the
   fixed-point loop evaluates it on each use. There are no OwnValue rules with patterns.
-- `g(f(x_)) ^= rhs` (`UpSet`) stores the rule in the upvalues of each head among the lhs's
-  arguments. Upvalues are kept ordered by `rule_rank`, like downvalues, but are not indexed.
+- `g(f(x_)) ^= rhs` (`UpSet`) stores the rule in the upvalues of each symbol at level 1 of the
+  lhs: an argument that is a symbol, the head of an argument, `h` for an argument `x_h`, nothing
+  for `x_`. Upvalues are kept ordered by `rule_rank`, like downvalues, but are not indexed.
 
 `rule_rank(lhs)` is a pair: the generality of the most general element of the lhs, and the sum of
 the generality of all elements. Generality: literal -1, blank with a head (or a test or
@@ -415,32 +419,29 @@ Timings (`scripts/bench_core.jl`, Julia 1.13, master -> new matcher):
    change. This exposed a bug that the second pass had hidden: `splice_sequences!` skipped the
    argument after a spliced `Sequence`, so a rule that fired on the first pass saw
    `h(Sequence(), a)` for `h(Sequence(), Sequence(), a)`.
-3. Rule order. Planned (branch `rule-order`), after C.4. Reduced after a review (2026-12-05):
-   do the two upvalue fixes and run user rules before builtins, but keep `Plus`/`Times`
-   arithmetic before user rules (the fallback below) and document it; the `Plus(u, u) ^:= v`
-   case stays broken. Bugs it fixes, recorded in
-   `test/known_bugs_test.jl`: a user rule on a builtin never fires (`Unprotect(Length);
-   Length(z) := 99` leaves `Length(z)` as 0); only the first free symbol with upvalues is tried
-   (`p(a) ^:= 1; q(z, x_) ^:= 2` leaves `q(z, a)` unevaluated); `q(z, x_) ^:= 2` also stores a
-   rule in the upvalues of `Pattern`; `Plus(u, u) ^:= v` never fires because `u + u` is combined
-   to `2u` first. Since C.4, `meval_apply_all_rules` also sets `MEVAL.rule_fired` (true only
-   if a user rule changed the expression; `infseval` uses it to unwrap `Return`) and returns
-   early if `is_unwinding()` after the builtin. Keep both when reordering: set `rule_fired` on
-   every return path, and check `is_unwinding()` after any step that can evaluate. Benchmark
-   with `scripts/bench_core.jl` and `scripts/bench_flow.jl` against a detached worktree of
-   master (`git worktree add --detach`; a worktree on `master` itself blocks checkout).
-   Plan, in `meval_apply_all_rules`:
-   1. `Flat`, `Listable`, sort `Orderless` heads (sorting only).
-   2. User upvalues: try each free symbol with upvalues, in sorted order, until one fires.
-   3. User downvalues, literal then pattern.
-   4. If a user rule fired, return its result (the builtin does not run on it in this pass).
-   5. `Plus`/`Times` arithmetic, then the builtin. In Mma arithmetic is a builtin rule.
-   6. Mark fixed as now.
+3. Rule order. Done (branch `rule-order`), reduced after a review (2026-12-05): user rules run
+   before builtins, but `Plus`/`Times` arithmetic stays before user rules (section 3); the
+   `Plus(u, u) ^:= v` case stays broken (`test/known_bugs_test.jl`). Fixed:
+   - A user rule on a builtin never fired (`Unprotect(Length); Length(z) := 99` left
+     `Length(z)` as 0).
+   - Only the first free symbol with upvalues was tried (`p(a) ^:= 1; q(z, x_) ^:= 2` left
+     `q(z, a)` unevaluated). Now every level-1 symbol with upvalues is tried.
+   - `q(z, x_) ^:= 2` also stored a rule in the upvalues of `Pattern`.
 
-   `UpSet` attaches to heads of arguments and to `g` in `x_g`, never to `Pattern`. Check heads
-   that have `apprules` methods but are not `Protected` (492 methods, 269 `@mkapprule`).
-   Fallback if separating sorting from arithmetic is invasive or slow: leave arithmetic before
-   user rules and document it. Done before D, so that D changes no behavior.
+   No builtin head has rules defined at load, and every head with an `apprules` method except
+   `OldRange` is `Protected`, so the new order changes nothing until a user defines such rules.
+
+   Upvalues are looked up only among level-1 symbols, and not at all while no symbol has any.
+   Looking them up through the free-symbol set before the builtin made the `scripts/bench_flow.jl`
+   loops 15-30% slower: it built the set for every expression, including the many that a
+   builtin reduces to a number. Timings after the fix (Julia 1.13, master -> `rule-order`):
+   `g(50)` 245 -> 218 µs, `h(25)` 33 -> 30 µs, the `bench_flow.jl` loops 0-7% slower (downvalue
+   lookup on builtin heads, which the builtin used to skip by returning a non-`Mxpr`; one lookup
+   for both is part of D), the rest unchanged within noise. `Count(lst, f(_Integer))` measured
+   277-285 µs on master and 289-345 on `rule-order` in `bench_core.jl`, but 173 µs for both run
+   alone; it runs none of the changed code (no evaluation in `cmatch`), and the allocations and
+   symbol tables are the same.
+
 4. Control flow. Done (branch `control-flow`), before C.3: its bugs are more common in
    ordinary code. See section 8 for how it works now. Fixed:
    - A `Throw` not directly in the body of `Catch` (inside `Map`, `Table`, `Plus`, `Sum`) was
@@ -492,6 +493,10 @@ downvalues), and the handler dispatches on argument types as now.
   `if head(x) === :X` or a small helper.
 - Can be staged: first route the loop's `apprules` call through a table (keeping `Mxpr{T}`), then
   remove the type parameter.
+- Data structures: consider Dictionaries.jl for tables that are mostly iterated (rule tables,
+  listings), and keep Base `Dict` where insertions, deletions and single lookups dominate. The
+  `Main` symbol table is of the second kind: a lookup on nearly every evaluation step, and 60k
+  entries after `scripts/bench_core.jl`, mostly temporaries from `Function` localization (E).
 
 ### E. Scoping and symbols
 
@@ -502,7 +507,7 @@ Depends on C (how the cache treats symbol changes).
 ### Order
 
 A first, as a cleanup release. Then B, since it fixes visible wrong answers and does not depend on
-the others. A, B, C.1, C.2 and C.4 are done (master `0cbc04a`, 2026-12-06). C.3, C.4 and D
+the others. A, B, C.1, C.2, C.4 and C.3 are done (2026-12-06). C.3, C.4 and D
 touch the same code. Order: C.4, C.3 (reduced), then `With` and integer overflow (below), then
 D, which should change no behavior.
 E last. (C.3 was first in the earlier plan because C.4 unwraps `Return` where a user rule

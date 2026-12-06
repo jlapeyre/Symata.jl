@@ -508,14 +508,22 @@ function apprules_catch_python(@nospecialize(mx))
     end
 end
 
-# Apply Flat, Listable, canonical ordering, then builtin rules, upvalues and downvalues to
-# `nmx`, which meval_arguments built from evaluated arguments.
+# Apply Flat, Listable, canonical ordering, then user upvalues, user downvalues and builtin
+# rules to `nmx`, which meval_arguments built from evaluated arguments.
+#
+# User rules come before the builtin rule, as in Mma, so that a user rule can refine or
+# override a builtin. As soon as one rule fires, its result is returned and infseval evaluates
+# it again. `Plus` and `Times` arithmetic is done by canonexpr_mxpr! before user rules (in Mma it
+# is a builtin rule), so a user rule for `Plus(u, u)` never sees it.
 #
 # If none of these changed `nmx`, it is at a fixed point: its arguments are evaluated and no
 # rule applies. Mark it fixed so that infseval does not evaluate it a second time. This is how
 # Mma does it: only the result of a rule that fired is evaluated again. `complete` is false if
 # meval_arguments left an argument unevaluated (`Unevaluated(x)` unwrapped to `x`); then the
 # second pass is still done.
+#
+# MEVAL.rule_fired is read by infseval (to unwrap `Return`): true only if a user rule changed
+# the expression. Set it on every return path.
 #
 # nmx is newly built by meval_arguments, so it is never canonical. Check anyway.
 function meval_apply_all_rules(@nospecialize(nmx::Mxpr), complete::Bool = false)
@@ -535,27 +543,29 @@ function meval_apply_all_rules(@nospecialize(nmx::Mxpr), complete::Bool = false)
         len = length(nmx)
         res = canonexpr_mxpr!(nmx)
         unchanged &= res === nmx && length(res) == len
+        if ! is_Mxpr(res)
+            MEVAL.rule_fired = false
+            return res
+        end
     end
-    @mdebug(2, "meval_apply_all_rules: entering apprules: ", res)
+    # User rules. A Condition in a rule may Throw, Break or Continue.
+    res1 = ev_upvalues(res)
+    if res1 === res && ! is_unwinding()
+        res1 = ev_downvalues(res)
+    end
+    if res1 !== res || is_unwinding()
+        MEVAL.rule_fired = res1 !== res
+        return res1
+    end
     res1 = apprules_catch_python(res)  # apply "builtin" rules
-    @mdebug(2, "meval_apply_all_rules: exited apprules ", res1)
+    MEVAL.rule_fired = false
     if ! is_Mxpr(res1) || is_unwinding()   # a builtin may Throw, Break or Continue
-        MEVAL.rule_fired = false
         return res1
     end
     unchanged &= res1 === res
-    @mdebug(2, "meval_apply_all_rules: entering ev_upvalues ", res1)
-    res = ev_upvalues(res1)
-    @mdebug(2, "meval_apply_all_rules: exited ev_upvalues ", res)
-    res = ev_downvalues(res)
-    # Read by infseval, after all evaluation that this meval does: nothing below evaluates.
-    MEVAL.rule_fired = res !== res1
-    unchanged &= res === res1
-    @mdebug(2, "meval_apply_all_rules: entering merge_args_if_empty_syms")
-    merge_args_if_emtpy_syms(res) # merge free symbol lists from arguments
-    unchanged && setfixed(res)
-    @mdebug(2, "meval_apply_all_rules: exiting")
-    return res
+    merge_args_if_emtpy_syms(res1) # merge free symbol lists from arguments
+    unchanged && setfixed(res1)
+    return res1
 end
 
 @inline function argeval(arg)
@@ -699,21 +709,33 @@ end
 end
 @inline ev_downvalues(x) = x
 
-## Applying upvalues. This has to be efficient, we must not iterate over args.
-#  Instead, we check free-symbol list.
+## Applying upvalues.
+# UpSet attaches a rule to the symbols at level 1 of its lhs: an argument that is a symbol, or
+# the head (or head of head ...) of an argument. So only those can have upvalues that apply.
+# Try the upvalues of each, in sorted order, until one fires.
 
-@inline function ev_upvalues(mx::Mxpr)
-    merge_args_if_emtpy_syms(mx) # do upvalues are for free symbols in mx.
-    # Apply the upvalues of the first symbol, in sorted order, that has any.
-    local first::Symbol
-    found = false
-    for s in mx.syms
-        if has_upvalues(s) && (!found || isless(s, first))
-            first = s
-            found = true
+_upvalue_sym(x::Symbol) = x
+_upvalue_sym(x::Mxpr) = _upvalue_sym(mhead(x))
+_upvalue_sym(x) = nothing
+
+function ev_upvalues(@nospecialize(mx::Mxpr))
+    NUM_UPVALUE_SYMS[] == 0 && return mx
+    syms = nothing
+    for x in margs(mx)
+        s = _upvalue_sym(x)
+        if s !== nothing && has_upvalues(s)
+            if syms === nothing
+                syms = Symbol[s]
+            elseif ! (s in syms)
+                push!(syms, s)
+            end
         end
     end
-    found && (mx = applyupvalues(mx, first))
+    syms === nothing && return mx
+    for s in sort!(syms)
+        res = applyupvalues(mx, s)
+        (res !== mx || is_unwinding()) && return res
+    end
     return mx
 end
 @inline ev_upvalues(x) = x

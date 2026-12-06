@@ -643,11 +643,16 @@ function jlistdownvaluedefs(sym::SJSymbol)
     dvlist
 end
 
+# The number of symbols that have upvalues. While it is zero, the evaluation loop skips looking
+# for upvalues. It may overcount (a removed symbol is not subtracted), never undercount.
+const NUM_UPVALUE_SYMS = Ref(0)
+
 # FIXME: storing and printing definition is partly broken here.
 # Upvalues are ordered by `rule_rank`, like pattern downvalues.
 function set_upvalue(mx, ins::SJSym,val)
     s = getssym(ins)
     uv = s.upvalues
+    isempty(uv) && (NUM_UPVALUE_SYMS[] += 1)
     crule = compile_rule(val)
     i = findfirst(r -> downvalue_lhs_equal(val[1], r[1]), uv)
     if i !== nothing
@@ -678,6 +683,7 @@ end
 function clear_upvalues(s::SJSym)
     clear_upvalue_definitions(s)
     ss = getssym(s)
+    isempty(ss.upvalues) || (NUM_UPVALUE_SYMS[] -= 1)
     ss.upvalues = newupvalues()
     ss.cupvalues = newupvalues()
 end

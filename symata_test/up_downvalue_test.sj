@@ -222,3 +222,21 @@ g(f(x_)) ^= gen2
 T Length(UpValues(f)) == 2
 T g(f(1)) == gen2
 ClearAll(f, g, gen, gen2, zero)
+# User rules are tried before builtin rules
+Unprotect(Length)
+Length(z) := 99
+T Length(z) == 99
+T Length([1, 2]) == 2
+Clear(Length)
+Protect(Length)
+T Length(z) == 0
+# The upvalues of every free symbol are tried, not only of the first that has any
+p(a) ^:= 1
+q(z, x_) ^:= 2
+T [q(z, b), q(z, a)] == [2, 2]
+# UpSet attaches nothing to x_, and attaches to g in x_g
+T Length(UpValues(Pattern)) == 0
+r(x_g, w) ^:= 3
+T [r(g(1), w), r(h(1), w)] == [3, r(h(1), w)]
+T Length(UpValues(g)) == 1
+ClearAll(p, q, r, z, a, b, g, h, w, x)
