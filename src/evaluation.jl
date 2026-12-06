@@ -773,7 +773,8 @@ function threadlistable(@nospecialize(mx::Mxpr))
         if is_Mxpr(args[i],:List)
             nlen = length(args[i])
             if lenlist >= 0 && nlen != lenlist
-                error("Can't thread over lists of different lengths.")
+                @symwarn("Thread: objects of unequal length in $(wrapout(mx)) cannot be combined")
+                return mx
             end
             lenlist = nlen
             push!(pos,i)
