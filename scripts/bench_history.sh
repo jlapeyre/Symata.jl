@@ -14,7 +14,8 @@
 # date and Julia version in dev/bench/<label>.info; then dev/bench_log.md is rebuilt from all
 # of them, with dev/bench_log_rel.md (relative to the oldest run) and, if pandoc is installed,
 # HTML and PDF versions (scripts/bench_render.sh). Run on an otherwise idle machine: timings
-# vary by about 5% between runs.
+# vary by about 5% between runs. Run it after merging the stage's branch (label:HEAD on
+# master, or label:<merge commit>), so that the description is the merge commit's message.
 
 set -e
 JULIA=julia-1.13
@@ -23,6 +24,24 @@ REPO=$(git rev-parse --show-toplevel)
 ENV=${BENCH_ENV:-${TMPDIR:-/tmp}/symata-bench-env}
 WTBASE=$(mktemp -d)
 mkdir -p "$ENV" "$REPO/dev/bench"
+
+# The description of a stage: the message of the merge commit that brought `commit` into the
+# current branch (the first one on the path from `commit` to HEAD), or the commit's own subject
+# if it is a merge commit or has not been merged yet. The last commit of a branch often does not
+# say what the branch did.
+describe() {
+    if [ -n "$(git -C "$REPO" rev-list --min-parents=2 --max-count=1 "$1^!")" ]; then
+        git -C "$REPO" log -1 --format=%s "$1"
+        return
+    fi
+    m=$(git -C "$REPO" rev-list --merges --ancestry-path --reverse "$1..HEAD" | head -1)
+    if [ -n "$m" ]; then
+        git -C "$REPO" log -1 --format=%s "$m"
+    else
+        echo "warning: $1 is not merged yet; using its own subject" >&2
+        git -C "$REPO" log -1 --format=%s "$1"
+    fi
+}
 
 for spec in "$@"; do
     label=${spec%%:*}
@@ -38,7 +57,7 @@ for spec in "$@"; do
         echo "commit $commit"
         echo "date $(git -C "$REPO" log -1 --format=%ad --date=short "$commit")"
         echo "time $(git -C "$REPO" log -1 --format=%ct "$commit")"
-        echo "subject $(git -C "$REPO" log -1 --format=%s "$commit")"
+        echo "subject $(describe "$commit")"
         echo "julia $($JULIA --startup-file=no -e 'print(VERSION)')"
         echo "run $(date +%F)"
     } > "$REPO/dev/bench/$label.info"
