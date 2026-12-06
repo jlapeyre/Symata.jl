@@ -63,27 +63,27 @@ end
 blankname(b) = length(b) == 0 ? "" : b[1]
 
 # Order of Blankxxx's when they have no name (i.e. do not capture a match)
-lessblanknoname(x::Mxpr{:Blank},y::Mxpr{:BlankSequence}) = true
-lessblanknoname(x::Mxpr{:BlankSequence},y::Mxpr{:Blank}) = false
-lessblanknoname(x::Mxpr{:Blank},y::Mxpr{:BlankNullSequence}) = true
-lessblanknoname(x::Mxpr{:BlankNullSequence},y::Mxpr{:Blank}) = false
-lessblanknoname(x::Mxpr{:BlankNullSequence},y::Mxpr{:BlankSequence}) = true
-lessblanknoname(x::Mxpr{:BlankSequence},y::Mxpr{:BlankNullSequence}) = false
+@headdispatch lessblanknoname(x::Mxpr{:Blank},y::Mxpr{:BlankSequence}) = true
+@headdispatch lessblanknoname(x::Mxpr{:BlankSequence},y::Mxpr{:Blank}) = false
+@headdispatch lessblanknoname(x::Mxpr{:Blank},y::Mxpr{:BlankNullSequence}) = true
+@headdispatch lessblanknoname(x::Mxpr{:BlankNullSequence},y::Mxpr{:Blank}) = false
+@headdispatch lessblanknoname(x::Mxpr{:BlankNullSequence},y::Mxpr{:BlankSequence}) = true
+@headdispatch lessblanknoname(x::Mxpr{:BlankSequence},y::Mxpr{:BlankNullSequence}) = false
 
-jslexless(x::Mxpr{:Pattern}, y::Mxpr{:Pattern}) = jslexless(x[1],y[1])
+@headdispatch jslexless(x::Mxpr{:Pattern}, y::Mxpr{:Pattern}) = jslexless(x[1],y[1])
 
 for b in ("Blank","BlankSequence","BlankNullSequence")
     for b1 in ("Blank","BlankSequence","BlankNullSequence")
         @eval begin
-            function jslexless(x::Mxpr{Symbol($b)},y::Mxpr{Symbol($b1)})
+            @headdispatch function jslexless(x::Mxpr{Symbol($b)},y::Mxpr{Symbol($b1)})
                 blankname(x) == blankname(y) == "" && return lessblanknoname(x,y)
                 jslexless(blankname(x),blankname(y))
             end
         end
     end
     @eval begin
-        jslexless(x::Mxpr{Symbol($b)},y::Mxpr{:Pattern}) = true
-        jslexless(x::Mxpr{:Pattern},y::Mxpr{Symbol($b)}) = false
+        @headdispatch jslexless(x::Mxpr{Symbol($b)},y::Mxpr{:Pattern}) = true
+        @headdispatch jslexless(x::Mxpr{:Pattern},y::Mxpr{Symbol($b)}) = false
     end
 end
 
@@ -102,59 +102,59 @@ end
 for b in ("Blank","BlankSequence","BlankNullSequence","Pattern")
     for o in ("Times","Plus","Power")
         @eval begin
-            jslexless(x::Mxpr{Symbol($o)},y::Mxpr{Symbol($b)}) = false
-            jslexless(x::Mxpr{Symbol($b)},y::Mxpr{Symbol($o)}) = true
+            @headdispatch jslexless(x::Mxpr{Symbol($o)},y::Mxpr{Symbol($b)}) = false
+            @headdispatch jslexless(x::Mxpr{Symbol($b)},y::Mxpr{Symbol($o)}) = true
         end
     end
     @eval begin
-        jslexless(x::Mxpr{Symbol($b)},y::SJSym) = false
-        jslexless(x::SJSym, y::Mxpr{Symbol($b)}) = true
+        @headdispatch jslexless(x::Mxpr{Symbol($b)},y::SJSym) = false
+        @headdispatch jslexless(x::SJSym, y::Mxpr{Symbol($b)}) = true
     end
 end
 
 # Try using Union type BlankXXX here. No, this causes ambiguity errors.
 for b in ("Blank","BlankSequence","BlankNullSequence")
     @eval begin
-        function jslexless(x::Mxpr, y::Mxpr{Symbol($b)})
+        @headdispatch function jslexless(x::Mxpr, y::Mxpr{Symbol($b)})
             return false
         end
-        function  jslexless(x::Mxpr{Symbol($b)},y::Mxpr)
+        @headdispatch function  jslexless(x::Mxpr{Symbol($b)},y::Mxpr)
             return true
         end
     end
 end
 
-jslexless(x::Mxpr, y::Mxpr{:Pattern}) = true
-jslexless(x::Mxpr{:Pattern}, y::Mxpr) = false
+@headdispatch jslexless(x::Mxpr, y::Mxpr{:Pattern}) = true
+@headdispatch jslexless(x::Mxpr{:Pattern}, y::Mxpr) = false
 
-function jslexless(x::Mxpr{:Power}, y::Mxpr{:Power})
+@headdispatch function jslexless(x::Mxpr{:Power}, y::Mxpr{:Power})
     jslexless(base(x),base(y)) || (!jslexless(base(y),base(x))) &&  jslexless(expt(x),expt(y))
 end
-jslexless(x::Mxpr{:Times}, y::Mxpr{:Times}) = jslexless(x[end],y[end])
-jslexless(x::Mxpr{:Times}, y::Mxpr{:Power}) = jslexless(x[end],y)
-jslexless(x::Mxpr{:Power}, y::Mxpr{:Times}) = jslexless(x,y[end])
+@headdispatch jslexless(x::Mxpr{:Times}, y::Mxpr{:Times}) = jslexless(x[end],y[end])
+@headdispatch jslexless(x::Mxpr{:Times}, y::Mxpr{:Power}) = jslexless(x[end],y)
+@headdispatch jslexless(x::Mxpr{:Power}, y::Mxpr{:Times}) = jslexless(x,y[end])
 
-function jslexless(x::Mxpr{:Power}, y::Mxpr)
+@headdispatch function jslexless(x::Mxpr{:Power}, y::Mxpr)
     if y == base(x)
         return isa(expt(x),Real) && expt(x) < 0
     end
     jslexless(base(x),y)
 end
-function jslexless(x::Mxpr, y::Mxpr{:Power})
+@headdispatch function jslexless(x::Mxpr, y::Mxpr{:Power})
     if x == base(y)
         return isa(expt(y),Real) && expt(y) > 1
     end
     jslexless(x,base(y))
 end
 
-function jslexless(x::Mxpr{:Power}, y::SJSym)
+@headdispatch function jslexless(x::Mxpr{:Power}, y::SJSym)
     if y == base(x)
         return isa(expt(x),Real) && expt(x) < 0
     end
     jslexless(base(x),y)
 end
 
-function jslexless(x::SJSym, y::Mxpr{:Power})
+@headdispatch function jslexless(x::SJSym, y::Mxpr{:Power})
     if x == base(y)
         return isa(expt(y),Real) && expt(y) > 1
     end
@@ -169,21 +169,21 @@ end
 # the arguments to times.
 # Last element in a sorted expression is most significant
 
-jslexless(x::Mxpr{:Times}, y::SJSym) = jslexless(x[end],y)
-jslexless(x::SJSym, y::Mxpr{:Times}) = islesscomp(x,y)
+@headdispatch jslexless(x::Mxpr{:Times}, y::SJSym) = jslexless(x[end],y)
+@headdispatch jslexless(x::SJSym, y::Mxpr{:Times}) = islesscomp(x,y)
 #jslexless(x::SJSym, y::Mxpr{:Times}) = jslexless(x,y[end])
 
-jslexless(x::Mxpr{:Plus}, y::SJSym) = jslexless(x[end],y)
-jslexless(x::SJSym, y::Mxpr{:Plus}) = jslexless(x,y[end])
+@headdispatch jslexless(x::Mxpr{:Plus}, y::SJSym) = jslexless(x[end],y)
+@headdispatch jslexless(x::SJSym, y::Mxpr{:Plus}) = jslexless(x,y[end])
 
-jslexless(x::Mxpr{:Times}, y::Mxpr) = jslexless(x[end],y)
-jslexless(x::Mxpr, y::Mxpr{:Times}) = jslexless(x,y[end])
+@headdispatch jslexless(x::Mxpr{:Times}, y::Mxpr) = jslexless(x[end],y)
+@headdispatch jslexless(x::Mxpr, y::Mxpr{:Times}) = jslexless(x,y[end])
 
-jslexless(x::Qsym, y::Qsym) = (x.context == y.context) ? jslexless(x.name, y.name) : jslexless(x.context, y.context)
-function jslexless(x::T, y::Qsym) where T
+@headdispatch jslexless(x::Qsym, y::Qsym) = (x.context == y.context) ? jslexless(x.name, y.name) : jslexless(x.context, y.context)
+@headdispatch function jslexless(x::T, y::Qsym) where T
     true
 end
-function jslexless(x::Qsym, y::T) where T
+@headdispatch function jslexless(x::Qsym, y::T) where T
     false
 end
 
@@ -201,12 +201,12 @@ casecmp(a::Symbol, b::Symbol) = round(Int,sign(_strcasecmp(a, b)))
 # Same as isless(a,b) for symbols, but we do case insensitive comparison first
 # *and* we invert order of upper to lower case.  we want  a < A.
 jsisless(a::Symbol, b::Symbol) = (r = casecmp(a,b); r == 0 ? cmp(a,b) > 0 : r < 0)
-jslexless(x::SJSym, y::SJSym) = jsisless(x,y)
-jslexless(x::Number, y::SJSym) = true
-jslexless(x::Number, y::Mxpr) = true
-jslexless(x::Mxpr, y::Number) = false
-jslexless(x::SJSym, y::Mxpr) = true
-jslexless(x::Mxpr, y::SJSym) = false
+@headdispatch jslexless(x::SJSym, y::SJSym) = jsisless(x,y)
+@headdispatch jslexless(x::Number, y::SJSym) = true
+@headdispatch jslexless(x::Number, y::Mxpr) = true
+@headdispatch jslexless(x::Mxpr, y::Number) = false
+@headdispatch jslexless(x::SJSym, y::Mxpr) = true
+@headdispatch jslexless(x::Mxpr, y::SJSym) = false
 
 # Assume args of x and y are sorted. Compare
 # last (most significant) element in expressions,
@@ -216,7 +216,13 @@ jslexless(x::Mxpr, y::SJSym) = false
 # Otherwise repeat, comparing next-to-last elements, etc.
 # If all terms compared are equal, the shorter of
 # x and y is the least.
-function jslexless(x::Mxpr{T},y::Mxpr{T}) where T
+# Expressions with different heads are ordered by head (symbol heads; a non-symbol head
+# counts as `GenHead`).
+_lexhead(h) = h isa Symbol ? h : GenHead
+@headdispatch function jslexless(x::Mxpr, y::Mxpr)
+    hx = _lexhead(x.head)
+    hy = _lexhead(y.head)
+    hx === hy || return hx < hy
     x === y && return false
     ax = margs(x)
     ay = margs(y)
@@ -236,15 +242,14 @@ function jslexless(x::Mxpr{T},y::Mxpr{T}) where T
     return lx < ly
 end
 
-jslexless(x::Mxpr{T},y::Mxpr{V}) where {T,V} = T < V
 # Following methods will only be called on all non-Symbolic types. (not Symbol or Mxpr)
 _jslexless(x::DataType, y::DataType) = x <: y
 # FIXE: Delete after testing on v0.7
 _jslexless(x::T,y::T) where {T} = symlexless(x,y)
 #_jslexless(x::T,y::T) where {T} = isless(x, y)  # use Julia definitions
-jslexless(x::T,y::T) where {T} =  _jslexless(x, y)
+@headdispatch jslexless(x::T,y::T) where {T} =  _jslexless(x, y)
 # We have defined an order for different types
-jslexless(x::T,y::V) where {T,V} = mxtypeorder(T) < mxtypeorder(V)
+@headdispatch jslexless(x::T,y::V) where {T,V} = mxtypeorder(T) < mxtypeorder(V)
 
 ## Step 2. Sort expression according to jslexless.
 
@@ -295,7 +300,7 @@ end
 # for large sums with many (or all) numbers.
 # Singleton sequences may remain and they are sorted and removed with
 # compactsumlike!. Probably could analyze sum and choose a strategy.
-function loopnumsfirst!(mx::Orderless)
+function loopnumsfirst!(mx::Mxpr)   # head Plus or Times
     len = length(mx)
     m = 1
     while true
@@ -308,18 +313,18 @@ function loopnumsfirst!(mx::Orderless)
     end
 end
 
-numsfirst!(mx::Mxpr{:Times},n) = mulfirst!(mx,n)
-numsfirst!(mx::Mxpr{:Plus},n) = plusfirst!(mx,n)
+@headdispatch numsfirst!(mx::Mxpr{:Times},n) = mulfirst!(mx,n)
+@headdispatch numsfirst!(mx::Mxpr{:Plus},n) = plusfirst!(mx,n)
 
 # Try: Assume we can mutate and reuse the same Mxpr.
 # (x^n)^m --> x^(n*m) , only for real n,m
-function mulpowers(mx::Mxpr{:Power})
+@headdispatch function mulpowers(mx::Mxpr{:Power})
     (e,b) = numeric_expt_and_base(mx)
     (e1,b1) = numeric_expt_and_base(base(mx))
     e != 1 && e1 != 1 && return mxpr(:Power,b1,mmul(e,e1))
     return mx
 end
-mulpowers(x) = x
+@headdispatch mulpowers(x) = x
 
 ## Distribute -1 * sum
 
@@ -330,17 +335,17 @@ function distribute_minus_one_b(n,terms)
     end
     return newterms
 end
-function distribute_minus_one_a(mx, n::Integer, sum0::Mxpr{:Plus})
+@headdispatch function distribute_minus_one_a(mx, n::Integer, sum0::Mxpr{:Plus})
     n == -1 || return mx
     return mxpr(:Plus,distribute_minus_one_b(n,margs(sum0)))
 end
-distribute_minus_one_a(mx, n, m) = mx
+@headdispatch distribute_minus_one_a(mx, n, m) = mx
 
-function distribute_minus_one(mx::Mxpr{:Times})
+@headdispatch function distribute_minus_one(mx::Mxpr{:Times})
     length(mx) != 2 && return mx
     distribute_minus_one_a(mx,mx[1],mx[2])
 end
-distribute_minus_one(x) = x
+@headdispatch distribute_minus_one(x) = x
 
 #### canonexpr!
 
@@ -354,7 +359,7 @@ struct Times_analysis
 end
 
 # For Plus we don't need to search for zero. Fix this.
-function analyze_operands(mx::Orderless)
+function analyze_operands(mx::Mxpr)   # head Plus or Times
     ma = margs(mx)
     gotFloat::Bool = false
     gotZero::Bool = false
@@ -398,7 +403,7 @@ end
 
 # TODO: What to do about overflow ?
 # maybe do the julia way. caveat emptor
-function whichinfinity(mx::Mxpr{:Times})
+@headdispatch function whichinfinity(mx::Mxpr{:Times})
     ma = margs(mx)
     prod = BigInt(1)  # This won't be type stable :(
     nonum = newargs()
@@ -421,7 +426,7 @@ function whichinfinity(mx::Mxpr{:Times})
 end
 
 # This is not complete
-function whichinfinity(mx::Mxpr{:Plus})
+@headdispatch function whichinfinity(mx::Mxpr{:Plus})
     return mxprcf(:DirectedInfinity, 1)
 end
 
@@ -429,7 +434,7 @@ end
 # this: if it returns `mx` itself with the same number of arguments, it changed nothing but
 # their order (and may have replaced a number with an equal one). Every other change must merge
 # arguments, or return a different object.
-function canonexpr_orderless!(mx::Mxpr{:Times})
+@headdispatch function canonexpr_orderless!(mx::Mxpr{:Times})
     length(mx) == 0 && return 1
     length(mx) == 1 && return mx[1]
     analysis = analyze_operands(mx)
@@ -443,7 +448,7 @@ function canonexpr_orderless!(mx::Mxpr{:Times})
     _canonexpr_orderless!(mx)
 end
 
-function canonexpr_orderless!(mx::Mxpr{:Plus})
+@headdispatch function canonexpr_orderless!(mx::Mxpr{:Plus})
     length(mx) == 0 && return 0
     length(mx) == 1 && return mx[1]
     analysis = analyze_operands(mx)
@@ -491,18 +496,15 @@ function _canonexpr_orderless!(mx)
     mx
 end
 
-canonexpr!(mx::Orderless) = canonexpr_orderless!(mx)
-
-# Same as `canonexpr!(mx)`, but selects the method with `isa` rather than by dispatch on the
-# type of `mx`, which is slow when `mx` is not inferred. Used in the evaluation loop.
+# Put `mx` in canonical order, according to its head.
 function canonexpr_mxpr!(@nospecialize(mx::Mxpr))
-    isa(mx, Mxpr{:Plus}) && return canonexpr_orderless!(mx)
-    isa(mx, Mxpr{:Times}) && return canonexpr_orderless!(mx)
-    isa(mx, Mxpr{:Power}) && return canonexpr!(mx)
+    h = mx.head
+    (h === :Plus || h === :Times) && return canonexpr_orderless!(mx)
+    h === :Power && return canonexpr_power!(mx)
     return canonexpr_generic!(mx)
 end
 
-canonexpr!(@nospecialize(mx::Mxpr)) = canonexpr_generic!(mx)
+canonexpr!(@nospecialize(mx::Mxpr)) = canonexpr_mxpr!(mx)
 
 function canonexpr_generic!(@nospecialize(mx::Mxpr))
     if get_attribute(mx,:Orderless)
@@ -512,7 +514,7 @@ function canonexpr_generic!(@nospecialize(mx::Mxpr))
 end
 
 # We set fixed here, but not for orderless above. Which one is correct ?
-function canonexpr!(mx::Mxpr{:Power})
+function canonexpr_power!(mx::Mxpr)   # head Power
     mx = do_canon_power!(mx,base(mx),expt(mx)) # Don't want "!" here
     if isa(mx, TimesT)
         mx = canonexpr!(mx)
@@ -531,7 +533,7 @@ end
 # Assume the product prod has already been sorted;
 # the number, if present is first.
 # Input is power of a product
-function do_canon_power!(mx::PowerT,prod::TimesT, expt::Integer)
+@headdispatch function do_canon_power!(mx::PowerT,prod::TimesT, expt::Integer)
     len = length(prod)
     args = margs(prod)
     nargs = newargs(len) # we must use new args.
@@ -550,7 +552,7 @@ function do_canon_power!(mx::PowerT,prod::TimesT, expt::Integer)
     return mx
 end
 
-do_canon_power!(mx,base,expt) = mx
+@headdispatch do_canon_power!(mx,base,expt) = mx
 
 ## For expressions/objects that are not canonicalized
 canonexpr!(x) = x
@@ -567,8 +569,8 @@ flatcanon!(x) = canonexpr!(maybeflatten(x))
 #################################################################
 # + and * are nary. Replace all numbers in the list of args, by one sum or product
 
-compactsumlike!(mx::Mxpr{:Plus}) = compactplus!(mx)
-compactsumlike!(mx::Mxpr{:Times}) = compactmul!(mx)
+@headdispatch compactsumlike!(mx::Mxpr{:Plus}) = compactplus!(mx)
+@headdispatch compactsumlike!(mx::Mxpr{:Times}) = compactmul!(mx)
 
 for (op,name,id) in  ((:Plus,:compactplus!,0),(:Times,:compactmul!,1))
     if op == :Times
@@ -608,18 +610,18 @@ function handle_coefficient_is_zero(mx,sum0)
 end
 
 # Get numeric coefficient of expr. It is 1 if there is none.
-function numeric_coefficient(x::Mxpr{:Times})
+@headdispatch function numeric_coefficient(x::Mxpr{:Times})
     c = isa(x[1],Number) ? x[1] : 1
 end
-numeric_coefficient(x::Number) = x
-numeric_coefficient(x) = 1
+@headdispatch numeric_coefficient(x::Number) = x
+@headdispatch numeric_coefficient(x) = 1
 
 # Get numeric exponent; may be 1 (zero never encountered, I hope)
-function numeric_expt(x::Mxpr{:Power})
+@headdispatch function numeric_expt(x::Mxpr{:Power})
     c = isa(expt(x),Number) ? expt(x) : 1
 end
-numeric_expt(x::Number) = 1
-numeric_expt(x) = 1
+@headdispatch numeric_expt(x::Number) = 1
+@headdispatch numeric_expt(x) = 1
 
 # TODO: Tests fail unless we copy. But, there may be a way around this
 function _rest!(mx::Mxpr)
@@ -663,9 +665,9 @@ end
 # We now used newcollectmmul! below which collects exponents
 # with m and or n symbolic (symbols or expressions)
 # expr^n * expr^m  --> expr^(n+m)
-collectordered!(x) = x
-collectordered!(mx::Mxpr{:Plus}) = collectmplus!(mx)
-collectordered!(mx::Mxpr{:Times}) = newcollectmmul!(mx)
+@headdispatch collectordered!(x) = x
+@headdispatch collectordered!(mx::Mxpr{:Plus}) = collectmplus!(mx)
+@headdispatch collectordered!(mx::Mxpr{:Times}) = newcollectmmul!(mx)
 for (op,name,matchf) in  ((:mplus,:collectmplus!, :_matchterms),
                           (:mmul,:collectmmul!,:_matchfacs))
     @eval begin
@@ -713,11 +715,11 @@ for (op,name,matchf) in  ((:mplus,:collectmplus!, :_matchterms),
     end
 end
 
-function any_expt(x::Mxpr{:Power})
+@headdispatch function any_expt(x::Mxpr{:Power})
     expt(x)
 end
-any_expt(x::Number) = 1
-any_expt(x) = 1
+@headdispatch any_expt(x::Number) = 1
+@headdispatch any_expt(x) = 1
 
 function any_expt_and_base(a)
     n = any_expt(a)

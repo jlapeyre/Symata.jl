@@ -65,6 +65,10 @@ Functions with a method that dispatches on the head of an argument. All their me
 through `@headdispatch`. Qualified names (`Base.show`) are written as strings.
 """
 const HEAD_DISPATCHED = Set{String}([
+    # sortorderless.jl
+    "any_expt", "canonexpr_orderless!", "collectordered!", "compactsumlike!", "distribute_minus_one",
+    "distribute_minus_one_a", "do_canon_power!", "jslexless", "lessblanknoname", "mulpowers",
+    "numeric_coefficient", "numeric_expt", "numsfirst!", "whichinfinity",
 ])
 
 # Type aliases that stand for expressions with given heads (defined in mxpr.jl).
@@ -103,6 +107,9 @@ function _curlyhead(T)
     h = T.args[2]
     h isa QuoteNode && return h.value
     (h isa Expr && h.head === :quote) && return h.args[1]
+    # `Mxpr{Symbol("h")}`, as written in some `@eval` loops
+    (h isa Expr && h.head === :call && h.args[1] === :Symbol && length(h.args) == 2 && h.args[2] isa String) &&
+        return Symbol(h.args[2])
     nothing
 end
 
