@@ -360,7 +360,13 @@ end
 # a - b  -->  a + (-b)
 rewrite_binary_minus(ex::Expr) = Expr(:call, :+, ex.args[2], Expr(:call,:(-),ex.args[3]))
 #  - b  -->  -1 * b
-rewrite_unary_minus(ex::Expr) = ex.args[2] == :Inf ? -Inf : Expr(:call, :*, -1 , ex.args[2])
+# - number --> negative number. In particular a - 1 --> Plus(a, -1), not Plus(a, Times(-1, 1)).
+function rewrite_unary_minus(ex::Expr)
+    b = ex.args[2]
+    b == :Inf && return -Inf
+    isa(b, Number) && ! isa(b, Bool) && return -b
+    return Expr(:call, :*, -1 , b)
+end
 # a / b -->  a * b^(-1)
 rewrite_division(ex::Expr) = Expr(:call, :*, ex.args[2], Expr(:call,:^,ex.args[3],-1))
 
