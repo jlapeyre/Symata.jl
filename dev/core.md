@@ -337,20 +337,30 @@ redesign.
   each value, and restores it (dynamic scope, like Mma's `Block`). `Do` renames the iterator to a
   new global symbol, substitutes it into a deep copy of the body, and deletes it afterwards
   (lexical, like `Module`). There is no user-level `Block`.
-- `Throw`, `Break`, `Continue` are Julia exceptions (`ThrowException`, `BREAK`, `CONTINUE`,
-  exceptions.jl), so they pass through any builtin. `Catch(expr)` catches untagged throws,
-  `Catch(expr, form)` tagged throws whose tag matches `form`. `Do`, `For`, `While` evaluate
-  their body with `loopeval`, which turns `Break`/`Continue` into return values; this is dynamic,
-  as in Mma: a `Break()` in a function called from a loop body exits the loop.
-  `doeval_toplevel` (used by `symataevaluate` and `symparseeval`) reports an uncaught one and
-  returns `Hold(Throw(v))` etc.
+- `Throw`, `Break`, `Continue` set the state `FLOW` (kind, thrown value, tag; exceptions.jl),
+  and evaluation then returns normally until something handles it ("unwinding"). Not Julia
+  exceptions: a Julia `throw` records a backtrace and costs about 10 µs (stage C.4 below).
+  - While `FLOW` is set, `infseval` returns its input, `meval_arguments` stops evaluating
+    arguments, and `meval` applies no rules. A builtin that evaluates subexpressions itself
+    (`Map`, `Table`, `Nest`, ...) gets them back at once and unevaluated; its result is
+    discarded. Nothing is marked fixed while unwinding.
+  - `Catch(expr)` takes the value from `FLOW` (not from the result) if it is an untagged throw;
+    `Catch(expr, form)` if it is a tagged throw whose tag matches `form`.
+  - `Do`, `For`, `While` evaluate their body with `loopeval`, which clears a `Break` or
+    `Continue` and stops the loop on a `Throw`. This is dynamic, as in Mma: a `Break()` in a
+    function called from a loop body exits the loop.
+  - `doeval_toplevel` (used by `symataevaluate` and `symparseeval`) reports an unhandled one,
+    clears it and returns `Hold(Throw(v))` etc.
+  - A builtin that changes state after evaluating something itself must check
+    `is_unwinding()` first. `Set` does, for `f(args) = v` and `x[i] = v`. A SymPy error while
+    unwinding is not reported (SymPy got unevaluated arguments).
 - `Return(x)` is a value. It is unwrapped by `infseval` when the previous pass fired a user
   rule (so it returns from the function), at `Function` application, at the end of a `Module`,
   and by `Do`. `For`, `While`, `CompoundExpression` return it as is, so it reaches one of those.
   `Return` inside `Map`, `Table` etc. in a function body does not exit the function.
-- Code that catches an exception restores the `meval` depth count it saved. `Do` deletes its
-  iterator symbol and `Module` its locals in a `finally`; `Table` restores its iterator in a
-  `finally`.
+- On an error (a Julia exception), `doeval_toplevel` restores the `meval` depth count and clears
+  `FLOW`. `Do` deletes its iterator symbol and `Module` its locals in a `finally`; `Table`
+  restores its iterator in a `finally`.
 
 **State.** Lexical scoping is unsound for recursion. All locals live in the global symbol table,
 which also bumps `evalage` and invalidates fixed-point caches.
@@ -441,15 +451,26 @@ Timings (`scripts/bench_core.jl`, Julia 1.13, master -> new matcher):
 
    Changed behavior: an uncaught `Throw` at the top level returns `Hold(Throw(v))` with a
    warning (was `Throw(v)`); `Catch(expr)` does not catch a tagged `Throw` (as before, and as in
-   Mma). The flags `FLOWFLAGS`, `is_throw`, `is_break` and their polling are gone.
+   Mma).
 
-   Timings (`scripts/bench_flow.jl`): loops that do not use `Break`, `Continue` or `Throw` are
-   unchanged. Each `Continue` or `Throw` costs about 11 µs more, because Julia records a
-   backtrace on every `throw`: `Do` over 1000 values with `Continue` on half of them 4.3 ->
-   9.8 ms, `For` likewise 6.4 -> 12.4 ms, 500 caught `Throw`s in a `Table` 2.9 -> 8.6 ms. A
-   function that uses `Return` costs the same as before (and now returns the right value).
-   If this matters, `Continue` directly in the body (not in a called function) could be
-   handled as a value again.
+   First version (merged as `bab0322`): `Throw`, `Break`, `Continue` as Julia exceptions. Each
+   one cost about 11 µs, because Julia records a backtrace on every `throw`. Replaced (branch
+   `flow-flags`) by the `FLOW` state described in section 8. The old flags failed because
+   `Catch` looked for `Throw(v)` in the result, evaluation went on after the flag was set, and
+   `symparseeval` never cleared it; `FLOW` fixes those three things.
+
+   Timings in ms (`scripts/bench_flow.jl`, Julia 1.13; before C.4, exceptions, `FLOW`):
+
+   | Expression (1000 iterations) | Before | Exceptions | `FLOW` |
+   |---|---|---|---|
+   | `Do` with `Continue` on half | 4.27 | 9.78 | 4.16 |
+   | `For` with `Continue` on half | 6.44 | 12.40 | 6.52 |
+   | 500 caught `Throw`s in a `Table` | 2.88 | 8.62 | 3.24 |
+   | `Table(fr(i), ...)`, `fr` uses `Return` | 8.14 | 8.08 | 7.76 |
+   | `Do`, `For`, `While` with no control flow | 0.90, 2.39, 1.59 | same | same |
+
+   `scripts/bench_core.jl` is unchanged within noise; `ReplaceAll(lst, f(x_Integer) => x^2)`
+   may be 3-5% slower (1290-1330 µs before, 1370-1400 after, in repeated runs).
 
 ### D. Expression representation and builtin dispatch
 
