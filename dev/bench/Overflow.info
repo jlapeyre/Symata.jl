@@ -1,0 +1,6 @@
+commit a1f6842
+date 2026-12-06
+time 1796539278
+subject Merge branch 'int-overflow': exact arithmetic promotes to BigInt
+julia 1.13.4
+run 2026-12-06

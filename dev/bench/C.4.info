@@ -1,0 +1,6 @@
+commit 0cbc04a
+date 2026-12-06
+time 1796534786
+subject Merge branch 'flow-flags': control flow by an unwinding state, not Julia exceptions
+julia 1.13.4
+run 2026-12-06

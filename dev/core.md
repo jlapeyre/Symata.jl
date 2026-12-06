@@ -307,6 +307,9 @@ names shares one empty state.
 - The search for `Orderless` and `Flat` heads is exponential in the worst case. It is pruned
   only by argument counts and by trying literals first.
 - `Flat` without `OneIdentity` is treated as if it had it.
+- Missing: a rule for a `Flat`, `Orderless` head does not match a subset of the arguments
+  (`a + b + c /. a + b -> x` gives `a + b + c`; Mma gives `c + x`). In
+  `test/known_bugs_test.jl`.
 - `Table(x, [x, 3])` in a rhs is not protected from substitution (Mma does not protect it either).
 
 Tests are in `symata_test/pattern_test.sj` (sections "Backtracking, Orderless and Flat" and
@@ -384,6 +387,24 @@ which also bumps `evalage` and invalidates fixed-point caches.
 ## 9. Assessment and candidate work
 
 Roughly in the order I would do them. Each stage should leave the test suite passing.
+
+**Benchmark log.** `dev/bench_log.md` records a fixed set of operations
+(`scripts/bench_history.jl`, 34 cases, each with a correctness check) on every milestone
+commit since 0.5.0, so that slow drift across stages is visible, not only the change from the
+previous commit. After finishing a stage, before merging: `scripts/bench_history.sh <label>:HEAD`
+(about 1.5 minutes), and commit `dev/bench/` and `dev/bench_log.md` with the stage.
+`bench_core.jl` and `bench_flow.jl` remain for quick A/B comparisons while working.
+
+First backfill (2026-12-06, 0.5.0 to D.1): nothing is slower than 0.5.0. Rules are 3-17x faster,
+`Table` 3-6x, arithmetic and printing about 2x, SymPy calls unchanged. Drift that the
+stage-by-stage comparisons missed:
+- C.2 made the plain loops 10-23% slower (`Do` 792 -> 903 µs, `Do` with `Continue` 3712 ->
+  4569); `bench_flow.jl` did not exist yet. D.1 recovered part of it. Not investigated.
+- B made `ReplaceAll(prods, a * f(x_) => x)` slower than A (1286 -> 1737 µs; 1504 at D.1), and
+  `Count` (284 -> 519, back at C.1).
+- `Map(Function(x, x^2), ...)` 4890 µs at A, about 5500 since B.
+- `Map(x -> x + 1, Range(10000))` varies 57-89 ms between runs (garbage collection: 60k
+  temporary symbols); do not read trends from it.
 
 ### A. Small, safe fixes (no design change)
 
