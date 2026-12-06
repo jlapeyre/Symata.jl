@@ -569,3 +569,98 @@ T Take(NestList(iterSort, [[], testlist], Length(testlist) + 1), 3) == [[[], [3,
 ourSort(sortme_List) := First(Nest(iterSort, [[], sortme], Length(sortme)))
 T ourSort(Range(10)) == Range(10, 1, -1)
 ClearAll(ourSort, iterSort, testlist, a, b, c, d, e, f, g, x, y)
+# pg 301-303, NestWhile and NestWhileList
+testlist = [3, 2, -9, 0, 5, 3, -6, -1, -7, 0, -3, 0, -8, -7, -1]
+T NestWhile(x -> Drop(x, 1), testlist, x -> NonNegative(First(x))) == [-9, 0, 5, 3, -6, -1, -7, 0, -3, 0, -8, -7, -1]
+T NestWhile(Function(Drop(Slot(1), 1)), testlist, Function(NonNegative(First(Slot(1))))) == [-9, 0, 5, 3, -6, -1, -7, 0, -3, 0, -8, -7, -1]
+testFun(n_Integer) := Module([m = 1], NestWhile(x -> Drop(x, 1), Range(n), x -> Increment(m) < n))
+T testFun(10) == [10]
+testFun1(n_Integer) := Module([start = Range(n)], (Do(start = Drop(start, 1), [n]); start))
+T testFun1(10) == []
+T NestWhile(x -> [Prepend(x[1], Mod(x[2], 10)), IntegerPart(x[2]/10)], [[], 7423], x -> x[2] != 0) == [[7, 4, 2, 3], 0]
+T NestWhileList(x -> [Prepend(x[1], Mod(x[2], 10)), IntegerPart(x[2]/10)], [[], 7423], x -> x[2] != 0) == [[[], 7423], [[3], 742], [[2, 3], 74], [[4, 2, 3], 7], [[7, 4, 2, 3], 0]]
+ourFromDigits(num_Integer, base_Integer) := First(NestWhile(x -> [Prepend(x[1], Mod(x[2], base)), IntegerPart(x[2]/base)], [[], num], x -> x[2] != 0))
+T ourFromDigits(10, 2) == [1, 0, 1, 0]
+T ourFromDigits(120, 10) == [1, 2, 0]
+T ourFromDigits(120, 2) == [1, 1, 1, 1, 0, 0, 0]
+ClearAll(testlist, testFun, testFun1, ourFromDigits)
+# pg 303, the test gets the 3 most recent results
+res = NestWhileList(Function(RandomInteger([1, 10])), 0, Function(Plus(SlotSequence()) < 20), 3)
+T Total(Take(res, -3)) >= 20 && Length(res) >= 4
+T Module([n = 1, lst = Range(15, 25)], NestWhileList(Function(lst[Increment(n)]), 0, Function(Plus(Slot(1)) < 20), 3)) == [0, 15, 16, 17, 18, 19, 20, 21, 22]
+ClearAll(res)
+# pg 304-306, poker hands
+cards = [2, 3, 4, 5, 6, 7, 8, 9, 10, J, Q, K, A]
+With([ourcards = cards], randomCard(_) := ourcards[RandomInteger([1, 13])])
+# The value of cards is in the definition, not the symbol
+T FreeQ(DownValues(randomCard), ourcards) && ! FreeQ(DownValues(randomCard), K)
+T Complement(Map(randomCard, Range(20)), cards) == []
+pairPattern = Alternatives([a_, a_, b_, c_, d_], [b_, a_, a_, c_, d_], [b_, c_, a_, a_, d_], [b_, c_, d_, a_, a_])
+threePattern = Alternatives([a_, a_, a_, b_, c_], [b_, a_, a_, a_, c_], [b_, c_, a_, a_, a_])
+generateCardSequence(cardpattern_) := Rest(NestWhileList(randomCard, [], Function(Not(MatchQ(Sort([SlotSequence()]), cardpattern))), 5))
+res = generateCardSequence(pairPattern)
+# As in the book, the initial [] is one of the 5 values tested at first
+T MatchQ(Sort(Take(Prepend(res, []), -5)), pairPattern)
+listAverage(x_List) := N(Total(x)/Length(x))
+probEstimate(pattern_, numseqs_Integer`Positive`) := 5/listAverage(Table(Length(generateCardSequence(pattern)), [numseqs]))
+T 0.5 < probEstimate(pairPattern, 200) < 1.2
+ClearAll(cards, randomCard, pairPattern, threePattern, generateCardSequence, listAverage, probEstimate, res, a, b, c, d)
+# pg 307-309, distinct random numbers
+testlist = [5, 6, 7, 10, 4, 9, 3, 2, 5, 4, 4, 4, 3, 1, 10]
+unsortedUnion(x_List) := Extract(x, Sort(ReplaceAll(Union(x), Dispatch(MapIndexed(Rule, x)))))
+T unsortedUnion(testlist) == [5, 6, 7, 10, 4, 9, 3, 2, 1]
+randomNums(numrange_List, n_Integer) := NestWhile(x -> unsortedUnion(Append(x, RandomInteger(numrange))), [], x -> Length(x) < n)
+T Length(Union(randomNums([1, 15], 10))) == 10
+randomNumsBetter(numrange_List, n_Integer, updatenum_Integer:100) := Take(NestWhile(x -> unsortedUnion(Join(x, Table(RandomInteger(numrange), [updatenum]))), [], x -> Length(x) < n), n)
+T Length(Union(randomNumsBetter([1, 1000], 300))) == 300
+T Length(Union(randomNumsBetter([1, 1000], 300, 500))) == 300
+randomNumsOrdered(numrange_List, n_Integer, updatenum_Integer:100) := With([range = numrange], Take(NestWhile(x -> Union(Join(x, Array(y -> RandomInteger(range), [updatenum]))), [], x -> Length(x) < n), n))
+T Length(Union(randomNumsOrdered([1, 1000000], 30000, 7000))) == 30000
+ClearAll(testlist, unsortedUnion, randomNums, randomNumsBetter, randomNumsOrdered)
+# pg 309-310, Collatz sequence
+c(n_`OddQ`) := 3 * n + 1
+c(n_`EvenQ`) := n/2
+collatzSequence(1) = [1]
+collatzSequence(n_) := Prepend(collatzSequence(c(n)), n)
+T collatzSequence(99) == [99, 298, 149, 448, 224, 112, 56, 28, 14, 7, 22, 11, 34, 17, 52, 26, 13, 40, 20, 10, 5, 16, 8, 4, 2, 1]
+T Length(collatzSequence(2^999)) == 1000
+colSequence(q_Integer) := NestWhileList(c, q, x -> x != 1)
+T colSequence(99) == collatzSequence(99)
+T Length(colSequence(2^9999)) == 10000
+ClearAll(c, collatzSequence, colSequence)
+# pg 311-314, building patterns for poker hands
+T Apply(Alternatives, Map(x -> RotateRight([a_, a_, b_, c_, d_], x), Range(0, 3))) == Alternatives([a_, a_, b_, c_, d_], [d_, a_, a_, b_, c_], [c_, d_, a_, a_, b_], [b_, c_, d_, a_, a_])
+T Apply(Alternatives, Map(x -> RotateRight([a_, a_, b_, b_, c_], x), Range(1, 5, 2))) == Alternatives([c_, a_, a_, b_, b_], [b_, b_, c_, a_, a_], [a_, a_, b_, b_, c_])
+distinctPartitions(n_Integer) := Block([fn], (fn(x_List, 0) := x; fn(x_List, num_Integer) := Map(y -> fn(Flatten([x, y]), num - y), Range(num, If(x === [], 1, x[-1]), -1)); Sort(Cases(fn([], n), [__Integer], Infinity), (u, v) -> Length(u) < Length(v))))
+# Mma puts [1, 4] before [2, 3]: see Sort(list, p) in dev/shifrin_survey.md
+T Rest(distinctPartitions(5)) == [[2, 3], [1, 4], [1, 2, 2], [1, 1, 3], [1, 1, 1, 2], [1, 1, 1, 1, 1]]
+patternVars(partition_List, vars_List) := Flatten(Map(i -> Table(vars[i], [partition[i]]), Range(Length(partition))))
+T patternVars([1, 1, 3], [u, v, w]) == [u, v, w, w, w]
+T Map(p -> patternVars(p, [u, v, w]), Permutations([1, 1, 3])) == [[u, v, w, w, w], [u, v, v, v, w], [u, u, u, v, w]]
+makePattern(varcomb_List) := With([varc = varcomb], Thread(Pattern(varc, Blank())))
+T makePattern([u, v, w, w]) == [u_, v_, w_, w_]
+getTotalPattern(partition_List) := Module([vars], (vars = Table(Unique(), [Length(partition)]); (z -> Apply(If(Length(z) == 1, Identity, Alternatives), z))(Map(p -> makePattern(patternVars(p, vars)), Permutations(partition)))))
+T Map(x -> Head(getTotalPattern(x)), distinctPartitions(5)) == [List, Alternatives, Alternatives, Alternatives, Alternatives, Alternatives, List]
+T Map(x -> Length(getTotalPattern(x)), Rest(Most(distinctPartitions(5)))) == [2, 2, 3, 3, 4]
+T MatchQ([3, 5, 5, 5, 9], getTotalPattern([1, 3, 1]))
+T ! MatchQ([3, 5, 5, 6, 9], getTotalPattern([1, 3, 1]))
+ClearAll(distinctPartitions, patternVars, makePattern, getTotalPattern, u, v, w)
+# pg 314-318, Fibonacci numbers
+fib(0) := 1
+fib(1) := 1
+fib(n_Integer) := fib(n - 1) + fib(n - 2)
+T Map(fib, Range(0, 20)) == [1, 1, 2, 3, 5, 8, 13, 21, 34, 55, 89, 144, 233, 377, 610, 987, 1597, 2584, 4181, 6765, 10946]
+fib1(0) = fib2(0, [])
+fib1(1) = fib2(1, [])
+fib1(n_Integer) := Condition(fib2(n, [fib1(n - 1), fib1(n - 2)]), n >= 2)
+expr = fib1(7)
+patterns = Map(x -> fib2(x, __), Range(0, 7))
+T Map(x -> [ReplaceAll(x, RuleDelayed(fib2(a_, __), fib2(a))), Count([expr], x, Infinity)], patterns) == [[fib2(0), 8], [fib2(1), 13], [fib2(2), 8], [fib2(3), 5], [fib2(4), 3], [fib2(5), 2], [fib2(6), 1], [fib2(7), 1]]
+T ToString(ReplaceAll(ReplaceAll(fib1(3), List => Sequence), [RuleDelayed(fib2(x_, y__), x(y)), RuleDelayed(fib2(x_), x)])) == "3(2(1,0),1)"
+fibProc(n_Integer) := Module([prev, prprev, i, temp], (For(prev = prprev = i = 1, i < n, Increment(i), (temp = prprev; prprev = prev; prev = prev + temp)); prev))
+T fibProc(7) == 21
+fibProcList(n_Integer) := Module([prev, prprev, i, temp, reslist = Table(0, [n])], (For(prev = prprev = reslist[1] = i = 1, i < n, Increment(i), (temp = prprev; prprev = reslist[i + 1] = prev; prev = prev + temp)); reslist))
+fibList(max_Integer) := Module([a = 0], Drop(NestWhileList(x -> a + x, 1, Function((a = Slot(1)) < max), 2), -2))
+T fibList(1000000) == fibProcList(30)
+T fibProcList(30)[-1] == 832040
+ClearAll(fib, fib1, fib2, expr, patterns, fibProc, fibProcList, fibList, a, x, y)

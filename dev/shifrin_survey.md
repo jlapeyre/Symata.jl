@@ -13,7 +13,7 @@ same; when a rule's right-hand side must not be evaluated early, the book means 
 ## Done
 
 Ch. IV, pp. 121-210 (4.2.8-4.12): the rest of the chapter is about options and is not
-runnable code. Ch. V, pp. 214-300 (5.1-5.4.1.7), in `shifrin_ch5.sj`.
+runnable code. Ch. V, pp. 214-318 (5.1-5.4.2.8, through the NestWhileList Fibonacci example), in `shifrin_ch5.sj`.
 
 Fixed (branch `fix-sameq-mod`, merged 2026-12-06):
 - `SameQ(f(x), f(x))` and `SameQ([], [])` were `False` (identity, not structure). Since 2016.
@@ -70,6 +70,13 @@ Fixed or added (branch `shifrin-nest`, Ch. V pp. 282-300): `Distribute`, `Delete
 `Position(expr, pat, lev, n)`; `Expand` of a list (p. 297); SubValues `f(a_)(x_) := ...` (p. 295);
 a definition with a `Condition` on the rhs is put before the same unconditional one (p. 299).
 
+Fixed or added (branch `shifrin-fold`, Ch. V pp. 300-318): `NestWhile` and `NestWhileList` applied
+`f` before the first test and had no `m`, `max`, `n` arguments (p. 301-303, 318); now in Julia.
+`Array(f, [n])` evaluated `f` once, so the book's `randomNumsOrdered` looped ~30000 times
+(360 s, p. 308); `Array` is now in Julia. `Permutations` returned duplicates (p. 313);
+`Count(expr, pat, levelspec)` (p. 316); `Range(1, 5, -1)` raised a Julia error (p. 312);
+`Hold(Plus(x))` was printed as `Hold(x)` (p. 303).
+
 Missing features:
 - `Interpolation`, `Plot3D` (p. 283).
 - `Unequal` of lists: `[4] != []` stays unevaluated; Mma gives `True` (p. 126).
@@ -110,6 +117,9 @@ Differences from Mathematica:
 - `Trace()` switches tracing of evaluation on and off; Mma's `Trace(expr)` returns the list of
   evaluation steps (p. 139).
 - Mma's prefix `f @ x` has no Symata form; postfix `x // f` is `x |> f`.
+- `Unique()` gives Julia gensyms, printed as `var"##142"`; Mma gives `$142` (p. 312).
+- Slow, for later (Ch. VI performance work): `fibProcList(1000)`, a `For` loop with part
+  assignment, takes 0.1 s (p. 317).
 - `_Matrix` tests for the Julia type `Matrix`, so it never matches an expression with head
   `Matrix` (p. 134). The same holds for any head that is also a Julia type name.
 - Canonical order of products with several factors: Symata gives `x^9*y^2 + x^3*y^2`,
@@ -118,4 +128,4 @@ Differences from Mathematica:
 
 ## Next
 
-Ch. V from 5.4.1.8 (p. 300): Nest, NestWhile, FixedPoint, Fold, ...
+Ch. V from p. 319 (5.4.2.8 continued, then FixedPoint, Fold, ...).
