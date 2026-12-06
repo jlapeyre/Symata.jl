@@ -338,7 +338,7 @@ For example, `getints = Cases(_Integer)`.
     MListA(filter(x -> cmatch(x, jp), margs(expr)))
 end
 
-@doap function Cases(expr,pat::RuleT)
+@doap function Cases(expr,pat::RulesT)
     jp = compile_rule(pat)
     a = margs(expr)
     r = Array{eltype(a)}(undef, 0) ## same as newargs
@@ -366,7 +366,7 @@ end
 
 function _doCases(levelspec::LevelSpec, expr ,pat)
     new_args = newargs()
-    if is_Mxpr(pat, :Rule)
+    if is_Mxpr(pat, (:Rule, :RuleDelayed))
         data = CasesData(new_args,compile_rule(pat))
         action = LevelAction(data, function (data, expr)
                              (gotmatch,res) = replace_ptob(expr,data.jp)
