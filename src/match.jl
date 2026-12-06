@@ -654,3 +654,54 @@ function cmatch_capt(ex, cp::CPattern)
 end
 
 matchq(expr,pat) = cmatch(expr, compile_pattern(pat))
+
+#### Ordering rules
+
+# How general a pattern node is: literals are least general, then blanks with a head,
+# then blanks, then sequence patterns. A test or condition counts as a head constraint.
+generality(p::PLit) = -1
+generality(p::PBlank) = p.head === :All ? 2 : 1
+generality(p::PSeq) = p.head === :All ? 4 : 3
+generality(p::PNamed) = generality(p.pat)
+generality(p::Union{PTest,PCond}) = min(generality(p.pat), 1)
+generality(p::PAlt) = maximum(generality, p.alts; init = -1)
+generality(p::PExcept) = 2
+generality(p::POptional) = 3
+generality(p::PRepeated) = 3
+
+"""
+    rule_rank(lhs::CPattern)
+
+return a key for ordering rules from most specific to most general: the generality of the
+most general element of the lhs and the sum over all elements. Rules with equal keys are
+tried in the order they were defined.
+"""
+function rule_rank(cp::CPattern)
+    root = cp.root
+    isa(root, PExpr) || return (generality(root), generality(root))
+    (mx, sm) = (-1, 0)
+    for a in root.args
+        (m, s) = rank_sum(a)
+        mx = max(mx, m)
+        sm += s
+    end
+    (mx, sm)
+end
+
+function rank_sum(p::PNode)
+    g = generality(p)
+    (g, g)
+end
+
+function rank_sum(p::PExpr)
+    (mx, sm) = rank_sum(p.head)
+    for a in p.args
+        (m, s) = rank_sum(a)
+        mx = max(mx, m)
+        sm += s
+    end
+    (mx, sm)
+end
+
+# `a` and `b` are compiled rules
+isless_rules(a::Mxpr, b::Mxpr) = rule_rank(a[1]) < rule_rank(b[1])

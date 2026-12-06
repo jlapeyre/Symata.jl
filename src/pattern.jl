@@ -18,7 +18,15 @@ trysymbolrule(mx::Mxpr, rd::Mxpr{:RuleDelayed}) = match_and_replace(mx, rd)
 #### DownValues
 
 function trydownvalues(mx::Mxpr)
-    dvs = compiled_downvalues(mhead(mx))
+    s = getssym(mhead(mx))
+    if ! isempty(s.ldvindex)   # a rule whose lhs has no patterns is found by lookup
+        i = get(s.ldvindex, LitKey(mx), 0)
+        if i > 0
+            res = trysymbolrule(mx, s.cldownvalues[i])
+            res !== false && return res
+        end
+    end
+    dvs = s.cdownvalues
     for r in dvs
         if is_down_trace() println("downvalue ",r) end
         increment_try_downvalue_count()
