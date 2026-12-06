@@ -29,3 +29,10 @@ Eigenvalues( [ [a,b], [c,d]] ) == [[(1/2)*a + (1/2)*d + (-1/2)*((a^2 + 4b*c - 2a
 # T Simplify(Dot(mat,Inverse(mat))) == IdentityMatrix(2)
 
 ClearAll(mat,imat,idmat,a,b,c,f,e,d)
+
+# Outer
+T Outer(f, [1, 2], [a, b]) == [[f(1, a), f(1, b)], [f(2, a), f(2, b)]]
+T Outer(Times, [1, 2], [x, y]) == [[x, y], [2x, 2y]]
+T Outer(f, [[1, 2], [3, 4]], [x], 1) == [[f([1, 2], x)], [f([3, 4], x)]]
+T Outer(f, [1], [a], [u]) == [[[f(1, a, u)]]]
+ClearAll(f, a, b, x, y, u)
