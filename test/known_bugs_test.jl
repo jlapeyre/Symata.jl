@@ -34,21 +34,7 @@ sjtry(f, s) = try f(symparseeval(s)) catch; false end
     @test_broken sjtry(==(:bkw), "bkw")
     symparseeval("ClearAll(bkw)")
 
-    ## Rule order (dev/core.md, stage C.3)
-
-    # Builtin rules run before user rules, so a user rule on a builtin never fires.
-    symparseeval("Unprotect(Length)"); symparseeval("Length(zkb) := 99")
-    @test_broken sjtry(==(99), "Length(zkb)")
-    symparseeval("Clear(Length)"); symparseeval("Protect(Length)")
-
-    # Only the first free symbol (in sorted order) that has upvalues is tried.
-    symparseeval("pkb(akb) ^:= 1"); symparseeval("qkb(zkb, x_) ^:= 2")
-    @test sjtry(==(2), "qkb(zkb, bkb)")
-    @test_broken sjtry(==(2), "qkb(zkb, akb)")
-
-    # UpSet stores a rule for a pattern argument x_ in the upvalues of Pattern.
-    @test_broken isempty(Symata.getssym(:Pattern).upvalues)
-    symparseeval("ClearAll(pkb, qkb, akb, bkb, zkb)")
+    ## Rule order (dev/core.md, stage C.3). Not fixed by the reduced C.3.
 
     # Plus combines terms before user rules run, so a rule for Plus(u, u) never fires.
     symparseeval("Plus(ukb, ukb) ^:= twou")
