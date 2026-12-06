@@ -47,7 +47,6 @@ end
 
 ### Equal
 
-## TODO: Implement Equal(a,b,c), etc.
 ## TODO: Use Union{Nothing, T} here rather than struct
 @mkapprule Equal
 @doap function Equal(x,y)
@@ -56,6 +55,22 @@ end
     return res.result
 end
 @doap Equal() = true
+@doap Equal(x) = true
+
+# Equal(a, b, c, ...) is True if all adjacent pairs are equal, False if any pair is not.
+@doap function Equal(x, y, z, rest...)
+    args = margs(mx)
+    allknown = true
+    for i in 1:length(args)-1
+        res = sjequal(args[i], args[i+1])
+        if !res.known
+            allknown = false
+        elseif res.result == false
+            return false
+        end
+    end
+    allknown ? true : mx
+end
 
 function sjequal(x::Symbol,y)
     x == :Undefined && return Compare(:Undefined,true)
