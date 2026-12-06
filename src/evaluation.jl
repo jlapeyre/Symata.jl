@@ -30,15 +30,6 @@ end
 
 #@inline doeval(x) = meval(x)   # single evaluation
 
-# Enable or disable hashing expressions here.
-# We hash expressions so that only unique copies are stored.
-# This slows code. It could be faster in some circumstances.
-# Eg. if we continue to store the dependent variables of an
-# expression as metadata, then we don't need to regenerate them,
-# if we find the cached copy of an expression.
-#
-lcheckhash(x) = x      # do nothing
-
 # We should generate our own  (why did I write this ?)
 
 """
@@ -355,7 +346,6 @@ end
 # Also try to detect if the expression is simplified, (fixed or canonical).
 # This is also complicated by infinite evaluation because whether an expression is
 # simplified depends on the current environment. We try to solve this with lists of 'free' symbols.
-# Note: lcheckhash is the identity (ie disabled)
 # doeval is infseval: ie, we use 'infinite' evaluation. Evaluate till expression does not change.
 
 # We could make this user settable somehow
@@ -380,14 +370,14 @@ function infseval(@nospecialize(mxin::Mxpr))
     if checkdirtysyms(mxin)                   # is timestamp on any free symbol in mxin more recent than timestamp on mxin ?
         unsetfixed(mxin)                      # Flag mxin as not being at its fixed point in this environment.
     end                                       # This might be good for iterating over list of args in Mxpr.
-    is_fixed(mxin) && return lcheckhash(mxin) # If mxin was already fixed and none of its free vars changed, just return.
+    is_fixed(mxin) && return mxin # If mxin was already fixed and none of its free vars changed, just return.
     mx = meval(mxin)                          # Do the first evaluation
     if is_Mxpr(mx)
-        is_fixed(mx) && return lcheckhash(mx) # The first meval may have set the fixed point flag. Eg, an Mxpr with only numbers, does not need another eval.
+        is_fixed(mx) && return mx # The first meval may have set the fixed point flag. Eg, an Mxpr with only numbers, does not need another eval.
         if _sjeq(mx, mxin)       # meval did not set fixed flag, but we see that it is at fixed point.
             setfixed(mx)    # They may be equal but we need to set fixed bit in mx !
             setfixed(mxin)  # Do we need to do this to both ?
-            return lcheckhash(mx)
+            return mx
         end
     end
     local mx1
@@ -408,7 +398,7 @@ function infseval(@nospecialize(mxin::Mxpr))
         setfixed(mxin)
         setfixed(mx)
     end
-    return lcheckhash(mx)  # checking hash code is disabled.
+    return mx
 end
 
 function infseval(qs::Qsym)
