@@ -304,8 +304,9 @@ struct MState
     names::Vector{Symbol}
 end
 
-const _nocapt = Any[]
-MState(cp::CPattern) = MState(isempty(cp.names) ? _nocapt : fill!(Vector{Any}(undef, length(cp.names)), UNBOUND), cp.names)
+# A pattern with no names never writes to the state, so all such patterns share one.
+const _nostate = MState(Any[], Symbol[])
+MState(cp::CPattern) = isempty(cp.names) ? _nostate : MState(fill!(Vector{Any}(undef, length(cp.names)), UNBOUND), cp.names)
 
 ktrue() = true
 
@@ -359,9 +360,12 @@ function litmatch(pat::Mxpr, ex)
 end
 
 # For instance, in x_Integer, we match Integer.
-match_head(head::Symbol, ex) = head === :All || (isa(ex, Mxpr) && mhead(ex) === head)
-match_head(head::Union{DataType, UnionAll}, ex) = isa(ex, head)
-match_head(head, ex) = isa(ex, Mxpr) && _sjeq(mhead(ex), head)
+# The head is usually not inferred, so we branch rather than dispatch.
+@inline function match_head(head, ex)
+    isa(head, Symbol) && return head === :All || (isa(ex, Mxpr) && mhead(ex) === head)
+    isa(head, Type) && return isa(ex, head)
+    isa(ex, Mxpr) && _sjeq(mhead(ex), head)
+end
 
 pmatch(p::PLit, ex, st::MState, k) = litmatch(p.val, ex) && k()
 
@@ -374,13 +378,17 @@ function pmatch(p::Union{PSeq,PRepeated,POptional}, ex, st::MState, k)
 end
 
 function pmatch(p::PNamed, ex, st::MState, k)
-    isseqnode(p.pat) && return matchseqnode(p, Any[ex], 1, 1, st, k)
-    pmatch(p.pat, ex, st, () -> bindslot(st, p.slot, ex, k))
+    pat = p.pat
+    isa(pat, PBlank) && return match_head(pat.head, ex) && bindslot(st, p.slot, ex, k)   # fast path
+    isseqnode(pat) && return matchseqnode(p, Any[ex], 1, 1, st, k)
+    pmatch(pat, ex, st, () -> bindslot(st, p.slot, ex, k))
 end
 
 function pmatch(p::PTest, ex, st::MState, k)
-    isseqnode(p.pat) && return matchseqnode(p, Any[ex], 1, 1, st, k)
-    pmatch(p.pat, ex, st, () -> run_pattern_test(p.test, ex) && k())
+    pat = p.pat
+    isa(pat, PBlank) && return match_head(pat.head, ex) && run_pattern_test(p.test, ex) && k()   # fast path
+    isseqnode(pat) && return matchseqnode(p, Any[ex], 1, 1, st, k)
+    pmatch(pat, ex, st, () -> run_pattern_test(p.test, ex) && k())
 end
 
 function pmatch(p::PCond, ex, st::MState, k)

@@ -2,8 +2,8 @@
 #
 #   env -u JULIA_CONDAPKG_BACKEND julia --startup-file=no --project=<repo> scripts/bench_core.jl
 #
-# Each expression is evaluated once to compile, then timed; the minimum over several runs
-# is reported.
+# Each expression is evaluated once to compile, then timed repeatedly for about half a
+# second; the minimum is reported.
 
 using Symata
 import Symata: symparseeval
@@ -34,12 +34,16 @@ benches = [
 
 foreach(symparseeval, setup)
 
-function timeit(s; reps = 7)
+function timeit(s; total = 0.5)
     symparseeval(s)
     best = Inf
-    for _ in 1:reps
+    elapsed = 0.0
+    n = 0
+    while n < 5 || elapsed < total
         t = @elapsed symparseeval(s)
         best = min(best, t)
+        elapsed += t
+        n += 1
     end
     best
 end
