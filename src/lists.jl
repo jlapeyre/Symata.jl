@@ -318,6 +318,31 @@ function nestwhile(mx, f, x, test, mmin, m, maxit, n, islist)
     islist ? mxpra(:List, results) : results[end]
 end
 
+### Differences
+
+@sjdoc Differences """
+    Differences(list)
+
+return the successive differences of the elements of `list`, `[b - a, c - b, ...]`.
+
+    Differences(list, n)
+
+return the `n`-th differences.
+"""
+
+@mkapprule Differences :nargs => 1:2
+
+@doap Differences(l::Mxpr) = is_Mxpr(l, :List) ? differences(l) : mx
+@doap function Differences(l::Mxpr, n::Integer)
+    is_Mxpr(l, :List) && n >= 0 || return mx
+    for _ in 1:n
+        l = differences(l)
+    end
+    l
+end
+
+differences(l) = MListA(Any[doeval(mxpr(:Plus, l[i+1], mxpr(:Times, -1, l[i]))) for i in 1:length(l)-1])
+
 ### Array
 
 @sjdoc Array """

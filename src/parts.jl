@@ -128,13 +128,23 @@ only the first `n` positions.
 """
 
 @doap Position(expr,subx) = tolistoflists(find_positions(expr,subx))
+
+# Is the part of `expr` at position `p` (a vector of indices, 0 for a head) in `spec`?
+function inlevelpos(spec, expr, p)
+    needs_depth(spec) || return inlevel(spec, length(p), 0)
+    x = expr
+    for i in p
+        x = i == 0 ? mhead(x) : x[i]
+    end
+    inlevel(spec, length(p), depth(x))
+end
 @doap function Position(expr, subx, inspec)
     spec = make_level_specification(expr, inspec)
-    tolistoflists(filter(p -> inlevel0(spec, length(p)), find_positions(expr, subx)))
+    tolistoflists(filter(p -> inlevelpos(spec, expr, p), find_positions(expr, subx)))
 end
 @doap function Position(expr, subx, inspec, n::Integer)
     spec = make_level_specification(expr, inspec)
-    ps = filter(p -> inlevel0(spec, length(p)), find_positions(expr, subx))
+    ps = filter(p -> inlevelpos(spec, expr, p), find_positions(expr, subx))
     tolistoflists(ps[1:min(n, length(ps))])
 end
 @curry_second Position

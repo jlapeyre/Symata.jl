@@ -51,8 +51,9 @@ end
 
 function applylevels(f, ex, spec, l = 0)
     isa(ex, Mxpr) || return ex
+    d = nodedepth(spec, ex)
     ex = mxpra(mhead(ex), mapmargs(a -> applylevels(f, a, spec, l + 1), margs(ex)))
-    inlevel0(spec, l) ? mxpra(f, margs(ex)) : ex
+    inlevel(spec, l, d) ? mxpra(f, margs(ex)) : ex
 end
 
 @doap function Apply(h::SJSym,arr::AbstractArray{T}) where T<:Number
@@ -313,8 +314,9 @@ end
                            end
                          end)
     data.action = action
+    zero = inlevelzero(levelspec, ex)
     traverse_levels!(action, levelspec, ex)
-    if has_level_zero(levelspec)
+    if zero
         ex = mxpr(f,ex)
     end
     # The copied parts are marked evaluated; the new f(...) inside them must be evaluated.
@@ -392,8 +394,6 @@ end
 
 @curry_split MapAt
 
-# Levels for MapIndexed, MapAll and Scan; level 0 is the whole expression.
-inlevel0(spec, l) = l == 0 ? has_level_zero(spec) : inlevel(spec, l)
 
 ### MapIndexed
 
@@ -412,6 +412,7 @@ apply `f` to the parts at the levels in `levelspec`, as `f(part, [i, j, ...])`.
 @doap MapIndexed(f, x) = x
 
 function mapindexed(f, ex, spec, pos = Int[])
+    d = nodedepth(spec, ex)
     if isa(ex, Mxpr)
         args = newargs(length(ex))
         for (i, a) in enumerate(margs(ex))
@@ -419,7 +420,7 @@ function mapindexed(f, ex, spec, pos = Int[])
         end
         ex = mxpra(mhead(ex), args)
     end
-    inlevel0(spec, length(pos)) ? mxpr(f, ex, MListA(collect(Any, pos))) : ex
+    inlevel(spec, length(pos), d) ? mxpr(f, ex, MListA(collect(Any, pos))) : ex
 end
 
 ### MapAll
@@ -465,7 +466,7 @@ function _scan(f, ex, spec, l)
             r === nothing || return r
         end
     end
-    inlevel0(spec, l) || return nothing
+    inlevel(spec, l, nodedepth(spec, ex)) || return nothing
     FUNCTION_RETURNED[] = false
     r = doeval(mxpr(f, ex))
     is_unwinding() && return ScanStop(r)
@@ -568,7 +569,7 @@ end
     levelspec = make_level_specification(expr, inlevelspec)
     data = CasesData(0, compile_pattern(pat))   # new_args holds the count
     action = LevelAction(data, (data, ex) -> (cmatch(ex, data.jp) && (data.new_args += 1); nothing))
-    traverse_levels!(action, levelspec, expr)
+    traverse_levels!(action, levelspec, expr; zero = true)
     data.new_args
 end
 
@@ -650,7 +651,7 @@ function _doCases(levelspec::LevelSpec, expr, pat, nmax = typemax(Int))
                              length(data.new_args) >= nmax && (action.levelbreak = true)
                              end)
     end
-    traverse_levels!(action,levelspec,expr)
+    traverse_levels!(action, levelspec, expr; zero = true)
     mxpra(:List,new_args)
 end
 
@@ -700,7 +701,7 @@ function deletecases(expr, jp, spec, l)
     expr isa Mxpr || return expr
     new_args = newargs()
     for a in margs(expr)
-        inlevel(spec, l + 1) && cmatch(a, jp) && continue
+        inlevel(spec, l + 1, nodedepth(spec, a)) && cmatch(a, jp) && continue
         push!(new_args, deletecases(a, jp, spec, l + 1))
     end
     return mxpra(mhead(expr), new_args)
@@ -874,8 +875,7 @@ end
                            push!(data.levellist,expr)
                          end)
     data.action = action
-    traverse_levels!(action, levelspec,expr)
-    ## todo level zero
+    traverse_levels!(action, levelspec, expr; zero = true)
     mxpra(:List,nargs)
 end
 
@@ -888,8 +888,7 @@ end
                            push!(data.levellist,mxpr(f,expr))
                          end)
     data.action = action
-    traverse_levels!(action, levelspec,expr)
-    ## todo level zero
+    traverse_levels!(action, levelspec, expr; zero = true)
     mxpra(:List,nargs)
 end
 

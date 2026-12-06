@@ -664,3 +664,73 @@ fibList(max_Integer) := Module([a = 0], Drop(NestWhileList(x -> a + x, 1, Functi
 T fibList(1000000) == fibProcList(30)
 T fibProcList(30)[-1] == 832040
 ClearAll(fib, fib1, fib2, expr, patterns, fibProc, fibProcList, fibList, a, x, y)
+# pg 320-322, Fold and FoldList
+T Fold(f, x, [a, b, c]) == f(f(f(x, a), b), c)
+T FoldList(Plus, 0, [a, b, c, d, e]) == [0, a, a + b, a + b + c, a + b + c + d, a + b + c + d + e]
+T FoldList(Plus, 0, Range(100))[-1] == 5050
+splitIntervals(x_List, [lengths__Integer`NonNegative`]) := Condition((z -> Transpose([Most(z), Rest(z) - 1]))(FoldList(Plus, 1, [lengths])), Total([lengths]) == Length(x))
+T splitIntervals(Range(10), [2, 3, 5]) == [[1, 2], [3, 5], [6, 10]]
+T Head(splitIntervals(Range(10), [2, 3, 4])) == splitIntervals
+splitList(x_List, [lengths__Integer`NonNegative`]) := Condition(Map(y -> Take(x, y), splitIntervals(x, [lengths])), Total([lengths]) == Length(x))
+T splitList(Range(20), [2, 1, 5, 6, 2, 4]) == [[1, 2], [3], [4, 5, 6, 7, 8], [9, 10, 11, 12, 13, 14], [15, 16], [17, 18, 19, 20]]
+T Map(Length, splitList(Range(Total(Range(100))), Range(100))) == Range(100)
+ourFactorial(n_Integer`NonNegative`) := Fold(Times, 1, Range(n))
+T Map(ourFactorial, Range(10)) == Rest(FoldList(Times, 1, Range(10)))
+T ourFactorial(10) == 3628800
+ClearAll(splitIntervals, splitList, ourFactorial)
+# pg 323, imitating FromDigits
+T Fold(Function(Slot(1)*10 + Slot(2)), 0, [2, 4, 5, 2, 3]) == 24523
+ourFromDigits(digits_List) := Fold(Function(Slot(1)*10 + Slot(2)), 0, digits)
+ourFromDigits(digits_List, base_Integer`Positive`) := Fold(Function(Slot(1)*base + Slot(2)), 0, digits)
+T ourFromDigits([2, 4, 5, 2, 3]) == FromDigits([2, 4, 5, 2, 3]) == 24523
+T ourFromDigits([1, 0, 0, 1], 2) == FromDigits([1, 0, 0, 1], 2) == 9
+ourFromDigitsAlt(digits_List, base_Integer:10) := Fold((u, v) -> u*base + v, 0, digits)
+T ourFromDigitsAlt([2, 4, 5, 2, 3]) == 24523
+T ourFromDigitsAlt([1, 0, 0, 1], 2) == 9
+ClearAll(ourFromDigits, ourFromDigitsAlt)
+# pg 324-325, powers of a differential operator
+oper(expr_) := Function(Slot(1) * expr + D(expr, Slot(1)))
+T oper(Sin(x))(x) == Cos(x) + x*Sin(x)
+T oper(Sin(x))(y) == y*Sin(x)
+operPower(oper_, f_, n_Integer`NonNegative`) := Module([x], Function(ReplaceAll(Fold(Function(oper(Slot(1))(Slot(2))), f(x), Table(x, [n])), x => Slot(1))))
+T operPower(oper, Sin, 0)(x) == Sin(x)
+T operPower(oper, Sin, 1)(x) == Cos(x) + x*Sin(x)
+T operPower(oper, Sin, 2)(x) == x*Cos(x) + x*(Cos(x) + x*Sin(x)) == x * (x * Sin(x) + D(Sin(x), x)) + D(x * Sin(x) + D(Sin(x), x), x)
+T operPower(oper, Function(Slot(1)^2), 3)(x) == 8x + x^3 + x*(2 + 3*x^2) + x*(2 + 3*x^2 + x*(2x + x^3))
+ClearAll(oper, operPower)
+# pg 325-327, autocorrelated random walks
+randomStep(p_Real, previous::(1 | -1)) := Condition((z -> If(previous == 1, z, -z))(Switch(p - RandomReal(), _`Negative`, -1, _`NonNegative`, 1)), 0 <= p <= 1)
+steps = NestList(z -> randomStep(0.7, z), 1, 40)
+T Length(steps) == 41 && Complement(steps, [-1, 1]) == []
+trajectory = FoldList(Plus, 0, steps)
+T Length(trajectory) == 42 && Max(Abs(Differences(trajectory))) == 1
+T Union(Rest(NestList(z -> randomStep(0.0, z), 1, 10))) == [-1, 1]
+T Union(NestList(z -> randomStep(1.0, z), 1, 10)) == [1]
+ClearAll(randomStep, steps, trajectory)
+# pg 327-330, linked lists
+testlist = [5, 11, 10, 14, 5, 12, 15, 10, 6, 12]
+T FoldList(Append, [], testlist)[[1, 2, 3, -1]] == [[], [5], [5, 11], testlist]
+T Length(Fold(Append, [], Range(2000))) == 2000
+ll1 = Fold((u, v) -> [v, u], [], Reverse([a, b, c, d]))
+T ll1 == [a, [b, [c, [d, []]]]]
+ll2 = Fold((u, v) -> h(v, u), h(), Reverse([a, b, c, d]))
+T ll2 == h(a, h(b, h(c, h(d, h()))))
+T Flatten(ll1) == [a, b, c, d]
+T Flatten(ll2, Infinity, h) == h(a, b, c, d)
+toLinkedList(x_List) := Fold((u, v) -> [v, u], [], Reverse(x))
+T Flatten(toLinkedList(Range(2000))) == Range(2000)
+ll1 = toLinkedList(Range(5))
+ll2 = toLinkedList(Range(6, 10))
+ll3 = toLinkedList(Range(11, 15))
+T Level(ll2, [-2]) == [[]]
+T Map(Function(ll2), ll1, [-2]) == toLinkedList(Range(10))
+lljoin(x_List, y_List) := Map(Function(y), x, [-2])
+lljoin(x__List) := Fold(lljoin, [], [x])
+T lljoin(ll1, ll2, ll3) == toLinkedList(Range(15))
+ClearAll(testlist, ll1, ll2, ll3, toLinkedList, lljoin, h)
+# pg 330, Fold with a list as the second argument
+testlist = [60, 14, 18, 99, 24, 25, 69, 80, 4, 41]
+changeList = [[c, 2], [b, 5], [c, 4], [c, 7], [c, 2], [b, 5], [d, 2], [c, 8], [c, 6], [a, 1]]
+T FoldList((u, v) -> ReplacePart(u, Apply(Sequence, v)), testlist, changeList)[-1] == [a, d, 18, c, b, c, c, c, 4, 41]
+T Fold((u, v) -> ReplacePart(u, Apply(Sequence, v)), testlist, Take(changeList, 3)) == [60, c, 18, c, b, 25, 69, 80, 4, 41]
+ClearAll(testlist, changeList, a, b, c, d, e, f, x, y)

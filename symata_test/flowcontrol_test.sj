@@ -231,3 +231,14 @@ T Sow(5) == 5
 T Catch(Reap((Sow(1); Throw(2)))) == 2
 T Reap(Sow(7)) == [7, [[7]]]
 ClearAll(a, b, x)
+
+### Switch
+
+T Switch(-0.5, _`Negative`, -1, _`NonNegative`, 1) == -1
+T Switch(0.5, _`Negative`, -1, _`NonNegative`, 1) == 1
+T Switch(3, 1, a, 3, b) == b
+T Head(Switch(4, 1, a, 3, b)) == Switch
+ClearAll(a, b)
+n = 0
+T Switch(2 + 2, 4, Increment(n), _, Increment(n)) == 0 && n == 1
+ClearAll(n)

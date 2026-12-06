@@ -19,7 +19,7 @@ set_sysattributes(["Module","LModule","With","Block", "Clear", "ClearAll", "Cond
 
 set_sysattributes(["HoldComplete", "Unevaluated"], [:HoldAllComplete])
 
-set_sysattributes(["Save", "Last"], [:HoldRest] )
+set_sysattributes(["Save", "Last", "Switch"], [:HoldRest] )
 
 set_sysattributes("Attributes",[:HoldAll,:Listable])
 
