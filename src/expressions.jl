@@ -530,7 +530,11 @@ set_sysattributes("ToExpression")
 
 return the number of arguments in `expr` than match `pattern`.
 
-Only matching on one level is supported. `Count(pattern)` can be used as the head of an expression,
+    Count(expr, pattern, levelspec)
+
+count the subexpressions at the levels given by `levelspec` that match `pattern`.
+
+`Count(pattern)` can be used as the head of an expression,
 as an operator. For instance, `cop = Count(_^2)` defines a function that counts
 the number of arguments that have the form of a square.
 
@@ -558,6 +562,15 @@ end
 
 ## julia count is much faster than an explicit loop
 @doap Count(expr::Mxpr,pat::Union{Number,Symbol,String}) = count(x -> x == pat, margs(expr))
+
+# Count(expr, pat, levelspec)
+@doap function Count(expr, pat, inlevelspec)
+    levelspec = make_level_specification(expr, inlevelspec)
+    data = CasesData(0, compile_pattern(pat))   # new_args holds the count
+    action = LevelAction(data, (data, ex) -> (cmatch(ex, data.jp) && (data.new_args += 1); nothing))
+    traverse_levels!(action, levelspec, expr)
+    data.new_args
+end
 
 @curry_last Count
 
