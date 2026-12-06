@@ -219,3 +219,232 @@ sumList1(x_List) := Condition(Apply(Times, x), Apply(And, OddQ(x)))
 T Length(DownValues(sumList1)) == 2
 T [sumList1([2, 4]), sumList1([3, 5])] == [6, 15]
 ClearAll(numlist, sumListEven, sumList1)
+# pg 248-250, words containing given letters
+ClearAll(x, a, b, f, g)
+wordlist = ["Most", "of", "this", "Part", "assumes", "no", "specific", "prior", "knowledge", "of", "computer",
+   "science", "Nevertheless", "some", "of", "it", "ventures", "into", "some", "fairly", "complicated", "issues",
+   "You", "can", "probably", "ignore", "these", "issues", "unless", "they", "specifically", "affect",
+   "programs", "you", "are", "writing"]
+ourword = "fairly"
+T Map(z -> MemberQ(Characters(ourword), z), ["a", "k"]) == [True, False]
+T Apply(Or, Map(z -> MemberQ(Characters(ourword), z), ["a", "k"]))
+T Cases(wordlist, Condition(x_String, Apply(Or, Map(z -> MemberQ(Characters(x), z), ["a", "k"])))) ==
+   ["Part", "assumes", "knowledge", "fairly", "complicated", "can", "probably", "specifically", "affect", "programs", "are"]
+findWordsWithSymbols(wlist_List, symbols_List) := Cases(wlist, Condition(x_String, Apply(Or, Map(z -> MemberQ(Characters(x), z), symbols))))
+T findWordsWithSymbols(wordlist, ["e", "r"]) == ["Part", "assumes", "specific", "prior", "knowledge", "computer",
+   "science", "Nevertheless", "some", "ventures", "some", "fairly", "complicated", "issues", "probably", "ignore",
+   "these", "issues", "unless", "they", "specifically", "affect", "programs", "are", "writing"]
+T MemberQ(Characters(ourword), Alternatives("a", "k"))
+T MemberQ(Characters(ourword), Apply(Alternatives, ["a", "k"]))
+findWordsWithSymbolsAlt(wlist_List, symbols_List) := Cases(wlist, Condition(x_String, MemberQ(Characters(x), Apply(Alternatives, symbols))))
+T findWordsWithSymbolsAlt(wordlist, ["n", "m"]) == ["assumes", "no", "knowledge", "computer", "science", "some",
+   "ventures", "into", "some", "complicated", "can", "ignore", "unless", "programs", "writing"]
+alphabet = Characters("abcdefghijklmnopqrstuvwxyz")
+T findWordsWithSymbols(wordlist, alphabet) == findWordsWithSymbolsAlt(wordlist, alphabet)
+ClearAll(wordlist, findWordsWithSymbols, ourword, alphabet, findWordsWithSymbolsAlt)
+# pg 251-253, matrix diagonals
+testmatr = [[7, 8, 15, 6, 3], [9, 17, 18, 19, 8], [11, 14, 19, 6, 6], [18, 9, 10, 7, 15], [3, 18, 4, 7, 12]]
+step1 = MapIndexed((u, p) -> [Apply(Subtract, p), u], testmatr, [2])
+T step1[1] == [[0, 7], [-1, 8], [-2, 15], [-3, 6], [-4, 3]]
+step2 = Flatten(step1, 1)
+T Length(step2) == 25
+step3 = Sort(step2, (u, v) -> First(u) > First(v))
+# Symata's Sort keeps elements that compare equal in their original order. Mma reverses them here,
+# and the book reverses each diagonal again at the end. So the final Map(Reverse, ...) is not needed.
+T Take(step3, 6) == [[4, 3], [3, 18], [3, 18], [2, 11], [2, 9], [2, 4]]
+step4 = Split(step3, (u, v) -> First(u) == First(v))
+T Length(step4) == 9
+step5 = Map(z -> z[2], step4, [2])
+T step5 == [[3], [18, 18], [11, 9, 4], [9, 14, 10, 7], [7, 17, 19, 7, 12], [8, 18, 6, 15], [15, 19, 6], [6, 8], [3]]
+T Part(step4, All, All, 2) == step5
+matrixRightDiags(matr_`MatrixQ`) := Condition(Map(z -> z[2], Split(Sort(Flatten(MapIndexed((u, p) -> [Apply(Subtract, p), u], matr, [2]), 1),
+       (u, v) -> First(u) > First(v)), (u, v) -> First(u) == First(v)), [2]), Apply(Equal, Dimensions(matr)))
+T matrixRightDiags(testmatr) == step5
+T Head(matrixRightDiags([[1, 2]])) == matrixRightDiags
+ClearAll(step1, step2, step3, step4, step5, testmatr, matrixRightDiags)
+# pg 253-254, supplying a sequence of arguments
+addFive(x_, y_, z_, t_, s_) := x + y + z + t + s
+testlist = [[1, 10, 6], [9, 9, 2], [9, 10, 10], [7, 3, 6]]
+g(lst_List) := Condition(addFive(a, lst[1], lst[2], lst[3], b), Length(lst) == 3)
+T Map(g, testlist) == [17 + a + b, 20 + a + b, 29 + a + b, 16 + a + b]
+T Map(z -> addFive(a, z, b), Take(testlist, 1)) == [addFive(a, [1, 10, 6], b)]
+T Map(z -> addFive(a, Apply(Sequence, z), b), testlist) == Map(g, testlist)
+# pg 260, Thread with a sequence of lists
+T Thread(addFive(a, Apply(Sequence, Transpose(testlist)), b)) == Map(g, testlist)
+ClearAll(g)
+# pg 255, Apply at level 1
+testlist = [[10, 3, 3, 6, 8], [9, 3, 7, 7], [10, 2, 10]]
+T Map(z -> Apply(Times, z), testlist) == [4320, 1323, 200]
+T Apply(Times, testlist, 1) == [4320, 1323, 200]
+T Apply(Times, testlist, [1]) == [4320, 1323, 200]
+# pg 257, Thread
+ClearAll(f)
+T Thread(f(Range(10), Range(11, 20))) == Table(f(i, i + 10), [i, 10])
+T Thread(f(Range(3), Range(11, 13), Range(21, 23))) == [f(1, 11, 21), f(2, 12, 22), f(3, 13, 23)]
+T Thread(f(Range(3), 1)) == [f(1, 1), f(2, 1), f(3, 1)]
+T Thread(f(Range(3), [1, 2])) == f([1, 2, 3], [1, 2])
+# pg 257-258, imitating Thread
+myThread(Condition(f_(x__List), Apply(Equal, Map(Length, [x])))) := Apply(f, Transpose([x]), 1)
+myThread(x_List) := x
+T myThread(f(Range(10), Range(11, 20), Range(21, 30))) == Thread(f(Range(10), Range(11, 20), Range(21, 30)))
+T myThread([1, 2]) == [1, 2]
+ClearAll(myThread)
+# pg 258-259
+f(x_, y_) := Sin(x + y)
+T Thread(f(Range(3), a)) == [Sin(1 + a), Sin(2 + a), Sin(3 + a)]
+T Map(z -> f(z, a), Range(3)) == [Sin(1 + a), Sin(2 + a), Sin(3 + a)]
+ClearAll(f, addFive, testlist)
+# pg 260-262, encoding with rules made by Thread
+alphabet = Characters("abcdefghijklmnopqrstuvwxyz")
+shifted = RotateRight(alphabet, 10)
+T Take(shifted, 3) == ["q", "r", "s"]
+coderules = Thread(Rule(alphabet, shifted))
+T Take(coderules, 2) == ["a" => "q", "b" => "r"]
+message = "never say never"
+T (Characters(message) ./ coderules) == ["d", "u", "l", "u", "h", " ", "i", "q", "o", " ", "d", "u", "l", "u", "h"]
+encode(mes_String, rules_List) := Apply(StringJoin, Characters(mes) ./ rules)
+coded = encode(message, coderules)
+T coded == "duluh iqo duluh"
+T Reverse("a" => "q") == ("q" => "a")
+revrules = Map(Reverse, coderules)
+T encode(coded, revrules) == message
+ClearAll(alphabet, shifted, coderules, encode, revrules, message, coded)
+# pg 262-263, unsorted union with Thread
+testlist = [2, 3, 7, 7, 9, 10, 10, 1, 1, 5, 8, 10, 5, 8, 6, 3, 5, 4, 4, 3]
+T Take(Thread(Rule(testlist, Range(Length(testlist)))), 3) == [2 => 1, 3 => 2, 7 => 3]
+T Take(Thread(Rule(testlist, Map(List, Range(Length(testlist))))), 3) == Take(MapIndexed(Rule, testlist), 3)
+unsortedUnionNew(x_List) := Part(x, Sort(Union(x) ./ Dispatch(Thread(Rule(x, Range(Length(x)))))))
+T unsortedUnionNew(testlist) == [2, 3, 7, 9, 10, 1, 5, 8, 6, 4]
+ClearAll(testlist, unsortedUnionNew)
+# pg 264, MapThread
+T MapThread(f, [Range(3), Range(11, 13)]) == [f(1, 11), f(2, 12), f(3, 13)]
+T MapThread(Times, [Range(10), Range(11, 20)]) == [11, 24, 39, 56, 75, 96, 119, 144, 171, 200]
+T Range(10) * Range(11, 20) == MapThread(Times, [Range(10), Range(11, 20)])
+# pg 265, Thread evaluates its argument first
+T Thread(Times(Range(3), Range(11, 13))) == [11, 24, 39]
+# pg 265-267, checking lists for equality
+ClearAll(a, b, c, d, e, f, g)
+T MapThread(Equal, [[1, 2, 3, 4, 5], [1, 2, 3, 4, 5], [1, 2, 3, 4, 5]]) == [True, True, True, True, True]
+T MapThread(Equal, [[1, 2, 10, 4, 5], [1, 2, 3, 4, 5], [1, 2, 3, 4, 5]]) == [True, True, False, True, True]
+T Apply(And, MapThread(Equal, [[1, 2, 10, 4, 5], [1, 2, 3, 4, 5], [1, 2, 3, 4, 5]])) == False
+listsEqualQ(Condition(lists__List, Apply(Equal, Map(Length, [lists])))) := Apply(And, MapThread(Equal, [lists]))
+listsEqualQ(lists__List) := False
+T listsEqualQ([1, 2, 3], [1, 2, 3])
+T listsEqualQ([1, 2, 3], [1, 2, 4]) == False
+T listsEqualQ([1, 2, 3], [1, 2]) == False
+T Head(listsEqualQ([1, 2, 3], a, [1, 2, 3])) == listsEqualQ
+answer = listsEqualQ([1, 2, 3], a, [1, 2, 3])
+a = [1, 2, 3]
+T answer
+ClearAll(a, answer)
+T Equal(Range(10), Range(10), Range(10))
+T Apply(And, Map(z -> Apply(Equal, z), Transpose([Range(10), Range(10), Range(10)])))
+# pg 267-268
+listsEqualQNew(Condition(lists__List, Apply(Equal, Map(Length, [lists])))) :=
+    SameQ(Apply(Plus, Flatten(Abs(Map(z -> Apply(Subtract, [lists][z]), Partition(Range(Length([lists])), 2, 1))))), 0)
+listsEqualQNew(lists__List) := False
+T listsEqualQNew([1, 2, 3], [1, 2, 3], [1, 2, 3])
+T listsEqualQNew([1, 2, 3], [1, 2, 4], [1, 2, 3]) == False
+ClearAll(listsEqualQ, listsEqualQNew)
+# pg 269-271, replacing the main diagonal
+matrix = [[10, 3, 6, 9, 4], [4, 8, 2, 2, 6], [5, 9, 5, 5, 2], [4, 3, 6, 9, 3], [5, 7, 2, 3, 7]]
+replist = [a, b, c, d, e]
+T ReplacePart([1, 2, 3, 4, 5], a, 3) == [1, 2, a, 4, 5]
+result = MapThread(ReplacePart, [matrix, replist, Range(5)])
+T result == [[a, 3, 6, 9, 4], [4, b, 2, 2, 6], [5, 9, c, 5, 2], [4, 3, 6, d, 3], [5, 7, 2, 3, e]]
+T MapIndexed((u, p) -> If(Apply(Equal, p), replist[p[1]], u), matrix, [2]) == result
+replaceDiagonal(matrix_`MatrixQ`, replist_List) := Condition(MapThread(ReplacePart, [matrix, replist, Range(Length(replist))]),
+     Equal(Length(replist), Apply(Sequence, Dimensions(matrix))))
+T replaceDiagonal(matrix, Range(5)^3) == [[1, 3, 6, 9, 4], [4, 8, 2, 2, 6], [5, 9, 27, 5, 2], [4, 3, 6, 64, 3], [5, 7, 2, 3, 125]]
+T replaceDiagonal([[1, 2], [3, 4]], [0, 0]) == [[0, 2], [3, 0]]
+T Head(replaceDiagonal([[1, 2], [3, 4]], [0, 0, 1])) == replaceDiagonal
+T Head(replaceDiagonal([[1, 2, 5], [3, 4, 6]], [0, 0])) == replaceDiagonal
+ClearAll(replaceDiagonal, matrix, replist, result)
+# pg 271-272, appending to sublists
+testlist = [[10, 7], [9, 7, 2], [3, 9, 8, 2, 3], [4, 6, 6, 4]]
+addlist = [4, 10, 6, 6]
+result = MapThread(Append, [testlist, addlist])
+T result == [[10, 7, 4], [9, 7, 2, 10], [3, 9, 8, 2, 3, 6], [4, 6, 6, 4, 6]]
+appendSublists(x_List, newelems_List) := Condition(MapThread(Append, [x, newelems]), Length(x) == Length(newelems))
+T appendSublists(testlist, addlist) == result
+# pg 272, dropping from sublists
+T Map(Length, result) == [3, 4, 6, 5]
+dellist = [3, 2, 2, 2]
+T MapThread(Drop, [result, dellist]) == [[], [2, 10], [8, 2, 3, 6], [6, 4, 6]]
+dropFromSublists([sublists__List], dellengths_List) := Condition(MapThread((u, v) -> If(Length(u) < v, [], Drop(u, v)),
+    [[sublists], dellengths]), Length([sublists]) == Length(dellengths))
+T dropFromSublists(result, [3, 2, 9, 2]) == [[], [2, 10], [], [6, 4, 6]]
+# pg 273-274, stricter error checking: the condition is after the rhs
+dropFromSublistsStrict([sublists__List], dellengths_List) := Condition(MapThread(Drop, [[sublists], dellengths]),
+    And(Length([sublists]) == Length(dellengths), Apply(Sequence, Map(NonNegative, Map(Length, [sublists]) - dellengths))))
+dropFromSublistsStrict([sublists__List], dellengths_List) := Condition("Some of the element numbers to delete larger than the corresponding sublist length",
+     Length([sublists]) == Length(dellengths))
+dropFromSublistsStrict([sublists__List], dellengths_List) := "The nested list and delete lengths list should be of the same length"
+T dropFromSublistsStrict([[1, 2, 3], [4, 5, 6], [7, 8, 9]], [1, 2, 3]) == [[2, 3], [6], []]
+T StringTake(dropFromSublistsStrict([[1, 2, 3], [4, 5, 6], [7, 8, 9]], [1, 2, 4]), 4) == "Some"
+T StringTake(dropFromSublistsStrict([[1, 2, 3], [4, 5, 6], [7, 8, 9]], [1, 2, 3, 4]), 4) == "The "
+ClearAll(testlist, addlist, result, appendSublists, dellist, dropFromSublists, dropFromSublistsStrict)
+# pg 274-275, rotating sublists
+testlist = [[8, 4], [3, 8], [6, 8, 7, 4], [9, 9, 2], [9, 8, 9, 3, 1, 3]]
+rotatelist = [6, 4, 4, 2, 5]
+T MapThread(RotateRight, [testlist, rotatelist]) == [[8, 4], [3, 8], [6, 8, 7, 4], [9, 2, 9], [8, 9, 3, 1, 3, 9]]
+rotateSublists([sublists__List], [rotatenums__Integer]) := Condition(MapThread(RotateRight, [[sublists], [rotatenums]]),
+    Length([sublists]) == Length([rotatenums]))
+T rotateSublists(testlist, rotatelist) == MapThread(RotateRight, [testlist, rotatelist])
+ClearAll(testlist, rotatelist, rotateSublists)
+# pg 275-276, imitating Transpose
+T MapThread(List, [Range(3), Range(11, 13)]) == [[1, 11], [2, 12], [3, 13]]
+myTranspose(x_List) := MapThread(List, x)
+perftest = Table(i + j, [i, 20], [j, 30])
+T myTranspose(perftest) == Transpose(perftest)
+ClearAll(myTranspose, perftest)
+# pg 277-278, Inner
+T Inner(f, [a, b, c], [d, e, f], g) == g(f(a, d), f(b, e), f(c, f))
+T Inner(Times, [a, b, c], [d, e, f], Plus) == a * d + b * e + c * f
+T Apply(g, MapThread(f, [[a, b, c], [d, e, f]])) == g(f(a, d), f(b, e), f(c, f))
+T Apply(g, Apply(f, Transpose([[a, b, c], [d, e, f]]), 1)) == g(f(a, d), f(b, e), f(c, f))
+T Inner(Rule, Range(3), Range(11, 13), List) == [1 => 11, 2 => 12, 3 => 13]
+createRules(lhs_List, rhs_List) := Condition(Inner(Rule, lhs, rhs, List), Length(lhs) == Length(rhs))
+T createRules(Range(100), Range(101, 200)) == MapThread(Rule, [Range(100), Range(101, 200)])
+ClearAll(createRules)
+# pg 278-279, comparing two lists
+T Inner(Equal, [1, 2, 3, 4, 5, 6], [1, 2, 1, 4, 2, 6], Function(Position([SlotSequence(1)], False))) == [[3], [5]]
+compareLists(list1_List, list2_List) := Condition(Inner(SameQ, list1, list2, Function(Position([SlotSequence(1)], False))),
+    Length(list1) == Length(list2))
+T compareLists([1, 2, 3, 4, 5, 6], [1, 2, 1, 4, 2, 6]) == [[3], [5]]
+compareListsAlt(list1_List, list2_List) := Condition(Position(Abs(list1 - list2), _`Positive`), Length(list1) == Length(list2))
+T compareListsAlt([1, 2, 3, 4, 5, 6], [1, 2, 1, 4, 2, 6]) == [[3], [5]]
+ClearAll(compareLists, compareListsAlt)
+# pg 279-280, reconstructing a number from its factors
+num = 3628800
+factored = FactorInteger(num)
+T factored == [[2, 8], [3, 4], [5, 2], [7, 1]]
+T Inner(Power, Apply(Sequence, Transpose(factored)), Times) == num
+multiplyFactored(fact_List) := Inner(Power, Apply(Sequence, Transpose(fact)), Times)
+T multiplyFactored(FactorInteger(100)) == 100
+multiplyFactoredAlt(fact_List) := Apply(Times, Apply(Power, fact, 1))
+T multiplyFactoredAlt(factored) == num
+testfact = FactorInteger(Factorial(50))
+T Take(testfact, 3) == [[2, 47], [3, 22], [5, 12]]
+T multiplyFactored(testfact) == Factorial(50)
+T multiplyFactoredAlt(testfact) == Factorial(50)
+ClearAll(num, factored, testfact, multiplyFactored, multiplyFactoredAlt)
+# pg 280-282, Outer
+T Outer(List, [a, b], [c, d]) == [[[a, c], [a, d]], [[b, c], [b, d]]]
+T Outer(List, [a, b], [c, d], [e, f]) == [[[[a, c, e], [a, c, f]], [[a, d, e], [a, d, f]]], [[[b, c, e], [b, c, f]], [[b, d, e], [b, d, f]]]]
+T Outer(f, [a, b], [c, d, e]) == [[f(a, c), f(a, d), f(a, e)], [f(b, c), f(b, d), f(b, e)]]
+T Outer(f, [1, 2, 3], [4, 5]) == [[f(1, 4), f(1, 5)], [f(2, 4), f(2, 5)], [f(3, 4), f(3, 5)]]
+T Flatten(Outer((u, v) -> u * 10 + v, Range(0, 9), Range(0, 9))) == Range(0, 99)
+binary = Flatten(Outer(List, Apply(Sequence, Table([0, 1], [5]))), 4)
+T Length(binary) == 32
+T Take(binary, 3) == [[0, 0, 0, 0, 0], [0, 0, 0, 0, 1], [0, 0, 0, 1, 0]]
+T binary[-1] == [1, 1, 1, 1, 1]
+functions = [Sin, Cos, Tan, Cot]
+args = [0, Pi/6, Pi/4, Pi/2]
+values = Outer((u, v) -> v(u), args, functions)
+# 1/Sqrt(3) is 3^(-1/2), Tan(Pi/6) is (1/3)*3^(1/2): Symata does not rationalize the first.
+T values == [[0, 1, 0, ComplexInfinity], [1/2, Sqrt(3)/2, Sqrt(3)/3, Sqrt(3)], [Sqrt(2)/2, Sqrt(2)/2, 1, 1], [1, 0, ComplexInfinity, 0]]
+info = Transpose(Prepend(Transpose(Prepend(values, functions)), Join(["\\"], args)))
+T info[1] == ["\\", Sin, Cos, Tan, Cot]
+T info[All, 1] == ["\\", 0, Pi/6, Pi/4, Pi/2]
+ClearAll(binary, functions, args, values, info, a, b, c, d, e, f, g)
