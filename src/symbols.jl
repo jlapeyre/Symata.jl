@@ -37,6 +37,49 @@ function warncheckprotect(s::SJSym)
 end
 warncheckprotect(mx::Mxpr) = warncheckprotect(mhead(mx))
 
+### Options, SetOptions, OptionQ
+
+@mkapprule Options :nargs => 1 """
+    Options(f)
+
+the list of default options of `f`, set with `Options(f) = [opt1 => val1, ...]` and changed
+with `SetOptions`. `[]` if none were set.
+"""
+@doap Options(f::SJSym) = MList()
+
+@mkapprule SetOptions """
+    SetOptions(f, opt => val, ...)
+
+change the default values of options of `f` that are in `Options(f)`, and return the new list.
+Gives a warning and is left unevaluated if `opt` is not a known option of `f`.
+"""
+@doap function SetOptions(f::SJSym, rules...)
+    cur = doeval(mxpr(:Options, f))
+    opts = is_Mxpr(cur, :List) ? copy(margs(cur)) : newargs()
+    for r in flattenoptions(rules)
+        isrule(r) || (@symwarn("SetOptions: $(wrapout(r)) is not a rule"); return mx)
+        i = findfirst(o -> isrule(o) && sameq(o[1], r[1]), opts)
+        if i === nothing
+            @symwarn("SetOptions: $(wrapout(r[1])) is not a known option for $f")
+            return mx
+        end
+        opts[i] = r
+    end
+    newopts = MListA(opts)
+    doeval(mxpr(:Set, mxpr(:Options, f), newopts))
+    newopts
+end
+
+isrule(x) = (is_Mxpr(x, :Rule) || is_Mxpr(x, :RuleDelayed)) && length(x) == 2
+flattenoptions(rules) = foldl((acc, r) -> is_Mxpr(r, :List) ? append!(acc, flattenoptions(margs(r))) : push!(acc, r), rules; init = Any[])
+
+@mkapprule OptionQ :nargs => 1 """
+    OptionQ(e)
+
+`True` if `e` is a rule (`=>` or `:>`) or a possibly nested list of rules.
+"""
+@doap OptionQ(e) = all(isrule, flattenoptions((e,)))
+
 ### Attributes
 
 @mkapprule Attributes :nargs => 1  """
@@ -544,7 +587,8 @@ end
         doeval(mxpr(:SetAttributes, s, rhs))
         return rhs
     end
-    warncheckprotect(lhs) || return rhs
+    # Options(f) = rules sets the default options of f, though Options is protected
+    (mhead(lhs) === :Options && length(lhs) == 1 && isa(lhs[1], SJSym)) || warncheckprotect(lhs) || return rhs
     unsetfixed(rhs)
     # Next line. We don't want to evaluate lhs, it might have a value
     # Say g(4) == 3
@@ -655,7 +699,7 @@ end
 @sjdoc ClearAll """
     ClearAll(x,y,z,...)
 
-remove all values and `DownValues` associated with `x,y,z`.
+remove all values, `DownValues`, attributes and options (`Options(x)`) associated with `x,y,z`.
 
 The symbols are removed from the symbol table and will not appear in the list returned
 by `UserSyms()`.
@@ -670,6 +714,7 @@ by `UserSyms()`.
         b = Symbol(a)
         checkprotect(b)
         delete_sym(b)
+        unset_downvalue(:Options, mxpr(:HoldPattern, mxpr(:Options, b)))   # Options(b) = ...
         remove_completion_symbols(b)
     end
 end

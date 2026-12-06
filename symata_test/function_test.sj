@@ -56,3 +56,18 @@ T Array(Function(1), 3) == [1, 1, 1]
 # A variable of an outer Function in the head of an inner application
 T Function([x, y], Function(t, g(t, y))(x))(1, 5) == g(1, 5)
 ClearAll(a, f, g, t, x, y)
+
+# Options
+ClearAll(f, a, b)
+T Options(f) == []
+Options(f) = [a => 1, b => 2]
+T SetOptions(f, b => 3) == [a => 1, b => 3]
+T Options(f) == [a => 1, b => 3]
+T Head(SetOptions(f, c => 3)) == SetOptions
+T Options(f) == [a => 1, b => 3]
+T OptionQ(a => 1)
+T OptionQ([a => 1, [b :> 2]])
+T OptionQ([])
+T ! OptionQ(5)
+T ! OptionQ([a => 1, 5])
+ClearAll(f, a, b)
