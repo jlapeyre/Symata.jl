@@ -48,7 +48,13 @@ an `Mxpr`. This is currently `Any`.
 """
 const MxprArgType = Any
 const MxprArgT  = Any
-const FreeSyms = Dict{Symbol,Bool}
+# The free symbols of an `Mxpr`. Sets are small, so a vector searched with `===` is faster than
+# a `Dict`. Unordered, no duplicates.
+const FreeSyms = Vector{Symbol}
+
+# The empty set, shared by all new expressions so they need not allocate one. Never mutate it:
+# add symbols only through `ownsyms!` or to a set made with `FreeSyms()`.
+const NOSYMS = FreeSyms()
 
 """
     SymString
@@ -341,27 +347,6 @@ const UPVALUEDEFDICT = Dict{Any,Any}()
 get_upvalue_def(lhs) = get(UPVALUEDEFDICT, lhs, NullMxpr)
 set_upvalue_def(lhs,rhs) = (UPVALUEDEFDICT[lhs] = rhs)
 delete_upvalue_def(lhs) =  haskey(UPVALUEDEFDICT,lhs) ? delete!(UPVALUEDEFDICT,lhs) : nothing
-
-# Creating an Array of these Dicts and using them is slower than
-# Just creating them one at a time. So this is disabled.
-# type Freesymsind
-#     ind::Int
-# end
-# const Freesymspoolsize = 10^6
-# const Freesymspool = Array{FreeSyms}(Freesymspoolsize)
-# const freesymsind = Freesymsind(Freesymspoolsize)
-# function disable_newsymsdict()
-#     if freesymsind.ind < Freesymspoolsize - 1
-#         freesymsind.ind += 1
-#         return Freesymspool[freesymsind.ind]
-#     else
-#         for i in 1:Freesymspoolsize
-#             Freesymspool[i] = Dict{Symbol,Bool}()
-#         end
-#         freesymsind.ind = 1
-#         return Freesymspool[freesymsind.ind]
-#     end
-# end
 
 ## FWIF, there is no `const` data below this line.
 
@@ -824,7 +809,8 @@ function tomxprargs(args::Array)
      nargs = MxprArgType[args...]
 end
 
-@inline newsymsdict() = FreeSyms() # Dict{Symbol,Bool}()  # create dict for field syms of Mxpr
+# The free-symbol set for a new `Mxpr`: the shared empty set.
+@inline newsymsdict() = NOSYMS
 
 """
     mhead(mx::Mxpr)
@@ -1099,25 +1085,36 @@ is_sym_mergeable(s) = false
 
 # Copy list of free (bound to self) symbols in a to free symbols in mx.
 function mergesyms(mx::Mxpr, a::Mxpr)
-    mxs = mx.syms
-    for sym in keys(a.syms) # mxs is a Dict
-        mxs[sym] = true
-    end
     h = mhead(a)
-    if is_sym_mergeable(h)
-        mxs[h] = true
-    end
+    (isempty(a.syms) && !is_sym_mergeable(h)) && return nothing
+    mergesyms(ownsyms!(mx), a)
 end
 
 # Copy list of free (bound to self) symbols in a to a collection (Dict) of free symbols
 function mergesyms(mxs::FreeSyms, a::Mxpr)
-    for sym in keys(a.syms)
-        mxs[sym] = true
+    for sym in a.syms
+        addsym!(mxs, sym)
     end
     h = mhead(a)
     if is_sym_mergeable(h)
-        mxs[h] = true
+        addsym!(mxs, h)
     end
+    nothing
+end
+
+# Add `s` to the set `v` unless it is already there. `v` must not be `NOSYMS`.
+@inline function addsym!(v::FreeSyms, s::Symbol)
+    for x in v
+        x === s && return nothing
+    end
+    push!(v, s)
+    nothing
+end
+
+# The free-symbol set of `mx`, after replacing the shared empty set with a new one.
+@inline function ownsyms!(mx::Mxpr)
+    mx.syms === NOSYMS && (mx.syms = FreeSyms())
+    mx.syms
 end
 
 """
@@ -1125,14 +1122,14 @@ end
 
 adds `a` to list of free symbols `syms`
 """
-@inline mergesyms(syms::FreeSyms, a::SJSym) =  syms[a] = true
+@inline mergesyms(syms::FreeSyms, a::SJSym) = addsym!(syms, a)
 
 """
     mergesyms(mx::Mxpr, a::SJSym)
 
 adds `a` to list of free symbols in `mx`.
 """
-@inline mergesyms(mx::Mxpr, a::SJSym) = (mx.syms)[a] = true
+@inline mergesyms(mx::Mxpr, a::SJSym) = addsym!(ownsyms!(mx), a)
 
 """
     mergesyms(x,y)
@@ -1173,7 +1170,7 @@ returns `nothing` if `x` is not a `Mxpr`.
 
 removes all symbols from the list of free symbols in `mx`.
 """
-clearsyms(mx::Mxpr) =  empty!(mx.syms)
+clearsyms(mx::Mxpr) = (mx.syms = NOSYMS; nothing)
 
 ## TODO: we have no unit tests (or close to unit tests) for checkdirtysyms and related functions
 """
@@ -1184,10 +1181,7 @@ returns `true` if any free symbol in `mx` has a more recent timestamp than `mx`,
 function checkdirtysyms(@nospecialize(mx::Mxpr))
     isempty(mx.syms) && return true   # assume re-eval is necessary if there are no syms
     mxage = mx.age
-#    @show mxage
-    for sym in keys(mx.syms) # is there a better data structure for this ?
-        # @show sym
-        # @show symage(sym)
+    for sym in mx.syms
         symage(sym) > mxage && return true
     end
     return false  # no symbols in mx have been set since mx age was updated
@@ -1203,11 +1197,11 @@ returns `false` if `x` is not a `Mxpr`.
 # If mx has an empty list of free symbols, put :nothing in the list.
 # Prevents calling mergeargs if the list is empty. Eg when args to mx are numbers.
 function add_nothing_if_no_syms(mx::Mxpr)
-    if isempty(mx.syms) mx.syms[:nothing] = true end
+    if isempty(mx.syms) mx.syms = FreeSyms([:nothing]) end
 end
 checkemptysyms(x) = nothing
 
-listsyms(mx::Mxpr) = sort!(collect(keys(mx.syms)))
+listsyms(mx::Mxpr) = sort(mx.syms)
 listsyms(x) = nothing
 
 ## Check, set, and unset fixed point status and canonicalized status of Mxpr
