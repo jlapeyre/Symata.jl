@@ -56,10 +56,10 @@ end
   `sjimportall(:System, :Main)` copies `System`'s entries into `Main`, sharing the `SSJSym`
   objects. Lookups go through `CurrentContext`. Qualified symbols (`Qsym`) are an unfinished
   experiment.
-- Downvalues and upvalues are vectors of `RuleDelayed(HoldPattern(lhs), rhs)`. Downvalues are
-  kept sorted by `isless_patterns` (sortpattern.jl), which ranks each lhs: no patterns, then a
-  constrained first pattern (`x_Integer`), then a plain one. Rules of equal rank stay in
-  definition order. This is crude.
+- Downvalues and upvalues are vectors of `RuleDelayed(HoldPattern(lhs), rhs)`. Downvalues whose
+  lhs has no pattern constructs (`f(1) = 2`) are kept apart (`ldownvalues`, with a hash index
+  `ldvindex`) and tried first. The other downvalues are kept ordered by `rule_rank` (match.jl);
+  see section 6. Upvalues are tried in definition order.
 
 ### Global state (mxpr.jl, kernelstate.jl)
 
@@ -113,7 +113,8 @@ strings and other atoms are returned as is, except that `Complex` with zero imag
    4. **Builtin rule**: `apprules(res)` (section 4). If the result is not an `Mxpr`, return it.
    5. **User upvalues**: for each free symbol of `res` (sorted), if it has upvalues, try them;
       stop after the first symbol that has any.
-   6. **User downvalues**: try the head's downvalues in order; the first match wins.
+   6. **User downvalues**: look up a downvalue with a literal lhs, then try the others in order;
+      the first match wins.
    7. Merge argument free-symbol sets into `res.syms` if it is still empty.
 
 The result goes back to `infseval`, which decides whether to call `meval` again.
@@ -179,60 +180,81 @@ assigned (its `age` becomes newer than the expression's).
   dirty, never fixed) and compare the test suite's time and results.
 - `canon` is checked in `meval_apply_all_rules`, but a newly built `Mxpr` always has it false.
 
-## 6. Rules and pattern matching (pattern.jl, sortpattern.jl)
+## 6. Rules and pattern matching (match.jl, pattern.jl)
 
 ### Definitions
 
 - `f(x_) := rhs` (`setdelayed`) stores `RuleDelayed(HoldPattern(f(x_)), rhs)` in `f`'s
-  downvalues, replacing a rule whose lhs is `==` (numbers compared with `===`, so `f(1)` and
-  `f(1.0)` differ), then re-sorts all of them. Defining a one-rule function takes 125 µs.
+  downvalues, replacing a rule whose lhs is equal (`downvalue_lhs_equal`; numbers compared with
+  `===`, so `f(1)` and `f(1.0)` differ).
+  - If the lhs has no pattern constructs, the rule goes in `ldownvalues`, indexed by
+    `LitKey(lhs)` in `ldvindex`. `LitKey` hashes the expression and compares with `litequal`
+    (integers of any type compare with `==`, floats with `==`, other numbers with `===`).
+  - Otherwise it is inserted into `downvalues` after the rules whose `rule_rank` is less or
+    equal. No other rule is recompiled or moved.
 - `f(args) = rhs` (`do_Set` for an `Mxpr` lhs) evaluates the head and arguments of the lhs, then
   stores a rule the same way.
 - `x = v` and `x := v` both store into the symbol's value; `:=` stores it unevaluated, and the
   fixed-point loop evaluates it on each use. There are no OwnValue rules with patterns.
 - `g(f(x_)) ^= rhs` (`UpSet`) stores the rule in the upvalues of each head among the lhs's
-  arguments.
+  arguments. Upvalues are neither indexed nor sorted.
+
+`rule_rank(lhs)` is a pair: the generality of the most general element of the lhs, and the sum of
+the generality of all elements. Generality: literal -1, blank with a head (or a test or
+condition) 1, blank 2, sequence pattern 3 or 4. So `f(1, x_)` comes before `f(x_, y_)`, and
+`f(g(x_))` before `f(x_)`. `f(_)` and `f(x_)` tie and keep definition order. This is simpler than
+Mma's ordering.
 
 ### Applying a rule
 
 `trysymbolrule` -> `match_and_replace`:
 
-1. The lhs was compiled when the rule was stored: `patterntoBlank` converts `Blank` to `BlankT`
-   and resolves blank heads (`_Integer` -> `Int`). Symbols keep these compiled rules in
-   `cdownvalues`/`cupvalues`. `ReplaceAll` and friends compile their rules on each call.
-2. `match_and_capt` walks pattern and expression together (`ematch` dispatches on the pattern
-   node type) and fills a `Dict` of captures.
-3. A `Condition` on the rhs: deep-copy the condition, substitute captures, evaluate.
-4. Deep-copy the rhs and substitute captures (`patsubst!`).
+1. The lhs was compiled (`compile_pattern`) when the rule was stored. Symbols keep compiled rules
+   in `cdownvalues`/`cldownvalues`/`cupvalues`. `ReplaceAll` and friends compile their rules once
+   per call.
+2. Match (below). A `Condition` on the rhs is the last step of the match, so if it does not
+   evaluate to `True` the matcher backtracks and tries other matches.
+3. `substcopy` builds the result from the rhs, replacing pattern names with captures. It builds
+   new expressions, so the result is evaluated. Substitution is hygienic: a name bound by a
+   `Function`, `Module` or `With` in the rhs is not replaced there.
 
 ### The matcher
 
-Supported: `Blank` with head, `BlankSequence`, `BlankNullSequence`, `Pattern`, `PatternTest`,
-`Condition`, `Alternatives`, `Except`, `Optional`, `Repeated`, `RepeatedNull`, `HoldPattern`.
+`compile_pattern` turns a pattern expression into a tree of `PNode`s: `PLit` (an atom or a
+subexpression with no pattern constructs), `PBlank`, `PSeq` (`__`, `___`), `PNamed`, `PTest`,
+`PCond`, `PAlt`, `PExcept`, `POptional`, `PRepeated`, `PExpr`. Each pattern name gets a slot;
+captures are a `Vector{Any}` indexed by slot (`MState`). Blank heads are resolved
+(`_Integer` -> `Integer`). `HoldPattern` is removed.
 
-**State.** It is greedy and never backtracks, and it ignores `Flat` and `Orderless`. Verified
-wrong results:
+Matching is depth first. Each `pmatch` method takes a continuation `k` (match the rest; return
+`true` on success). A binding is undone if `k()` fails. Arguments of an `Mxpr` are matched by
+`matchseq`, which tries each length for a sequence pattern (shortest first for blanks, longest
+first for `Repeated` and `Optional`). The lengths are bounded by the minimum and maximum lengths
+of the following patterns and by the run of arguments with the required head.
 
-| Input | Result | Correct |
-|---|---|---|
-| `MatchQ(f(1,2,4), f(x__, 3))` | `True` | `False` |
-| `MatchQ(f(1), f(x_, y___))` | `False` | `True` |
-| `ReplaceAll(f(1,2,3), f(x__,y_) => [[x],y])` | `[[1,2,3], y]` | `[[1,2],3]` |
-| `MatchQ(a*b, b*x_)` | `False` | `True` |
-| `ReplaceAll(a+b+c, x_ + y_ => [x,y])` | unchanged | `[a, b+c]` |
+- `Orderless` head: `match_orderless` matches literal patterns first, then other single
+  patterns, then sequence patterns, each against any unused argument (sequences against subsets).
+- `Flat` head: a single (non-literal) pattern also matches a run of two or more arguments,
+  wrapped in the head. A run of one matches the argument itself, as if the head had `OneIdentity`.
+- `PatternTest` on a sequence tests each element. `Except` tests its pattern with captures
+  undone afterwards. When one `Alternatives` branch matches, names that occur only in the other
+  branches are bound to `Sequence()`.
+- Attributes are read from the expression's head at match time, so they apply to patterns like
+  `f_(x__)` too.
 
-Other limits:
-- `Optional`, `Repeated` and the plain case are three separate code paths; they do not combine.
-- `PatternTest` is not applied to each element of a sequence.
-- Substitution is by symbol name and not hygienic: a pattern variable that also appears bound
-  inside the rhs (in a `Function` or `Module`) is replaced there too.
-- Rules are tried by a linear scan; there is no indexing by head or first argument.
-- `pattern2.jl` is an abandoned start on a new matcher (not included in the build).
+Common cases avoid closures: literal arguments, `_h`, `x_h` and `_h`test``. A pattern with no
+names shares one empty state.
 
-The cases above are recorded with `@test_broken` in `test/pattern_broken_test.jl`.
+**Limits.**
+- The search for `Orderless` and `Flat` heads is exponential in the worst case. It is pruned
+  only by argument counts and by trying literals first.
+- A literal in a pattern compares integers with `==` (`f(1, x_)` matches `f(1.0, 2)`), but a
+  downvalue with a literal lhs does not (`f(1) = a` does not apply to `f(1.0)`).
+- `Flat` without `OneIdentity` is treated as if it had it.
+- `Table(x, [x, 3])` in a rhs is not protected from substitution (Mma does not protect it either).
 
-For a rule-based language this is the largest functional gap. Algebraic rules (`a*x_ + b*x_`)
-mostly fail because of the missing `Orderless`/`Flat` matching.
+Tests are in `symata_test/pattern_test.sj` (sections "Backtracking, Orderless and Flat" and
+hygiene) and `symata_test/up_downvalue_test.sj` (downvalue lookup and order).
 
 ## 7. Canonical ordering and arithmetic (sortorderless.jl, lexcmp.jl, arithmetic.jl)
 
@@ -294,18 +316,21 @@ Speedups on small benchmarks: 1.3x (`x+y+z`) to 5x (`h(25)` with 21 rules); `g(5
 
 ### B. New pattern matcher
 
-The highest-value core change. Requirements:
-- Backtracking over sequence patterns (`__`, `___`, `Repeated`, `Optional` in any combination).
-- `Orderless` and `Flat` matching (with `OneIdentity`), with the search pruned by heads and
-  literal arguments.
-- Patterns compiled once at definition time into a tree of typed nodes; captures in a vector
-  indexed by variable number rather than a `Dict`.
-- `Condition` and `PatternTest` evaluated during matching, so a failing test causes backtracking.
-- Hygienic substitution into the rhs.
-- Rules indexed by head (and possibly first argument), with specificity ordering done properly.
+Done (branch `new-matcher`). See section 6. All requirements are met except pruning the
+`Orderless` search by heads, and indexing pattern rules by first argument (rules with a literal
+lhs are indexed). The five `@test_broken` cases from stage A now pass and are ordinary tests.
 
-This can be built alongside the old matcher behind one entry point (`match_and_replace`), and
-switched over when the test suite passes.
+Timings (`scripts/bench_core.jl`, Julia 1.13, master -> new matcher):
+
+| Expression | Before | After |
+|---|---|---|
+| `g(50)` | 400 µs | 245 µs |
+| `h(25)` (21 rules) | 98 µs | 33 µs |
+| `ReplaceAll(lst, f(x_Integer) => x^2)`, 1000 elements | 2.5 ms | 1.3 ms |
+| `MatchQ(Range(200), [x__, 200])` | 30 µs | 17 µs |
+| `Count(lst, f(_Integer))` | 300 µs | 300 µs |
+| memoized `fib` up to 1500 | 4.2 s | 50 ms |
+| 3000 definitions `q(i) = i` | 5.7 s | 0.29 s |
 
 ### C. Evaluation loop
 
@@ -341,7 +366,7 @@ Depends on C (how the cache treats symbol changes).
 ### Order
 
 A first, as a cleanup release. Then B, since it fixes visible wrong answers and does not depend on
-the others. C and D touch the same code and are best planned together; C.1 (measurement) can come
+the others. A and B are done. C and D touch the same code and are best planned together; C.1 (measurement) can come
 any time and informs both. E last.
 
 ## File map
@@ -352,8 +377,8 @@ any time and informs both. E last.
 | `evaluation.jl` | `symataevaluate`, `doeval`, `infseval`, `meval`, argument evaluation, Listable, Sequence |
 | `apprules_core.jl` | `@mkapprule`, `@doap`, `do_GenHead`, currying |
 | `attributes.jl` | attribute storage, `isHoldAll` etc. |
-| `pattern.jl` | matcher, rule application, `ReplaceAll`, `ReplaceRepeated` |
-| `sortpattern.jl` | ordering of downvalues |
+| `match.jl` | pattern compiler and matcher, rule ranking |
+| `pattern.jl` | applying up/downvalues, `substcopy`, `Replace`, `ReplaceAll`, `ReplaceRepeated` |
 | `symbols.jl` | `Set`, `SetDelayed`, `UpSet`, `Clear`, attributes builtins |
 | `sortorderless.jl`, `lexcmp.jl` | canonical order, `Plus`/`Times`/`Power` evaluation |
 | `arithmetic.jl` | `mmul`, `mplus`, `mpow` |
@@ -361,4 +386,3 @@ any time and informs both. E last.
 | `module.jl`, `function.jl`, `flowcontrol.jl`, `table_dyn.jl` | scoping, control flow, iteration |
 | `AST_translation.jl`, `AST_translation_tables.jl` | `Expr` -> `Mxpr` |
 | `kernelstate.jl` | counters, flags, options, history |
-| `pattern2.jl` | abandoned start on a new matcher (not loaded) |
