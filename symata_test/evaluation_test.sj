@@ -81,6 +81,8 @@ T HoldComplete(f(1 + 2)) ./ ( f(x_) :> g(x) ) == HoldComplete(g(1 + 2))
 
 T Length(Unevaluated(1+2+3)) == 3
 T ToString(Hold(Evaluate(Unevaluated(1+2)))) == "Hold(Unevaluated(1 + 2))"
+T ToString(Hold(Plus(x))) == "Hold(Plus(x))"
+T ToString(Hold(Times(x), Plus())) == "Hold(Times(x),Plus())"
 ClearAll(f)
 T f(Unevaluated(1+2)) == f(3)
 SetAttributes(f,HoldAll)
