@@ -297,16 +297,13 @@ set_sysattributes(:Count)
 @mkapprule Count nargs => 1:3
 
 @doap function Count(expr,pat)
-    args = margs(expr)
-    jp = patterntoBlank(pat)
-    m = Match()  # allocating Match here is not faster than allocating capt here.
-    count( x -> match_no_capture(x,jp,m), args)
+    jp = compile_pattern(pat)
+    count(x -> cmatch(x, jp), margs(expr))
 end
 
 @doap function Count(arr::AbstractArray, pat)
-    jp = patterntoBlank(pat)
-    m = Match()  # allocating Match here is not faster than allocating capt here.
-    count(x -> match_no_capture(x, jp, m), arr)
+    jp = compile_pattern(pat)
+    count(x -> cmatch(x, jp), arr)
 end
 
 ## julia count is much faster than an explicit loop
@@ -337,18 +334,16 @@ For example, `getints = Cases(_Integer)`.
 @mkapprule Cases nargs => 1:4
 
 @doap function Cases(expr,pat)
-    jp = patterntoBlank(pat)
-    m = Match()
-    MListA(filter(x -> match_no_capture(x,jp,m), margs(expr)))
+    jp = compile_pattern(pat)
+    MListA(filter(x -> cmatch(x, jp), margs(expr)))
 end
 
 @doap function Cases(expr,pat::RuleT)
-    jp = patterntoBlank(pat)
+    jp = compile_rule(pat)
     a = margs(expr)
     r = Array{eltype(a)}(undef, 0) ## same as newargs
-    capt = capturealloc()
     for ai in a
-        (gotmatch,res) = replace_ptob(ai,jp,capt)
+        (gotmatch,res) = replace_ptob(ai,jp)
         if gotmatch
             push!(r, res)
         end
@@ -367,23 +362,20 @@ end
 mutable struct CasesData
     new_args
     jp
-    capt
 end
 
 function _doCases(levelspec::LevelSpec, expr ,pat)
     new_args = newargs()
-    jp = patterntoBlank(pat)
-    capt = capturealloc()
-    data = CasesData(new_args,jp,capt)
     if isa(pat,RuleT)
+        data = CasesData(new_args,compile_rule(pat))
         action = LevelAction(data, function (data, expr)
-                             (gotmatch,res) = replace(expr,data.jp)
+                             (gotmatch,res) = replace_ptob(expr,data.jp)
                              gotmatch ? push!(data.new_args,res) : nothing
                              end)
     else
+        data = CasesData(new_args,compile_pattern(pat))
         action = LevelAction(data, function (data, expr)
-                             (gotmatch,capt) = match_and_capt(expr,data.jp,data.capt)
-                             gotmatch ? push!(data.new_args,sjcopy(expr)) : nothing
+                             cmatch(expr,data.jp) ? push!(data.new_args,sjcopy(expr)) : nothing
                              end)
     end
     traverse_levels!(action,levelspec,expr)
@@ -414,11 +406,9 @@ For example `noints = DeleteCases(_Integer)`.
 @doap function DeleteCases(expr,pat)
     args = margs(expr)
     new_args = newargs()
-    jp = patterntoBlank(pat)
-    capt = capturealloc()
+    jp = compile_pattern(pat)
     @inbounds for i in 1:length(args)
-        (gotmatch,capt) = match_and_capt(args[i],jp,capt)
-        gotmatch ? nothing : push!(new_args,sjcopy(args[i])) # The difference from Cases
+        cmatch(args[i],jp) ? nothing : push!(new_args,sjcopy(args[i])) # The difference from Cases
     end
     rmx = mxpra(mhead(expr),new_args)
     return rmx

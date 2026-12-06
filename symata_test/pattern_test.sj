@@ -667,6 +667,47 @@ T Head(g(1,[6,a,b])) == g
 
 ClearAll(f,g,a,b,c,d,x,y)
 
+#### Backtracking, Orderless and Flat
+
+ClearAll(a,b,c,d,e,f,g,h,x,y,z,k)
+
+# Sequence patterns backtrack
+T MatchQ(f(1,2,4), f(x__, 3)) == False
+T MatchQ(f(1), f(x_, y___))
+T ReplaceAll(f(1,2,3), f(x__,y_) => [[x],y]) == [[1,2],3]
+T ReplaceAll(f(a,b,c), f(x__,y__) => [[x],[y]]) == [[a],[b,c]]
+T ReplaceAll(f(a,b,c,d), f(x___,c,y___) => [[x],[y]]) == [[a,b],[d]]
+T MatchQ(f(a,b,a), f(x_,___,x_))
+T MatchQ(f(a,b,c), f(x_,___,x_)) == False
+T MatchQ(f(1,2,3,a), f(x__Integer, y_Symbol))
+
+# A PatternTest applies to each element of a sequence
+T MatchQ(f(1,2,3), f(x__`EvenQ`)) == False
+T MatchQ(f(2,4), f(x__`EvenQ`))
+
+# A failing Condition causes backtracking
+T ReplaceAll(f(1,2,3,4), Condition(f(x__, y__), Length([x]) == 3) => [[x],[y]]) == [[1,2,3],[4]]
+
+# Repeated and Optional combine with other sequence patterns
+T MatchQ(f(a,a,b,b), f(a..., x__))
+T ReplaceAll(f(a,a,b), f(x::Repeated(a), y___) => [[x],[y]]) == [[a,a],[b]]
+g(x_Integer, y::Repeated(_Symbol)) := [x,y]
+T g(3,a,b) == [3,a,b]
+ClearAll(g)
+
+# Orderless
+T MatchQ(a*b, b*x_)
+T ReplaceAll(a*b*c, b*x_ => x) == a*c
+T MatchQ(a + b + c, c + a + x_)
+T MatchQ(a + b, x_ + x_) == False
+T ReplaceAll(g(a,b) + g(b,c), g(x_,y_) + g(y_,z_) => [x,y,z]) == [a,b,c]
+
+# Flat: a single pattern matches a run of arguments, wrapped in the head
+T ReplaceAll(a+b+c, x_ + y_ => [x,y]) == [a, b+c]
+T ReplaceAll(a*b*c*d, a*x_ => [x]) == [b*c*d]
+
+ClearAll(a,b,c,d,e,f,g,h,x,y,z,k)
+
 #### FreeQ
 
 T ! FreeQ(a,a)

@@ -12,7 +12,6 @@ import Test: @test
 # Run tests for Julia-side interface
 include("juliainterface_test.jl")
 include("mxpr_test.jl")
-include("pattern_broken_test.jl")
 
 # Run Symata language tests
 function runtests()

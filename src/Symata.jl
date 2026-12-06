@@ -79,9 +79,8 @@ include("debug.jl") # must use include here, because @inc is defined in debug.jl
 @inc("system.jl")
 @inc("IO.jl")
 @inc("latex.jl")
+@inc("match.jl")
 @inc("pattern.jl")
-## experimental, eventually replace pattern with this.
-#@inc("pattern2.jl")
 @inc("parts.jl")
 @inc("lists.jl")
 @inc("stats.jl")
