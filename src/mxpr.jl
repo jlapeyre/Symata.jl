@@ -324,7 +324,6 @@ get_system_symbols() = sort!(collect(keys(system_symbols)))
 # can be written to a file.
 const DOWNVALUEDEFDICT = Dict{Any,Any}()
 
-#get_downvalue_def(lhs) = getkey(DOWNVALUEDEFDICT, lhs, NullMxpr)
 get_downvalue_def(lhs) = get(DOWNVALUEDEFDICT, lhs, NullMxpr)
 set_downvalue_def(lhs,rhs) = (DOWNVALUEDEFDICT[lhs] = rhs)
 delete_downvalue_def(lhs) =  haskey(DOWNVALUEDEFDICT,lhs) ? delete!(DOWNVALUEDEFDICT,lhs) : nothing
@@ -332,8 +331,7 @@ delete_downvalue_def(lhs) =  haskey(DOWNVALUEDEFDICT,lhs) ? delete!(DOWNVALUEDEF
 #### Up values
 
 const UPVALUEDEFDICT = Dict{Any,Any}()
-#get_upvalue_def(lhs) = getkey(UPVALUEDEFDICT[lhs], lhs, NullMxpr) # Wrong. below is correct
-get_upvalue_def(lhs) = getkey(UPVALUEDEFDICT, lhs, NullMxpr)
+get_upvalue_def(lhs) = get(UPVALUEDEFDICT, lhs, NullMxpr)
 set_upvalue_def(lhs,rhs) = (UPVALUEDEFDICT[lhs] = rhs)
 delete_upvalue_def(lhs) =  haskey(UPVALUEDEFDICT,lhs) ? delete!(UPVALUEDEFDICT,lhs) : nothing
 
