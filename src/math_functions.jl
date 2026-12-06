@@ -545,6 +545,65 @@ _intdig(args) = MList(reverse!(args)...) |> setfixed
 @doap IntegerDigits(n::Integer,b::Integer) = digits(n, base=convert(Int, b)) |> _intdig
 @doap IntegerDigits(n::Integer,b::Integer,p::Integer) = digits(n, base=convert(Int, b), convert(Int, p)) |> _intdig
 
+### FromDigits
+
+@sjdoc FromDigits """
+    FromDigits(list [, base])
+
+return the integer whose digits in `base` (default 10) are `list`, most significant first.
+
+    FromDigits(str [, base])
+
+return the integer whose digits are the characters of `str`.
+"""
+@mkapprule FromDigits :nargs => 1:2
+
+@doap FromDigits(lst::Mxpr{:List}) = fromdigits(mx, lst, 10)
+@doap FromDigits(lst::Mxpr{:List}, b::Integer) = fromdigits(mx, lst, b)
+@doap FromDigits(s::String) = _narrow(parse(BigInt, s))
+@doap FromDigits(s::String, b::Integer) = _narrow(parse(BigInt, s; base = Int(b)))
+
+function fromdigits(mx, lst, b)
+    acc = big(0)
+    for d in margs(lst)
+        d isa Integer || return mx
+        acc = acc * b + d
+    end
+    return _narrow(acc)
+end
+
+### RealDigits
+
+@sjdoc RealDigits """
+    RealDigits(x)
+
+return `[digits, n]`: the list of decimal digits of the real number `x` and the number of
+digits to the left of the decimal point. The sign is ignored. For a floating point
+number, the digits are those Julia prints for `x`.
+"""
+@mkapprule RealDigits :nargs => 1
+
+@doap RealDigits(n::Integer) = n == 0 ? MList(MList(0), 0) : MList(_intdig(digits(abs(n))), ndigits(abs(n)))
+
+@doap function RealDigits(x::AbstractFloat)
+    (iszero(x) || ! isfinite(x)) && return mx
+    s = string(abs(x))
+    if occursin('e', s)
+        mant, ex = split(s, 'e')
+        e = parse(Int, ex)
+    else
+        mant, e = s, 0
+    end
+    ip, fp = occursin('.', mant) ? split(mant, '.') : (mant, "")
+    ds = ip * fp
+    e += length(ip)
+    nz = findfirst(c -> c != '0', ds)
+    ds = ds[nz:end]
+    e -= nz - 1
+    ds = rstrip(ds, '0')
+    return MList(MList([Int(c - '0') for c in ds]...), e)
+end
+
 @mkapprule Log :nargs => 1:2
 
 # sjlog defined in wrappers.jl
