@@ -45,6 +45,16 @@ end
 
 @doap Apply(h,mxa::Mxpr) = mxpra(h,margs(mxa))
 
+# Apply(f, expr, levelspec): replace the heads of the parts at the given levels.
+@doap Apply(f, expr::Mxpr, inspec) = deepunsetfixed!(applylevels(f, expr, make_level_specification(expr, inspec)))
+@doap Apply(f, expr, inspec) = expr
+
+function applylevels(f, ex, spec, l = 0)
+    isa(ex, Mxpr) || return ex
+    ex = mxpra(mhead(ex), mapmargs(a -> applylevels(f, a, spec, l + 1), margs(ex)))
+    inlevel0(spec, l) ? mxpra(f, margs(ex)) : ex
+end
+
 @doap function Apply(h::SJSym,arr::AbstractArray{T}) where T<:Number
     h == :Plus && return convert(T,sum(arr))
     h == :Times && return convert(T,prod(arr))
@@ -158,6 +168,36 @@ reverse the order of the arguments in `expr`.
     setfixed(mxpra(mhead(ex),reverse(margs(ex))))
 end
 @doap Reverse(ex::AbstractArray) = reverse(ex)
+
+### Subtract
+
+@mkapprule Subtract :nargs => 2
+
+@sjdoc Subtract """
+    Subtract(a, b)
+
+`a - b`.
+"""
+@doap Subtract(a, b) = doeval(mxpr(:Plus, a, mxpr(:Times, -1, b)))
+
+### RotateLeft, RotateRight
+
+@mkapprule RotateLeft :nargs => 1:2
+@mkapprule RotateRight :nargs => 1:2
+
+@sjdoc RotateLeft """
+    RotateLeft(expr, n)
+
+cycle the elements of `expr` `n` places to the left. The default for `n` is 1.
+"""
+
+@sjdoc RotateRight """
+    RotateRight(expr, n)
+
+cycle the elements of `expr` `n` places to the right. The default for `n` is 1.
+"""
+@doap RotateLeft(ex::Mxpr, n::Integer = 1) = mxpra(mhead(ex), circshift(copy(margs(ex)), -n))
+@doap RotateRight(ex::Mxpr, n::Integer = 1) = mxpra(mhead(ex), circshift(copy(margs(ex)), n))
 
 @mkapprule Reverse! nargs => 1
 @doap function Reverse!(ex::Mxpr)
@@ -707,11 +747,17 @@ end
 
 ### ReplacePart
 
-@mkapprule ReplacePart  nargs => 1:2  """
+@mkapprule ReplacePart  nargs => 1:3  """
     ReplacePart(expr, i => repl)
 
 returns a copy of `expr` with the `i`th part replaced by `repl`
+
+    ReplacePart(expr, repl, i)
+
+is the same as `ReplacePart(expr, i => repl)` (an older Mathematica form).
 """
+
+@doap ReplacePart(expr::Mxpr, new, pos) = doeval(mxpr(:ReplacePart, expr, mxpr(:Rule, pos, new)))
 
 @doap ReplacePart(expr::Mxpr,arg::Union{RulesT,ListT}) = replacepart1(mx,expr,arg)
 

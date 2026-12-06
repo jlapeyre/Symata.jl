@@ -541,3 +541,74 @@ T c == [5, 1]
 T Det([[1, 2], [3, 4]]) == -2
 T Det([[x^2, x^3, x^4], [x^3, x^4, x^5], [x^4, x^5, x^6]]) == 0
 ClearAll(f, g, a, b, s, c, x)
+
+# Part with All, lists of indices, spans
+ClearAll(m, f, g, h, x, a, b)
+m = [[1, 2, 3], [4, 5, 6]]
+T m[All, 2] == [2, 5]
+T m[[2, 1], [1, 3]] == [[4, 6], [1, 3]]
+T m[1:2, 1] == [1, 4]
+T m[[2, 1]] == [[4, 5, 6], [1, 2, 3]]
+T Part([[[1, 2]], [[3, 4]]], All, All, 2) == [[2], [4]]
+ClearAll(m)
+# Apply at levels
+T Apply(f, [[1, 2], [3]], 1) == [f(1, 2), f(3)]
+T Apply(f, [[1, 2], [3]], [1]) == [f(1, 2), f(3)]
+T Apply(Times, [[2, 3], [4, 5]], 1) == [6, 20]
+T Apply(f, g(h(a), b), [0, 1]) == f(f(a), b)
+T Apply(f, a, 1) == a
+# Subtract, RotateLeft, RotateRight
+T Subtract(5, 3) == 2
+T Subtract(x, 3) == x - 3
+T RotateLeft([1, 2, 3]) == [2, 3, 1]
+T RotateRight([1, 2, 3, 4], 3) == [2, 3, 4, 1]
+# Equal with more than two arguments
+T Equal(3, 3, 3)
+T Equal(3, 3, 4) == False
+T Head(Equal(x, 3, 3)) == Equal
+T Equal(x)
+# A compound pattern inside Condition, with another definition
+ClearAll(mt)
+mt(Condition(f_(x__List), Apply(Equal, Map(Length, [x])))) := Apply(f, Transpose([x]), 1)
+mt(x_List) := x
+T mt(g([1, 2], [3, 4], [5, 6])) == [g(1, 3, 5), g(2, 4, 6)]
+T mt([1]) == [1]
+ClearAll(mt, f, g, h, x, a, b)
+
+# Inner
+ClearAll(f, g, a, b, c, d, x)
+T Inner(f, [a, b], [c, d], g) == g(f(a, c), f(b, d))
+T Inner(Times, [a, b], [c, d]) == a * c + b * d
+T Inner(Times, [[1, 2], [3, 4]], [[5, 6], [7, 8]], Plus) == Dot([[1, 2], [3, 4]], [[5, 6], [7, 8]])
+T Inner(Times, [1, 2], [[5, 6], [7, 8]], Plus) == Dot([1, 2], [[5, 6], [7, 8]])
+T Dot([1, 2], [[5, 6], [7, 8]]) == [19, 22]
+T VectorQ(1) == False
+T Inner(Times, [[1, 2], [3, 4]], [5, 6], Plus) == Dot([[1, 2], [3, 4]], [5, 6])
+T Inner(Rule, [1, 2], [3, 4], List) == [1 => 3, 2 => 4]
+T Head(Inner(f, [a, b], [c], g)) == Inner
+# Negative, NonNegative, NonPositive
+T Map(NonNegative, [2, 0, -1]) == [True, True, False]
+T Map(NonPositive, [2, 0, -1]) == [False, True, True]
+T Map(Negative, [2, 0, -1]) == [False, False, True]
+T Head(Negative(x)) == Negative
+# ReplacePart(expr, new, n)
+T ReplacePart([1, 2, 3], a, 2) == [1, a, 3]
+# Subtract is Listable
+T Subtract([5, 6], [1, 2]) == [4, 4]
+T Subtract([5, 6], 1) == [4, 5]
+# Sequence in And and Or
+T And(True, Sequence(True, True))
+T And(True, Sequence(True, False)) == False
+T Or(False, Sequence(False, True))
+T And(x, Sequence(True, a)) == And(x, a)
+ClearAll(f, g, a, b, c, d, x)
+
+# StringTake, StringDrop
+T StringTake("abcde", 2) == "ab"
+T StringTake("abcdé", -2) == "dé"
+T StringTake("abcde", [2]) == "b"
+T StringTake("abcde", [2, -2]) == "bcd"
+T StringDrop("abcde", 2) == "cde"
+T StringDrop("abcde", -2) == "abc"
+T StringDrop("abcde", [2]) == "acde"
+T Head(StringTake("abc", 5)) == StringTake

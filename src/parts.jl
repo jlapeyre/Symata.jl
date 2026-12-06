@@ -76,11 +76,24 @@ Julia types such as `Array`, or the element with key `n` for `Dict`'s.
     end
 end
 
-function getpart2(texpr,tinds...)
-    for tind in tinds
-        texpr = get_part_one_ind(texpr,tind)
+getpart2(texpr, tinds...) = getpart_k(texpr, tinds, 1)
+
+# `All`, a list of indices, or a span at index `k` selects several parts; the remaining
+# indices apply to each of them.
+function getpart_k(ex, inds, k)
+    k > length(inds) && return ex
+    ind = inds[k]
+    if isa(ex, Mxpr)
+        if ind === :All
+            return mxpra(mhead(ex), mapmargs(a -> getpart_k(a, inds, k + 1), margs(ex)))
+        elseif is_Mxpr(ind, :List)
+            return mxpra(mhead(ex), Any[getpart_k(get_part_one_ind(ex, i), inds, k + 1) for i in margs(ind)])
+        elseif is_Mxpr(ind, :Span) && k < length(inds)
+            sub = get_part_one_ind(ex, ind)
+            return mxpra(mhead(sub), mapmargs(a -> getpart_k(a, inds, k + 1), margs(sub)))
+        end
     end
-    return texpr
+    getpart_k(get_part_one_ind(ex, ind), inds, k + 1)
 end
 
 ### Span

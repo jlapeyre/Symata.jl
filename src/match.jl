@@ -663,6 +663,8 @@ generality(p::PAlt) = maximum(generality, p.alts; init = -1)
 generality(p::PExcept) = 2
 generality(p::POptional) = 3
 generality(p::PRepeated) = 3
+# A compound pattern such as `f_(x__List)` constrains its argument like a blank with a head.
+generality(p::PExpr) = 1
 
 """
     rule_rank(lhs::CPattern)

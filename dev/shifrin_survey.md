@@ -13,7 +13,7 @@ same; when a rule's right-hand side must not be evaluated early, the book means 
 ## Done
 
 Ch. IV, pp. 121-210 (4.2.8-4.12): the rest of the chapter is about options and is not
-runnable code. Ch. V, pp. 214-248 (5.1-5.2.7.3.2), in `shifrin_ch5.sj`.
+runnable code. Ch. V, pp. 214-282 (5.1-5.3.4.4), in `shifrin_ch5.sj`.
 
 Fixed (branch `fix-sameq-mod`, merged 2026-12-06):
 - `SameQ(f(x), f(x))` and `SameQ([], [])` were `False` (identity, not structure). Since 2016.
@@ -60,6 +60,12 @@ Fixed or added (branch `shifrin-map`, Ch. V pp. 214-248): `Append`, `Prepend`, `
 Julia (bad position, repeated positions, p. 227-230); `MapAll`, `Scan`, `MapIndexed`, `Tally`,
 `Det`, `Dispatch` (p. 232-243); `Replace` at levels bottom-up (p. 235); `c[i] += 1` (p. 242).
 
+Fixed or added (branch `shifrin-apply`, Ch. V pp. 248-282): `Part` with `All` and lists of
+indices (p. 252, 263); `Apply` at levels (p. 255); `Subtract`, `RotateRight`, `Inner`,
+`NonNegative`, `StringTake` did not exist; `Equal` of 3 or more arguments (p. 257); a compound
+pattern `f_(x__List)` in `Condition` broke rule ordering (p. 257); `Sequence` in `And` (p. 273);
+`ReplacePart(expr, new, n)` (p. 270); `Dot(vector, matrix)`.
+
 Missing features:
 - `Unequal` of lists: `[4] != []` stays unevaluated; Mma gives `True` (p. 126).
 
@@ -77,6 +83,12 @@ Missing features:
   local variable shadows `a`. Symata prints 10 in both cases. Stage E (p. 192-194).
 
 Differences from Mathematica:
+- `Sort(list, p)` keeps elements that are equal under `p` in their original order. Mma reversed
+  them in the book's example (p. 252); the book says the order is not guaranteed.
+- `SetAttributes(Plus, ...)` is an error: Plus is Protected (p. 269). The book's `listsEqualQNew1`,
+  which clears `Listable` on `Plus` and `Subtract`, is not tested.
+- `1/Sqrt(3)` is `3^(-1/2)`, but `Tan(Pi/6)` is `(1/3)*3^(1/2)`; the two do not compare equal (p. 282).
+- The `Heads` option of `Map`, `MapIndexed`, `Scan` etc. is not implemented (p. 256).
 - `Sqrt(385)` is shown as `5^(1/2)*7^(1/2)*11^(1/2)`: square roots of integers are split
   into prime factors (p. 245).
 - `Return(x)` in a pure function returns `x` from the function (stage C.4); in Mma it returns
@@ -97,4 +109,4 @@ Differences from Mathematica:
 
 ## Next
 
-Ch. V from 5.2.7.3.3 (p. 248): Apply on words, then Thread, MapThread, Nest, Fold, ...
+Ch. V from 5.3.4.5 (p. 282): Outer with interpolation, then Nest, Fold, ...

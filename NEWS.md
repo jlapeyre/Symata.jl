@@ -67,6 +67,13 @@ Mostly a rework of the core: pattern matching, evaluation, and flow control.
 - `MapAt` with a part that does not exist warns (was a Julia error); a repeated position applies `f` repeatedly.
 - `Replace(expr, rules, levelspec)` works bottom-up, as in Mathematica: it skipped parts. `Replace` takes a list of rules.
 - `c[2] += 1`, `c[1] *= 5`, `Increment(c[1])` and `Decrement(c[1])` did nothing.
+- `Part` takes `All` and lists of indices: `m[All, 2]`, `m[[2, 1], [1, 3]]`. `m[1:2, 1]` takes the first element of each row.
+- `Apply(f, expr, levelspec)`.
+- `Equal(a, b, c, ...)` with more than two arguments.
+- `Sequence` in the arguments of `And` and `Or` is spliced in.
+- `Dot` of a vector and a matrix was an error.
+- `Subtract` is `Listable`. `ReplacePart(expr, new, n)` is accepted.
+- A definition whose argument pattern is a compound pattern such as `f_(x__List)` inside `Condition` was an error when another definition was added.
 - `Transpose` works on lists of lists whose elements are lists (it required a matrix of non-lists).
 - `Part` out of range (`[1][2]`) and `Take` or `Drop` past the end of a list or with an invalid specification raised Julia errors; they now warn and are left unevaluated.
 - `(u, v) -> body` defines a function of two arguments (it raised an error when called).
@@ -85,7 +92,7 @@ Mostly a rework of the core: pattern matching, evaluation, and flow control.
 - `Cases(expr, pattern, levelspec, n)` returns at most `n` results; `DeleteCases` takes a level specification.
 - `Function(params, body, attrs)`: a pure function with attributes, such as `HoldFirst` or `Listable`.
 - `Function(body)` with `Slot(n)` and `SlotSequence(n)` (Mathematica's `#n` and `##n`); with no slots, a constant function (`body &`).
-- `Append`, `Prepend`, `AppendTo`, `PrependTo`, `Subsets`, `MapIndexed`, `MapAll`, `Scan`, `Tally`, `Det`, `Dispatch` (returns its rules).
+- `Append`, `Prepend`, `AppendTo`, `PrependTo`, `Subsets`, `MapIndexed`, `MapAll`, `Scan`, `Tally`, `Det`, `Dispatch` (returns its rules), `Inner`, `Subtract`, `RotateLeft`, `RotateRight`, `Negative`, `NonNegative`, `NonPositive`, `StringTake`, `StringDrop`.
 - `Options`, `SetOptions`, `OptionQ`. `ClearAll(f)` removes the options of `f`.
 - `Attributes(f) = [a, b]` sets the attributes of `f`. `SetAttributes` and `ClearAttributes` accept lists of symbols and of attributes.
 
