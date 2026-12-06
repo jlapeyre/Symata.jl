@@ -168,3 +168,9 @@ T If(BigIntInput(), True, Head(2^100 - 2^100 + 1) == Int)
 T If(BigIntInput(), True, Head((-2)^63) == Int)
 
 ClearAll(a,b,n1,n2)
+
+# Mod as in Mma (was mod1: Mod(9, 3) was 3)
+T Mod(9, 3) == 0
+T Mod(10, 3) == 1
+T Mod(-7, 3) == 2
+T Mod(7.5, 2) == 1.5

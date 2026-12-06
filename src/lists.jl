@@ -561,6 +561,10 @@ symata> f(a,b, Splat([c,d]))
 
 sort the elements of `expr`. Symbols are sorted in the same order used for
 the terms in `Plus` and `Times`, which ignores case first, so that `a < A < b < B`.
+
+    Sort(list, p)
+
+sort using the ordering function `p`: `x` comes before `y` if `p(x, y)` is `True`.
 """
 
 # The order used by Sort. Symbols are in the same order as in Orderless
@@ -581,6 +585,13 @@ end
 
 @doap Sort(expr::Mxpr{:List}) = mxpr(:List,sort(margs(expr), lt=sortless))
 @doap Sort(a::AbstractArray) = sort(a)
+
+# Sort(list, p): `x` goes before `y` if `p(x, y)` is `True`. `p` may be non-strict (`LessEqual`);
+# Julia's sort needs a strict order, so `p(y, x)` must not also be `True`.
+@doap function Sort(expr::Mxpr{:List}, p)
+    before(x, y) = trueq(doeval(mxpr(p, x, y)))
+    mxpr(:List, sort(margs(expr), lt = (x, y) -> before(x, y) && ! before(y, x)))
+end
 
 ### Split
 
@@ -618,7 +629,7 @@ end
     a1 = newargs()
     for i in 1:length(a)
         if length(a1) != 0
-            t = isa(doeval(mxpr(test, a[i-1], a[i])),Bool)
+            t = trueq(doeval(mxpr(test, a[i-1], a[i])))
             if ! t
                 push!(a0, MList(a1))
                 a1 = newargs()
@@ -702,19 +713,19 @@ end
 @mkapprule Union
 @doap function Union(exprs::Mxpr...)
     isempty(exprs) && return mxpr(:List)
-    return mxpra(mhead(exprs[1]), union(map(margs, exprs)...))
+    return mxpra(mhead(exprs[1]), sort!(union(map(margs, exprs)...), lt=sortless))
 end
 
 @mkapprule Intersection
 @doap function Intersection(exprs::Mxpr...)
     isempty(exprs) && return mxpr(:List)
-    return mxpra(mhead(exprs[1]), intersect(map(margs, exprs)...))
+    return mxpra(mhead(exprs[1]), sort!(intersect(map(margs, exprs)...), lt=sortless))
 end
 
 @mkapprule Complement
 @doap function Complement(exprs::Mxpr...)
     isempty(exprs) && return mxpr(:List)
-    return mxpra(mhead(exprs[1]), setdiff(map(margs, exprs)...))
+    return mxpra(mhead(exprs[1]), sort!(setdiff(map(margs, exprs)...), lt=sortless))
 end
 
 

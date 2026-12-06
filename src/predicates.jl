@@ -341,7 +341,7 @@ trueq(x) = false
 # """
 
 @mkapprule FreeQ :nargs => 1:3
-@doap FreeQ(expr, pattern) = freeq(LevelSpecAll(),expr,pattern)
+@doap FreeQ(expr, pattern) = freeq_heads(expr, compile_pattern(pattern))
 @doap FreeQ(expr, pattern, inlevelspec)  = freeq(make_level_specification(expr, inlevelspec), expr, pattern)
 
 @curry_second FreeQ
@@ -369,6 +369,17 @@ mutable struct FreeQData
 end
 
 freeq(expr, pat) = freeq(LevelSpecAll(), expr, pat)
+
+# FreeQ(expr, pattern) looks at heads too, as Mma does by default (Heads -> True).
+function freeq_heads(expr, jp)
+    cmatch(expr, jp) && return false
+    expr isa Mxpr || return true
+    freeq_heads(mhead(expr), jp) || return false
+    for a in margs(expr)
+        freeq_heads(a, jp) || return false
+    end
+    return true
+end
 
 function freeq(levelspec::LevelSpec, expr, pat)
     data = FreeQData(compile_pattern(pat),false)

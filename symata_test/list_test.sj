@@ -430,3 +430,16 @@ T Apply(List, a + A + b + B) == Sort([b,B,a,A])
 T Sort([3,1,2.5,1//2]) == [1//2,1,2.5,3]
 T Sort([[2,1],[1,2],[1]]) == [[1],[1,2],[2,1]]
 T Sort([y, x^2, x]) == [x,x^2,y]
+
+# Split with a test (the test was ignored)
+T Split([3, 0, 3, 1, 0], Function([x, y], x != 0)) == [[3, 0], [3, 1, 0]]
+T Split([1, 2, 5, 6, 7, 9], Function([x, y], y == x + 1)) == [[1, 2], [5, 6, 7], [9]]
+# Union, Intersection, Complement sort their result
+T Union([c, a, b, a]) == [a, b, c]
+T Intersection([c, b, a], [b, c]) == [b, c]
+T Complement([c, a, b, d], [b]) == [a, c, d]
+# Sort with an ordering function
+T Sort([3, 1, 2], Greater) == [3, 2, 1]
+T Sort([3, 1, 2, 1], LessEqual) == [1, 1, 2, 3]
+T Sort([[a, 2], [b, 1], [c, 3]], Function([u, v], u[2] < v[2])) == [[b, 1], [a, 2], [c, 3]]
+ClearAll(x, y, a, b, c, d, u, v)
