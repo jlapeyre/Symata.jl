@@ -391,7 +391,10 @@ Timings (`scripts/bench_core.jl`, Julia 1.13, master -> new matcher):
    change. This exposed a bug that the second pass had hidden: `splice_sequences!` skipped the
    argument after a spliced `Sequence`, so a rule that fired on the first pass saw
    `h(Sequence(), a)` for `h(Sequence(), Sequence(), a)`.
-3. Rule order. Planned (branch `rule-order`). Bugs it fixes, recorded in
+3. Rule order. Planned (branch `rule-order`), after C.4. Reduced after a review (2026-12-05):
+   do the two upvalue fixes and run user rules before builtins, but keep `Plus`/`Times`
+   arithmetic before user rules (the fallback below) and document it; the `Plus(u, u) ^:= v`
+   case stays broken. Bugs it fixes, recorded in
    `test/known_bugs_test.jl`: a user rule on a builtin never fires (`Unprotect(Length);
    Length(z) := 99` leaves `Length(z)` as 0); only the first free symbol with upvalues is tried
    (`p(a) ^:= 1; q(z, x_) ^:= 2` leaves `q(z, a)` unevaluated); `q(z, x_) ^:= 2` also stores a
@@ -408,12 +411,15 @@ Timings (`scripts/bench_core.jl`, Julia 1.13, master -> new matcher):
    that have `apprules` methods but are not `Protected` (492 methods, 269 `@mkapprule`).
    Fallback if separating sorting from arithmetic is invasive or slow: leave arithmetic before
    user rules and document it. Done before D, so that D changes no behavior.
-4. Control flow. Planned (branch `control-flow`), after C.3. Bugs it fixes (in
+4. Control flow. Planned (branch `control-flow`), before C.3: its bugs are more common in
+   ordinary code. Bugs it fixes (in
    `test/known_bugs_test.jl`): a `Throw` not directly in the body of `Catch` (inside `Map`,
    `Table`, `Plus`, `Sum`) is not caught and leaves the throw flag set; `Catch(Sum(If(i == 2,
    Throw(i), i), [i, 1, 5]))` gives 20; `Break()` in a function called from `Table` gives
    `Null` elements and leaves the break flag set; `h(x_) := (Return(x + 1); 0)` gives
-   `Return(2)`. Plan:
+   `Return(2)`. Also (not a test): an error leaves the `meval` depth counter raised (by 2 for
+   `Sum(lst[i], [i, 1, 3])`); the REPL resets it on each input, but a long session driven
+   through `symparseeval` would eventually hit a false recursion limit. Plan:
    - `Throw`, `Break`, `Continue` become Julia exceptions. Polled flags cannot unwind through
      `Map`, SymPy calls or canonicalization. `Catch(expr)` catches untagged throws,
      `Catch(expr, form)` throws whose tag matches. `Do`, `For`, `While` catch `Break` and
@@ -452,10 +458,21 @@ Depends on C (how the cache treats symbol changes).
 ### Order
 
 A first, as a cleanup release. Then B, since it fixes visible wrong answers and does not depend on
-the others. A, B, C.1 and C.2 are done. C.3, C.4 and D touch the same code. Order: C.3 (C.4
-needs the place where a user rule's result is evaluated), C.4, then D, which should change no
-behavior. E last. No release is planned for C.3 and C.4; each is tested and merged to master
+the others. A, B, C.1 and C.2 are done. C.3, C.4 and D touch the same code. Order: C.4, C.3
+(reduced), then `With` and integer overflow (below), then D, which should change no behavior.
+E last. (C.3 was first in the earlier plan because C.4 unwraps `Return` where a user rule
+fires; that place exists already and C.3 only moves the builtin around it.) No release is planned for C.3 and C.4; each is tested and merged to master
 with `--no-ff`, so that it can be reverted as a unit.
+
+### Other known problems
+
+Found in a review on 2026-12-05; recorded in `test/known_bugs_test.jl`.
+
+- Integers overflow silently (`2^100` is `0`) unless `BigIntInput(True)`. An old design
+  choice (Julia `Int` semantics). Mma promotes to bignums. Fix: overflow-checked arithmetic in
+  `arithmetic.jl` and `sortorderless.jl` that promotes to `BigInt`.
+- `With` is not implemented. `With([b = 2], b + 1)` assigns `b` globally. Only `substcopy`
+  knows its form. `Block` is part of stage E.
 
 ## File map
 

@@ -24,6 +24,16 @@ sjtry(f, s) = try f(symparseeval(s)) catch; false end
     # reporting the parse error, or evaluating both.
     @test_broken try symparseeval("1; 2"); true catch e; !(e isa UndefVarError) end
 
+    # Integer arithmetic overflows silently unless BigIntInput(True). Mma promotes to bignums.
+    @test_broken sjtry(==(big(2)^100), "2^100")
+    @test_broken sjtry(==(big(10)^19), "10^18 * 10")
+
+    # With is not implemented: its arguments are evaluated, so With([b = 2], b + 1) assigns b
+    # globally and returns With([2], 3).
+    @test_broken sjtry(==(3), "With([bkw = 2], bkw + 1)")
+    @test_broken sjtry(==(:bkw), "bkw")
+    symparseeval("ClearAll(bkw)")
+
     ## Rule order (dev/core.md, stage C.3)
 
     # Builtin rules run before user rules, so a user rule on a builtin never fires.
