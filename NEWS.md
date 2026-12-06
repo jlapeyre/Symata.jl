@@ -44,9 +44,19 @@ Mostly a rework of the core: pattern matching, evaluation, and flow control.
 - Big integer literals are `BigInt` (were `Int128`).
 - `2^(-70)` was `ComplexInfinity`.
 
+### Other fixes
+
+- `SameQ` (`===`) compared expressions by identity: `SameQ(f(x), f(x))` and `SameQ([], [])` were `False`.
+- `Mod(9, 3)` was `3`. `Mod` also accepts real numbers.
+- `Split(list, test)` ignored the test.
+- `Cases` with a `RuleDelayed` (`:>`) returned `[]`.
+- `FreeQ` looks at heads, as in Mathematica: `FreeQ(h(1), h)` is `False`.
+- `Union`, `Intersection`, and `Complement` sort their result.
+
 ### New
 
 - `With` is implemented. Before, it evaluated its arguments and assigned them globally.
+- `Sort(list, p)` sorts with an ordering function.
 
 ### Performance
 
