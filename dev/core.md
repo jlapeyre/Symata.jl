@@ -31,13 +31,11 @@ Most of the core is `doeval` and what it calls.
 ```julia
 mutable struct Mxpr{T}
     head::Any
-    args::Any          # MxprArgT = Any. Always a Vector{Any} in practice.
+    args::Vector{Any}
     fixed::Bool        # "at fixed point in the current environment"
     canon::Bool        # "already in canonical order"
     syms::Dict{Symbol,Bool}   # free symbols, used to decide whether re-evaluation is needed
     age::UInt64        # timestamp, set at creation and by setfixed
-    key::UInt64        # hash cache. Only used by the disabled hash-consing code.
-    typ::DataType      # unused
 end
 ```
 
@@ -46,14 +44,12 @@ end
 - So the head cannot be changed in place; `mxprnewhead` builds a new object.
 - Every `mxpr(...)` call allocates the struct, the args vector, and an empty `Dict` for `syms`, and
   increments the global timestamp.
-- `args` is declared `Any`, so `margs(mx)` is not inferred anywhere. The intended type,
-  `MxprArgs = Vector{Any}`, is defined but not used in the field.
 
 ### Symbols (mxpr.jl)
 
 - A Symata symbol's name is a Julia `Symbol`. Its data is an `SSJSym` in a symbol table:
   value (`val`, a one-element vector), attributes (`Dict{Symbol,Bool}`), downvalues, upvalues,
-  `age`, and `definition` (the `Set`/`SetDelayed` expression, for printing definitions).
+  compiled copies of the downvalues and upvalues (section 6), `age`, and `definition` (the `Set`/`SetDelayed` expression, for printing definitions).
 - A symbol that has no value is bound to itself. `meval(s::Symbol) = symval(s)`. Looking up an
   unknown symbol creates its table entry.
 - Symbol tables are per context (`SYMTABLES`). There are two in use: `System` and `Main`.
@@ -61,8 +57,9 @@ end
   objects. Lookups go through `CurrentContext`. Qualified symbols (`Qsym`) are an unfinished
   experiment.
 - Downvalues and upvalues are vectors of `RuleDelayed(HoldPattern(lhs), rhs)`. Downvalues are
-  kept sorted by `isless_patterns` (sortpattern.jl), which only roughly orders specific before
-  general (its loop recomputes the same thing `n` times and ignores `i`).
+  kept sorted by `isless_patterns` (sortpattern.jl), which ranks each lhs: no patterns, then a
+  constrained first pattern (`x_Integer`), then a plain one. Rules of equal rank stay in
+  definition order. This is crude.
 
 ### Global state (mxpr.jl, kernelstate.jl)
 
@@ -181,8 +178,7 @@ assigned (its `age` becomes newer than the expression's).
   each `meval`, and walks over free-symbol sets.
 - Whether it saves more than it costs is not measured. A first experiment: disable it (always
   dirty, never fixed) and compare the test suite's time and results.
-- `canon` is checked in `meval_apply_all_rules`, but a newly built `Mxpr` always has it false;
-  if it were true, `res` would be undefined there (latent bug).
+- `canon` is checked in `meval_apply_all_rules`, but a newly built `Mxpr` always has it false.
 
 ## 6. Rules and pattern matching (pattern.jl, sortpattern.jl)
 
@@ -202,8 +198,9 @@ assigned (its `age` becomes newer than the expression's).
 
 `trysymbolrule` -> `match_and_replace`:
 
-1. `patterntoBlank(lhs)` rebuilds the whole lhs, converting `Blank` to `BlankT` and resolving
-   blank heads (`_Integer` -> `Int`). This happens on **every attempt**, for every rule.
+1. The lhs was compiled when the rule was stored: `patterntoBlank` converts `Blank` to `BlankT`
+   and resolves blank heads (`_Integer` -> `Int`). Symbols keep these compiled rules in
+   `cdownvalues`/`cupvalues`. `ReplaceAll` and friends compile their rules on each call.
 2. `match_and_capt` walks pattern and expression together (`ematch` dispatches on the pattern
    node type) and fills a `Dict` of captures.
 3. A `Condition` on the rhs: deep-copy the condition, substitute captures, evaluate.
@@ -232,6 +229,8 @@ Other limits:
   inside the rhs (in a `Function` or `Module`) is replaced there too.
 - Rules are tried by a linear scan; there is no indexing by head or first argument.
 - `pattern2.jl` is an abandoned start on a new matcher (not included in the build).
+
+The cases above are recorded with `@test_broken` in `test/pattern_broken_test.jl`.
 
 For a rule-based language this is the largest functional gap. Algebraic rules (`a*x_ + b*x_`)
 mostly fail because of the missing `Orderless`/`Flat` matching.
