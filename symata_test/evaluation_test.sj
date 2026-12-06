@@ -121,6 +121,13 @@ ClearAll(f,g,x)
 ### SequenceHold
 
 T g(a,b,Sequence(c,d)) == g(a,b,c,d)
+# Adjacent sequences. The rules for h see the arguments after one splice.
+ h(x_) := 1
+ h(x_, y_) := 2
+ h(x_, y_, z_) := 3
+T h(Sequence(), Sequence(), a) == 1
+T h(Sequence(a), Sequence(b, c)) == 3
+ ClearAll(h)
 SetAttributes(g, SequenceHold)
 T Length(g(a,b,Sequence(c,d))) == 3
 

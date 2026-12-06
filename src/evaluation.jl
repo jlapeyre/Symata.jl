@@ -711,20 +711,16 @@ end
 #### Splice expressions with head Sequence into argument list
 
 ## f(a,b,Sequence(c,d),e,f) -> f(a,b,c,d,e,f)
-## The following is broken. returns a non-symata object
-## FIXME!: f(Sequence([i1,3],[i2,4],[i3,2],[i4,10]))
-## No, the sequence is ok. something is broken with Out(n), or ...
-## args are args of an Mxpr
+## args are args of an Mxpr. Sequences at lower levels are already spliced.
 function splice_sequences!(args)
-    length(args) == 0 && return
     i::Int = 1
-    while true
+    while i <= length(args)
         if is_Mxpr(args[i], :Sequence)
             sargs = margs(args[i])
-            splice!(args,i,sargs)
-            i += length(sargs)   # skip over new arguments.
-        end                      # splicing in lower levels should be done already.
-        i += 1
-        i > length(args) && break
+            splice!(args, i, sargs)
+            i += length(sargs)   # skip over the new arguments
+        else
+            i += 1
+        end
     end
 end
