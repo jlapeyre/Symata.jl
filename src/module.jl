@@ -105,3 +105,36 @@ function apprules(mx::Mxpr{:LModule})
     is_Mxpr(res, :Return) && return unwrap_return(res)
     return res
 end
+
+#### With
+
+@sjdoc With "
+    With([x = x0, y = y0, ...], body)
+
+evaluates `x0`, `y0`, ..., replaces each occurrence of `x`, `y`, ... in the unevaluated `body`
+by its value, and evaluates the result. `x := x0` replaces `x` by `x0` unevaluated. The names
+are constants, not variables: `With` assigns nothing. A name is not replaced inside a
+`Function`, `Module` or `With` in `body` that binds the same name.
+"
+@sjexamp( With,
+         ("ClearAll(b)",""),
+         ("With([b = 2], b + 1)","3"),
+         ("b","b","b has no value."))
+
+@mkapprule With  :nargs => 2
+
+@doap function With(vars::Mxpr{:List}, body)
+    n = length(vars)
+    names = Vector{Symbol}(undef, n)
+    vals = Vector{Any}(undef, n)
+    for (i, v) in enumerate(margs(vars))
+        if (is_Mxpr(v, :Set) || is_Mxpr(v, :SetDelayed)) && length(v) == 2 && isa(v[1], Symbol)
+            names[i] = v[1]
+            vals[i] = is_Mxpr(v, :Set) ? doeval(v[2]) : v[2]
+            is_unwinding() && return mx
+        else
+            symerror("With: local specification $v is not of the form x = val or x := val")
+        end
+    end
+    doeval(substcopy(body, MState(vals, names)))
+end
