@@ -601,16 +601,16 @@ function revisesyms(@nospecialize(mx::Mxpr))
     s::FreeSyms = getfreesyms(mx)
     mxage::UInt64 = getage(mx)
     nochange::Bool = true      # Don't create a new symbol list if nothing changed
-    for sym in keys(s)         # Check if changes. Does this save or waste time ?
+    for sym in s               # Check if changes. Does this save or waste time ?
         if symage(sym) > mxage
             nochange = false
             break
         end
     end
     # Need to return a copy here, or Table(x^i + x*i + 1,[i,10]) shows a bug.
-    nochange == true && return copy(s)
-    nsyms::FreeSyms = newsymsdict()
-    for sym in keys(s)
+    nochange == true && return isempty(s) ? NOSYMS : copy(s)
+    nsyms::FreeSyms = FreeSyms()
+    for sym in s
         if symage(sym) > mxage
             mergesyms(nsyms,symval(sym))
         else
@@ -636,12 +636,16 @@ end
 
 @inline function ev_upvalues(mx::Mxpr)
     merge_args_if_emtpy_syms(mx) # do upvalues are for free symbols in mx.
-    for s in listsyms(mx)
-        if has_upvalues(s)
-            mx = applyupvalues(mx,s)
-            break      # I think we are supposed to only apply one rule
+    # Apply the upvalues of the first symbol, in sorted order, that has any.
+    local first::Symbol
+    found = false
+    for s in mx.syms
+        if has_upvalues(s) && (!found || isless(s, first))
+            first = s
+            found = true
         end
     end
+    found && (mx = applyupvalues(mx, first))
     return mx
 end
 @inline ev_upvalues(x) = x
