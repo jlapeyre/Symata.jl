@@ -52,12 +52,13 @@ T Head(g(0, 1, 2, 3, 4)) == g
 ClearAll(f)
 T ReplaceAll(f(a, b, c), f(x__) => p(x, x, x)) == p(a, b, c, a, b, c, a, b, c)
 
-# FIXME: does not work
-# h(a___, x_, b___, x_, c___) := hh(x) * h(a, b, c)
-# h(2, 3, 2, 4, 5, 3) -->  h(4,5) * hh(2) * hh(3)
+h(a___, x_, b___, x_, c___) := hh(x) * h(a, b, c)
+T h(2, 3, 2, 4, 5, 3) == h(4,5) * hh(2) * hh(3)
+ClearAll(h, hh, a, b, c)
 
-# FIXME.  ff() -> p()
-# ff(x___) := p(x, x)
+ff(x___) := p(x, x)
+T ff() == p()
+ClearAll(ff, p)
 
 T MatchQ([], [__]) == False
 T MatchQ([], [___]) == True
@@ -656,11 +657,10 @@ T Head(f(3,3,2)) == f
 
 ClearAll(f)
 
-# FIXME.
-# f(x_Integer, y::Repeated(_Symbol)) := [x,y]
-# f(3,a,b) --> [3,a,b], i.e. y should be spliced in.
-# We get no match
-# Following does work
+# y captures a sequence, which is spliced in
+f(x_Integer, y::Repeated(_Symbol)) := [x,y]
+T f(3,a,b) == [3,a,b]
+
 g(x_Integer, y::[7,Repeated(_Symbol)]) := [x,y]
 T g(1,[7,a,b]) == [1,[7,a,b]]
 T Head(g(1,[6,a,b])) == g
@@ -743,8 +743,9 @@ T freeint([[1,2]],[1])
 T ! freeint([a,f(f(f(3)))], 4)
 
 # Factor out constant
-# No AC matching, although this will work in a few simple cases.
-# f(c_ * x_, x_) := Condition(c * f(x, x) , FreeQ(c, x))
+f(c_ * x_, x_) := Condition(c * f(x, x) , FreeQ(c, x))
+T f(3*a*y, y) == 3*a*f(y, y)
+ClearAll(f, a, c, x, y)
 
 # FIXME: Fails. we are not matching heads.
 # Table(FreeQ(Integrate(x^n, x), Log), [n, -5, 5])
