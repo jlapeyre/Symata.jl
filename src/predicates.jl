@@ -398,6 +398,43 @@ function freeq(levelspec::LevelSpec, expr, pat)
     return true
 end
 
+### MemberQ
+
+@mkapprule MemberQ :nargs => 1:3
+
+@sjdoc MemberQ """
+    MemberQ(list, form)
+
+return `True` if an element of `list` matches `form`.
+
+    MemberQ(list, form, levelspec)
+
+test all parts of `list` on levels given by `levelspec`.
+
+    MemberQ(form)
+
+an operator form: `MemberQ(form)(list)` is `MemberQ(list, form)`.
+"""
+
+@doap MemberQ(expr::Mxpr, pattern) = memberq(LevelSpecAtDepth(1), expr, pattern)
+@doap MemberQ(expr::Mxpr, pattern, inlevelspec) = memberq(make_level_specification(expr, inlevelspec), expr, pattern)
+@doap MemberQ(expr, pattern) = false
+@doap MemberQ(expr, pattern, inlevelspec) = false
+@curry_second MemberQ
+
+function memberq(levelspec::LevelSpec, expr, pat)
+    data = FreeQData(compile_pattern(pat), false)
+    action = LevelAction(data,
+                         function (data, ex)
+                             if cmatch(ex, data.pattern)
+                                 data.gotmatch = true
+                                 action.levelbreak = true
+                             end
+                         end)
+    traverse_levels!(action, levelspec, expr)
+    return data.gotmatch
+end
+
 ### Element
 
 ## We may want to do this with a dictionary. As it is the Julia compiler
