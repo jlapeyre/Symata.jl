@@ -71,6 +71,45 @@ give a list of all permutations of elements in `expr`.
 
 @doap Permutations(x::Mxpr) = tolistoflistsfixed(Combinatorics.permutations(margs(x)))
 
+### Subsets
+
+@mkapprule Subsets :nargs => 1:2  """
+    Subsets(list)
+
+all subsets of `list`, ordered by size, then by position of the elements in `list`.
+
+    Subsets(list, n)
+
+subsets with at most `n` elements.
+
+    Subsets(list, [n])
+
+subsets with exactly `n` elements.
+
+    Subsets(list, [m, n])
+
+subsets with `m` to `n` elements.
+"""
+
+@doap Subsets(x::Mxpr) = subsets(x, 0, length(x))
+@doap Subsets(x::Mxpr, n::Integer) = subsets(x, 0, n)
+@doap function Subsets(x::Mxpr, spec::Mxpr{:List})
+    length(spec) == 1 && isa(spec[1], Integer) && return subsets(x, spec[1], spec[1])
+    length(spec) == 2 && isa(spec[1], Integer) && isa(spec[2], Integer) && return subsets(x, spec[1], spec[2])
+    mx
+end
+
+function subsets(x::Mxpr, m, n)
+    h = mhead(x)
+    res = newargs()
+    for k in max(m, 0):min(n, length(x))
+        for c in Combinatorics.combinations(margs(x), k)
+            push!(res, mxpra(h, collect(Any, c)))
+        end
+    end
+    MListA(res)
+end
+
 ### IntegerPartitions
 
 ## The Mathematica "way" is not very convenient. It is clumsy to control what you
