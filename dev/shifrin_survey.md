@@ -117,7 +117,8 @@ Differences from Mathematica:
 - `Trace()` switches tracing of evaluation on and off; Mma's `Trace(expr)` returns the list of
   evaluation steps (p. 139).
 - Mma's prefix `f @ x` has no Symata form; postfix `x // f` is `x |> f`.
-- `Unique()` gives Julia gensyms, printed as `var"##142"`; Mma gives `$142` (p. 312).
+- `Unique()` gives Julia gensyms, printed as `var"##142"`; Mma gives `$142` (p. 312). Decided
+  (2026-12-06): keep the Julia form for now; revisit if it gets in the way.
 - Slow, for later (Ch. VI performance work): `fibProcList(1000)`, a `For` loop with part
   assignment, takes 0.1 s (p. 317).
 - `_Matrix` tests for the Julia type `Matrix`, so it never matches an expression with head
