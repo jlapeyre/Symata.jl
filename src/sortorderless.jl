@@ -270,6 +270,8 @@ _jslexless(x::T,y::T) where {T} = symlexless(x,y)
 # Real numbers of different types are ordered by value, as in Mma (1/2 < 1.5 < 2); equal values
 # (1 and 1.0) by type. Before, by type only, so 2 < 1/2.
 _jslexless_mixed(x::Real, y::Real) = x == y ? mxtypeorder(typeof(x)) < mxtypeorder(typeof(y)) : x < y
+# An Int and a BigInt of the same value are the same number (as for SameQ): neither is less.
+_jslexless_mixed(x::Integer, y::Integer) = x < y
 _jslexless_mixed(x, y) = mxtypeorder(typeof(x)) < mxtypeorder(typeof(y))
 
 ## Step 2. Sort expression according to jslexless.

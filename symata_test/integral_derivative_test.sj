@@ -154,14 +154,51 @@ T  InverseHankelTransform(ht,k,r,nu) == r^(-m)
 
 T  D(f,x) == 0
 T D(x^2,x) == 2 * x
-T D(x^3,x,2) == 6 * x
-# FIXME Exp is not translated properly
-# We convert Exp(x) = E^x in an apprules. Probably better to convert it
-# postprocessing sympy output or something. Anyway, the tests pass
+T D(x^3,[x,2]) == 6 * x
+# As in Mma, D(expr, x, 2) is not a second derivative: 2 is not a variable.
+T Head(D(x^3,x,2)) == D
 T  D(Exp(x),x) == Exp(x)
 T  D(Exp(Exp(x)),x) == Exp(x) * Exp(Exp(x))
 T  D(ArcTan(x),x) == (1 + x ^ 2) ^ -1
-T  D(BesselJ(1,x),x) == (1//2) * (BesselJ(0,x)) + (-1//2) * (BesselJ(2,x))
+T  D(BesselJ(1,x),x) == (1/2)*(BesselJ(0,x) - BesselJ(2,x))
+T  D(Sin(x)*Exp(x), x) == E^x*Cos(x) + E^x*Sin(x)
+T  D(x^x, x) == x^x*(1 + Log(x))
+T  D(Log(2, x), x) == 1/(x*Log(2))
+T  D(Sqrt(1 + x^2), x) == x/Sqrt(1 + x^2)
+T  D(x*y*z, x, y) == z
+T  D(x^2*y, [[x, y]]) == [2*x*y, x^2]
+T  D([x^2, Sin(x)], x) == [2*x, Cos(x)]
+T  D(a*x^2 + b*x + c == 0, x) == (b + 2*a*x == 0)
+T  D(Tan(x), [x, 0]) == Tan(x)
+
+# Unknown functions: Derivative(n...)(f), as in Mma.
+T  D(f(x), x) == Derivative(1)(f)(x)
+T  D(f(x), [x, 3]) == Derivative(3)(f)(x)
+T  D(f(x^2), x) == 2*x*Derivative(1)(f)(x^2)
+T  D(f(x, y), y) == Derivative(0,1)(f)(x,y)
+T  D(f(x, y), x, y) == Derivative(1,1)(f)(x,y)
+T  D(Derivative(1)(f)(x), x) == Derivative(2)(f)(x)
+T  D(f(g(x)), x) == Derivative(1)(f)(g(x))*Derivative(1)(g)(x)
+T  D(f(x)^2, f(x)) == 2*f(x)
+T  D(BesselJ(n, x), n) == Derivative(1,0)(BesselJ)(n, x)
+T  D(Abs(x), x) == Derivative(1)(Abs)(x)
+
+# Derivative of a known function is a pure function.
+T  Derivative(1)(Sin)(t) == Cos(t)
+T  Derivative(2)(Function(Slot(1)^3))(t) == 6*t
+T  Derivative(0)(f) == f
+ h(x_) := x^3
+T  Derivative(1)(h)(5) == 75
+T  D(h(x), x) == 3*x^2
+ ClearAll(h)
+
+# Through SymPy and back
+T  DSolve(D(f(x), x) - f(x), f(x)) == (f(x) == C1*E^x)
+T  Integrate(D(f(x), x), x) == f(x)
+T  Normal(Series(f(x), [x, 0, 2])) == f(0) + x*Derivative(1)(f)(0)
+T  Simplify(D(f(x^2), x)) == 2*x*Derivative(1)(f)(x^2)
+T  Simplify(D(f(x, y), x, y)) == Derivative(1,1)(f)(x,y)
+ ClearAll(f, g, a, b, c, n, t)
 
 ### Product
 

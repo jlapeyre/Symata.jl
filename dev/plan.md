@@ -40,8 +40,11 @@ Currently SymPy, close to the core (first group, roughly in this order):
   `ExpandA` an alias). 2-4x faster than SymPy; a product of several sums is only at parity
   (each term goes through the evaluator; building canonical terms directly is the next step).
   Needed a consistent canonical order first (merged: canonical-times, canonical-times-fix).
-- `D`: SymPy `diff`. Differentiation is rule-based: chain rule plus a table of derivatives of
-  builtin functions. Needs a representation of unevaluated derivatives (`Derivative`).
+- `D`: DONE 2026-12-06 (`src/derivative.jl`): rules plus a table of partial derivatives
+  (D_TABLE_SRC, Symata syntax in Slot(i)); `Derivative(n...)(f)(args)` as in Mma, evaluated to a
+  pure function when known; converts to/from SymPy Derivative and Subs (src/sympy.jl).
+  Not done: D of Integrate (fundamental theorem), Piecewise, NonConstants option, user-set
+  derivatives (`Derivative(1)(f) = ...` as a definition).
 - `Collect`, `CoefficientList`: DONE 2026-12-06 (`src/collect.jl`, Mma semantics, several variables).
 
 Second group, needs a polynomial layer (multivariate polynomials, GCD) first; decide whether

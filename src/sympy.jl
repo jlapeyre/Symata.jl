@@ -373,7 +373,6 @@ function populate_py_to_mx_dict()
                     (sympy.Add, :Plus),
                     (sympy.Mul, :Times),
                     (sympy.Pow ,:Power),
-                    (sympy.Derivative, :D),  ## We need to implement or handle Derivative
                     (sympy.Tuple, :List),
                     (sympy.oo, :Infinity),
                     (sympy.zoo,:ComplexInfinity),
@@ -501,6 +500,39 @@ function pytosj_heaviside(pyexpr)
     return mxpr(:HeavisideTheta, map(pytosj, args)...)
 end
 
+# SymPy Derivative(f(x, y), (x, n), ...) of a function of distinct symbols is
+# Derivative(n, 0)(f)(x, y), as in Mma. A derivative of anything else is D(expr, [x, n], ...),
+# which Symata evaluates.
+function pytosj_derivative(pyexpr)
+    e = pyexpr.expr
+    vcs = [pyany(vc.args) for vc in pyany(pyexpr.variable_count)]
+    if pytruth(e.is_Function)
+        args = pyany(e.args)
+        distinct = all(i -> !any(j -> pyequal(args[i], args[j]), 1:i-1), eachindex(args))
+        if all(a -> pytruth(a.is_Symbol), args) && distinct
+            ns = zeros(Int, length(args))
+            ok = true
+            for (v, n) in vcs
+                i = findfirst(a -> pyequal(a, v), args)
+                i === nothing && (ok = false; break)
+                ns[i] += pyconvert(Int, n)
+            end
+            if ok
+                f = _pytosj(e)
+                return mxpr(mxpr(mxpr(:Derivative, Any[ns...]), mhead(f)), margs(f))
+            end
+        end
+    end
+    return mxpr(:D, _pytosj(e), (mxpr(:List, _pytosj(v), _pytosj(n)) for (v, n) in vcs)...)
+end
+
+# Subs(expr, (x, ...), (a, ...)) is ReplaceAll(expr, [x => a, ...]).
+function pytosj_subs(pyexpr)
+    (e, vars, pts) = pyany(pyexpr.args)
+    rules = [mxpr(:Rule, _pytosj(v), _pytosj(p)) for (v, p) in zip(pyany(vars), pyany(pts))]
+    return mxpr(:ReplaceAll, _pytosj(e), mxpr(:List, rules...))
+end
+
 function populate_rewrite_dict()
     py_to_mx_rewrite_function_dict[sympy_True] = x -> true
     py_to_mx_rewrite_function_dict[sympy_False] = x -> false
@@ -509,6 +541,8 @@ function populate_rewrite_dict()
     # SymPy >= 1.9 adds the value at zero, H0 = 1/2, as a second argument: Heaviside(x, 1/2).
     # Drop this default, so that we get HeavisideTheta(x), as with earlier SymPy.
     py_to_mx_rewrite_function_dict[sympy.Heaviside] = pytosj_heaviside
+    py_to_mx_rewrite_function_dict[sympy.Derivative] = pytosj_derivative
+    py_to_mx_rewrite_function_dict[sympy.Subs] = pytosj_subs
 
     for (fname,pyftype, sjsymbolstr) in (("greater_than_equal", :sympy_GreaterThan, ">="),
                                          ("less_than_equal", :sympy_LessThan, "<="),
@@ -859,6 +893,10 @@ end
 ## Sympy functions are called here.
 @headdispatch function _sjtopy(mx::Mxpr)
     @sjdebug(3,"Mxpr ", mx)
+    h = mhead(mx)
+    if is_Mxpr(h) && is_Mxpr(mhead(h), :Derivative) && length(h) == 1 && length(mhead(h)) == length(mx)
+        return sjtopy_derivative(mx)
+    end
     if mhead(mx) in keys(mx_to_py_dict)
         @sjdebug(1,"In mx_to_py_dict ", mx, " pyhead ", mx_to_py_dict[mhead(mx)] )
         return mx_to_py_dict[mhead(mx)](map(_sjtopy, mx.args)...) # calling a function in our dictionary
@@ -871,6 +909,34 @@ end
     else
         return pyfunc(map(_sjtopy, mxargs)...)
     end
+end
+
+# Derivative(n1, ...)(f)(u1, ...) is SymPy Derivative(f(x1, ...), (x1, n1), ...), with Subs
+# for the arguments that are not distinct symbols.
+function sjtopy_derivative(mx)
+    ns = margs(mhead(mhead(mx)))
+    f = mhead(mx)[1]
+    vars = Any[]
+    dummies = Any[]
+    points = Any[]
+    seen = Set{Symbol}()
+    for (i, a) in enumerate(margs(mx))
+        if a isa Symbol && !(a in seen)
+            push!(seen, a)
+            push!(vars, a)
+        else
+            d = sympy.Dummy("xi_$i")
+            push!(vars, d)
+            push!(dummies, d)
+            push!(points, _sjtopy(a))
+        end
+    end
+    pyvars = [v isa Symbol ? _sjtopy(v) : v for v in vars]
+    e = _sjtopy(mxpr(f, vars...))
+    specs = [pytuple((pyvars[i], ns[i])) for i in eachindex(ns) if ns[i] > 0]
+    d = sympy.Derivative(e, specs...)
+    isempty(dummies) && return d
+    return sympy.Subs(d, pytuple(dummies), pytuple(points))
 end
 
 #### Symbol

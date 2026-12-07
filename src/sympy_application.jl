@@ -294,39 +294,7 @@ register_sjfunc_pyfunc("Series", "series")
 
 #### D  (derivative)
 
-## TODO: Implement D and Derivative in Symata. This will still fall through to SymPy
-## TODO: In Mma the derivative of a function returns a pure function.
-
-@sjdoc D """
-    D(expr, x)
-
-give the partial derivative of `expr` with respect to `x`.
-
-    D(expr,[x,n])
-
-give the `n`th partial derivative.
-
-    D(expr,[x,n1],y,[z,n2])
-
-give the mixed derivative.
-"""
-
-@builtin function apprules(mx::Mxpr{:D})
-    pymx = sjtopy(mx[1])
-    pyspec = []
-    for dspec in margs(mx)[2:end]  # D(expr, [x,1], y, ...) --> diff(expr,x,1,y,...)
-        if is_Mxpr(dspec, :List)
-            for xdspec in margs(dspec)
-                push!(pyspec,sjtopy(xdspec))
-            end
-        else
-            push!(pyspec,sjtopy(dspec))
-        end
-    end
-    pyderivative = sympy.diff(pymx,pyspec...)
-    return pytosj(pyderivative)
-end
-
+# D and Derivative are in derivative.jl. Here only the name for translation to SymPy.
 register_sjfunc_pyfunc("D", "diff")
 
 #### Together
