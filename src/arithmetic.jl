@@ -245,6 +245,7 @@ end
 # function _mpow(x::T,y::Rational{V}) where {T<:Integer, V<:Integer}
 @headdispatch function _mpow(x::Integer, y::Rational{V}) where {V<:Integer}
     x == 1 && return x
+    x == 0 && return y > 0 ? zero(x) : ComplexInfinity
     local gotneg::Bool
     if x < 0
         x = -x

@@ -27,8 +27,17 @@ end
 # Numbers that are not bits types (BigInt inside Rational or Complex, etc.)
 sameq(x::Number, y::Number) = typeof(x) === typeof(y) && x == y
 
+# As in Mathematica, floats that differ in at most their last seven binary digits are the same.
+function sameq(x::T, y::T) where T <: Union{Float64, BigFloat}
+    x == y && return true
+    (isfinite(x) && isfinite(y)) || return false
+    abs(x - y) <= 128 * eps(max(abs(x), abs(y)))
+end
+sameq(x::Complex{T}, y::Complex{T}) where T <: Union{Float64, BigFloat} = sameq(real(x), real(y)) && sameq(imag(x), imag(y))
+# Int and BigInt are the same integer, as in patterns
+sameq(x::Integer, y::Integer) = x == y
+sameq(x::Rational{<:Integer}, y::Rational{<:Integer}) = x == y
 sameq(x::BigInt,y::BigInt) = (x == y)
-sameq(x::BigFloat,y::BigFloat) = (x == y)
 sameq(x::String,y::String) = (x == y)
 sameq(x) = true
 sameq() = true

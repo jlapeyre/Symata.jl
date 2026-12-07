@@ -91,6 +91,9 @@ T  0 * Indeterminate == Indeterminate
 T  0 * Infinity == Indeterminate
 T  0 * ComplexInfinity == Indeterminate
 T  1/0 == ComplexInfinity
+T Sqrt(0) === 0
+T 0^(1/3) === 0
+T 0^(-1/2) == ComplexInfinity
 T 0/0 == Indeterminate
 T  a * 3 * ComplexInfinity == ComplexInfinity
 

@@ -152,6 +152,15 @@ T Not(SameQ(a,b))
 T Not(SameQ(3,3.0))
 T SameQ(3,3)
 T SameQ("cat", "cat")
+# Machine floats differing in the last seven binary digits are the same, as in Mathematica
+T SameQ(1.7320508075688772, 1.7320508075688774)
+T SameQ(1.0, 1.000000000000001)
+T Not(SameQ(1.0, 1.0000000000001))
+T UnsameQ(1.0, 1.0000000000001)
+T SameQ(0.0, -0.0)
+T SameQ(f(1.0), f(1.000000000000001))
+T SameQ(BI(2), 2)
+T SameQ(f(BI(2)), f(2))
 
 ### Equal
 
