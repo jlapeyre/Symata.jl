@@ -204,6 +204,9 @@ end
 
 # Substitution is hygienic: a pattern name is not replaced inside a `Function`, `Module` or `With`
 # that binds the same name. Initial values of `Module` and `With` locals are substituted.
+# This differs from Mathematica, which substitutes rule parameters textually, also into the
+# local variable list: `f(x_) := Module([x = 10], x)` gives `Module([5 = 10], ...)` and an
+# error for `f(5)` in Mma, 10 in Symata. Chosen deliberately (stage E); see dev/core.md.
 
 # `st` with the slots of `syms` unbound
 function mask_names(st::MState, syms)

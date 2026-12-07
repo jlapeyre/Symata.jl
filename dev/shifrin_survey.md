@@ -103,11 +103,11 @@ Missing features:
 - Same cause: `incrementByN(n_) := Function(x, x += n, HoldFirst)` increments the local copy,
   not the variable passed (p. 203); `Function(t, Hold(t))(2)` gives `Hold(t!1)`;
   `nestedF(3)` shows `y$(x!77 + y)` rather than Mma's `Function(y$, 3 + y$)`. Stage E.
-- Parameters are not substituted textually into the body of a rule. With `fM(x_) := Module([x = 10], Print(x))`,
-  Mma gives `Module([5 = 10], ...)` and an error for `fM(5)`; with `HoldAll` and `fM(a)`, the
-  local variable shadows `a`. Symata prints 10 in both cases. Stage E (p. 192-194).
-
 Differences from Mathematica:
+- Substitution of rule parameters is hygienic, by decision (stage E, 2026-12-06): a parameter is
+  not substituted inside a `Module`, `With` or `Function` in the right-hand side that binds the
+  same name. With `fM(x_) := Module([x = 10], Print(x))`, Mma substitutes textually, giving
+  `Module([5 = 10], ...)` and an error for `fM(5)`; Symata prints 10 (p. 192-194).
 - `iterSort([sorted_List, []])` is put before `iterSort([sorted_List, unsorted_List])`: Symata ranks
   `[]` as more specific. In the book (Mma 5/6) it was put after and never tried (p. 298).
 - SubValues are stored and listed with the `DownValues` of the innermost head symbol.
