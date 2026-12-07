@@ -147,6 +147,9 @@ merge!(MTOJSYM, inverse_comparison_translation)
 
 function jtomsym(x::Symbol)
     check_autoload(x)  # trigger autoload of Symata language code
+    # JTOMSYM_ONEWAY holds Expr heads (vcat, ref, ...). A symbol with the same name, such as
+    # a variable `row`, is not translated.
+    haskey(JTOMSYM_ONEWAY, x) && return x
     if haskey(JTOMSYM,x)
         return JTOMSYM[x]
     end
