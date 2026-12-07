@@ -128,7 +128,12 @@ function topy(x::Complex{BigFloat})
 end
 
 # Keyword arguments for a Python call
-pykws(kws) = (Symbol(k) => topy(v) for (k, v) in kws)
+pykws(kws) = (Symbol(k) => _pykwval(v) for (k, v) in kws)
+
+# A keyword value that is an expression, such as `extension => Sqrt(2)`, is converted to SymPy.
+# Other values (numbers, option names such as `Method => Groebner`) as by `topy`.
+_pykwval(v::Union{Mxpr, Complex, Rational}) = sjtopy(v)
+_pykwval(v) = topy(v)
 
 # Python `==` returning a Julia Bool
 pyequal(a::Py, b::Py) = pyeq(Bool, a, b)

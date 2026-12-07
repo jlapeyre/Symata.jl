@@ -80,3 +80,7 @@ T 10000/Divisors(10000) == Reverse(Divisors(10000))
  ClearAll(x1,x2,x3,t,x)
 
 
+
+# SymPy options whose values are expressions (issues #68, #116)
+T Factor(x^2 - 2, extension => Sqrt(2)) == (x - Sqrt(2))*(x + Sqrt(2))
+T Factor(x^2 + 1, extension => I) == (x - I)*(x + I)
