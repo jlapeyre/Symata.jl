@@ -130,7 +130,21 @@ end
 @headdispatch function jslexless(x::Mxpr{:Power}, y::Mxpr{:Power})
     jslexless(base(x),base(y)) || (!jslexless(base(y),base(x))) &&  jslexless(expt(x),expt(y))
 end
-@headdispatch jslexless(x::Mxpr{:Times}, y::Mxpr{:Times}) = jslexless(x[end],y[end])
+# Compare factors from the last one back, as Mma does: a*b*c < b^2*c, x^3*y^2 < x^9*y^2. If one
+# product ends with the other, the shorter one is less. Comparing only the last factors left
+# a*b*c and b^2*c unordered, so a sum's order depended on how it was built, and terms that
+# differ only by a coefficient could end up apart and not be combined.
+@headdispatch function jslexless(x::Mxpr{:Times}, y::Mxpr{:Times})
+    nx = length(x)
+    ny = length(y)
+    for i in 0:min(nx, ny)-1
+        xi = x[nx-i]
+        yi = y[ny-i]
+        jslexless(xi, yi) && return true
+        jslexless(yi, xi) && return false
+    end
+    return nx < ny
+end
 @headdispatch jslexless(x::Mxpr{:Times}, y::Mxpr{:Power}) = jslexless(x[end],y)
 @headdispatch jslexless(x::Mxpr{:Power}, y::Mxpr{:Times}) = jslexless(x,y[end])
 

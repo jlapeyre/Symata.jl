@@ -44,6 +44,18 @@ T Args(a^(b+c)*a^d) == [a,b + c + d]
 T Args(a^(b+c)*a^d*a) == [a,1 + b + c + d]
 T Args(a^(b+c)*a^d*a*a^3) == [a,4 + b + c + d]
 
+# Products are compared from the last factor back (Mma's order). Before, only the last factors
+# were compared, so the order of a sum depended on how it was built, and like terms could fail
+# to combine.
+T Apply(List, 3*b^2*c + 6*a*b*c) == [6*a*b*c, 3*b^2*c]
+T Apply(List, 6*a*b*c + 3*b^2*c) == [6*a*b*c, 3*b^2*c]
+T Apply(List, x^9*y^2 + x^3*y^2) == [x^3*y^2, x^9*y^2]
+T Apply(List, x^3*y^2 + x^9*y^2) == [x^3*y^2, x^9*y^2]
+T Apply(List, a*b*c + b*c) == [b*c, a*b*c]
+T 2*a*b*c + 3*b^2*c - 2*a*b*c == 3*b^2*c
+T Expand((1+x)^4*(1+y)^2) - Expand((1+y)^2*(1+x)^4) == 0
+ ClearAll(a,b,c,x,y)
+
 # FIXME: this should return true.
 # T Apply(List, a + b*a + b) == [a,b,a*b]
 
