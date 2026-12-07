@@ -83,3 +83,8 @@ T ToString(N(Pi)) == "3.141592653589793"
 BigFloatFormat(20)
 T ToString(N(Pi,40)) == "3.1415926535897932385"
 BigFloatFormat(Full)
+
+# ^ is right associative
+ClearAll(x, a, b)
+T ToString((x^a)^b) == "(x^a)^b"
+T ToString(x^(a^b)) == "x^a^b"
