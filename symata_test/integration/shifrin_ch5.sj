@@ -734,3 +734,100 @@ changeList = [[c, 2], [b, 5], [c, 4], [c, 7], [c, 2], [b, 5], [d, 2], [c, 8], [c
 T FoldList((u, v) -> ReplacePart(u, Apply(Sequence, v)), testlist, changeList)[-1] == [a, d, 18, c, b, c, c, c, 4, 41]
 T Fold((u, v) -> ReplacePart(u, Apply(Sequence, v)), testlist, Take(changeList, 3)) == [60, c, 18, c, b, 25, 69, 80, 4, 41]
 ClearAll(testlist, changeList, a, b, c, d, e, f, x, y)
+# pg 331-332, running mean and standard deviation with FoldList
+averIter(prevaver_, n_, newel_) := n/(n + 1)*prevaver + 1/(n + 1)*newel
+T Module([n = 0], FoldList((u, v) -> averIter(u, Increment(n), v), 0, Range(5))) == [0, 1, 3/2, 2, 5/2, 3]
+sigmaIter([prevaver_, prevsigma_], nold_Integer, newel_) := Module([newaver, newsigma], (newaver = averIter(prevaver, nold, newel); newsigma = Sqrt(1/(nold + 1)*((nold*prevsigma^2) + nold/(nold + 1)*(prevaver - newel)^2)); [newaver, newsigma]))
+meanSt(x_List) := Total(x)/Length(x)
+sigmaSt(x_List) := Sqrt(Total((x - meanSt(x))^2)/Length(x))
+meanAndSigmaAccumulative(x_List) := Module([n = 0], Rest(FoldList((u, v) -> sigmaIter(u, Increment(n), v), [0, 0], x)))
+T meanAndSigmaAccumulative(Range(5)) == [[1, 0], [3/2, 1/2], [2, Sqrt(2/3)], [5/2, Sqrt(5)/2], [3, Sqrt(2)]]
+T Map(x -> [meanSt(x), sigmaSt(x)], Map(Range, Range(5))) == meanAndSigmaAccumulative(Range(5))
+T Map(x -> [meanSt(x), sigmaSt(x)], Map(Range, Range(50))) == meanAndSigmaAccumulative(Range(50))
+ClearAll(averIter, sigmaIter, meanSt, sigmaSt, meanAndSigmaAccumulative, n)
+# pg 333-339, Gram-Schmidt orthogonalization
+vec1 = [a1, b1, c1]
+vec2 = [a2, b2, c2]
+T Dot(vec1, vec2) == a1*a2 + b1*b2 + c1*c2
+T α*vec1 + β*vec2 == [a1*α + a2*β, b1*α + b2*β, c1*α + c2*β]
+oneStepOrtogonalize(vec_List, []) := vec
+oneStepOrtogonalize(vec_List, vecmat_`MatrixQ`) := Fold((u, v) -> u - Dot(vec, v)/Dot(v, v)*v, vec, vecmat)
+T oneStepOrtogonalize([1, 1, 2], [[1, 0, 0], [0, 0, 1]]) == [0, 1, 0]
+startVectors = [[1, 2, 3], [5, 2, 7], [3, 5, 1]]
+result = Fold((u, v) -> Append(u, oneStepOrtogonalize(v, u)), [], startVectors)
+T result == [[1, 2, 3], [20/7, -16/7, 4/7], [7/3, 7/3, -7/3]]
+T Outer(Dot, result, result, 1) == [[14, 0, 0], [0, 96/7, 0], [0, 0, 49/3]]
+GSOrthogonalize(startvecs_`MatrixQ`) := Fold((u, v) -> Append(u, oneStepOrtogonalize(v, u)), [], startvecs)
+T GSOrthogonalize([[1, 2], [5, 3], [4, 7]]) == [[1, 2], [14/5, -7/5], [0, 0]]
+normalize(vec_List) := vec/Sqrt(Dot(vec, vec))
+GSOrthoNormalize(startvecs_`MatrixQ`) := Map(normalize, GSOrthogonalize(startvecs))
+newresult = GSOrthoNormalize(startVectors)
+T Simplify(Outer(Dot, newresult, newresult, 1)) == IdentityMatrix(3)
+randomOrthogonal(n_Integer`Positive`) := GSOrthoNormalize(NestWhile(x -> Array(y -> RandomReal(), [n, n]), [[0]], x -> Det(x) === 0))
+ro = randomOrthogonal(5)
+T Chop(Dot(ro, Transpose(ro)) - IdentityMatrix(5)) == ConstantArray(0, [5, 5])
+ClearAll(vec1, vec2, oneStepOrtogonalize, startVectors, result, GSOrthogonalize, normalize, GSOrthoNormalize, newresult, randomOrthogonal, ro)
+# pg 339-340, local maxima with FoldList
+lst = [12, 13, 33, 20, 22, 12, 10, 15, 1, 17, 31, 21, 38, 7, 36, 31, 35, 14, 1, 15, 20, 13, 25, 2, 1]
+localMaxListProc(x_List) := Module([i, temp, len = Length(x), reslist, solctr], (For(( reslist = Table(Null, [len]); temp = 0; i = solctr = 1), i <= len, Increment(i), If(temp < x[i], reslist[Increment(solctr)] = temp = x[i])); Drop(reslist, -(len - solctr + 1))))
+T localMaxListProc(lst) == [12, 13, 33, 38]
+localMaxList(x_List) := Union(Rest(FoldList(Max, -Infinity, x)))
+T localMaxList(lst) == [12, 13, 33, 38]
+T FoldList(Max, -Infinity, lst)[[1, 2, 3, 4, 13, 14]] == [-Infinity, 12, 13, 33, 33, 38]
+testlst = Table(RandomInteger([1, 20000]), [500])
+T localMaxListProc(testlst) == localMaxList(testlst)
+ClearAll(lst, testlst, localMaxListProc, localMaxList)
+# pg 342-344, FixedPoint
+c(n_`OddQ`) := 3*n + 1
+c(n_`EvenQ`) := n/2
+colSequence(q_Integer) := NestWhileList(c, q, x -> x != 1)
+colSequenceFP(q_Integer) := Drop(FixedPointList(x -> If(x != 1, c(x), 1), q), -1)
+T colSequenceFP(233) == colSequence(233)
+T Length(colSequenceFP(233)) == 84
+testlist = [7, 5, 4, 7, 6, -2, 2, -5, 0, 8, 6, -2, -4, 10, 10]
+T FixedPoint(x -> If(Negative(First(x)), x, Drop(x, 1)), testlist) == [-2, 2, -5, 0, 8, 6, -2, -4, 10, 10]
+T Length(FixedPointList(x -> (x + 3/x)/2, 5.0)) == 8
+T Abs(FixedPoint(x -> (x + 3/x)/2, 5.0) - Sqrt(3.0)) < 10^(-15)
+# pg 345, exact arithmetic never reaches a fixed point; a limit on the iterations stops it
+T FixedPointList(x -> (x + 3/x)/2, 5, 3) == [5, 14/5, 271/140, 132241/75880]
+T Length(FixedPointList(x -> (x + 3/x)/2, 5, 7)) == 8
+ClearAll(c, colSequence, colSequenceFP, testlist)
+# pg 345-348, merging overlapping intervals
+mergeIntervals(ints_List) := ReplaceRepeated(ints, RuleDelayed([e___, [a_, b_], [c_, d_], f___], Condition([e, [a, Max(b, d)], f], c <= b)))
+T mergeIntervals([[1, 3], [2, 4], [5, 7], [6, 8], [7, 9]]) == [[1, 4], [5, 9]]
+T Split([[1, 3], [2, 4], [5, 7], [6, 8], [7, 9]], (u, v) -> u[2] >= v[1]) == [[[1, 3], [2, 4]], [[5, 7], [6, 8], [7, 9]]]
+T Map(x -> Sort(Flatten(x))[[1, -1]], Split([[5, 9], [6, 7], [8, 10]], (u, v) -> u[2] >= v[1])) == [[5, 9], [8, 10]]
+mergeIntsOneStep(ints_List) := Map(x -> Part(Sort(Flatten(x)), [1, -1]), Split(ints, (u, v) -> u[2] >= v[1]))
+mergeInts(ints_List) := FixedPoint(mergeIntsOneStep, ints)
+T mergeInts([[1, 3], [2, 4], [5, 7], [6, 8], [7, 9]]) == [[1, 4], [5, 9]]
+T mergeInts([[5, 9], [6, 7], [8, 10]]) == [[5, 10]]
+randomIntervals(min_Integer, max_Integer, maxrange_Integer`Positive`, intnum_Integer`Positive`) := Module([x], Sort(Table([x = RandomInteger([min, max]), x + RandomInteger([1, maxrange])], [intnum]), (u, v) -> u[1] < v[1]))
+testints = randomIntervals(1, 1000, 15, 100)
+T mergeIntervals(testints) == mergeInts(testints)
+ClearAll(mergeIntervals, mergeIntsOneStep, mergeInts, randomIntervals, testints)
+# pg 348-349, local maxima with FixedPoint
+tlist = [11, 6, 28, 21, 10, 9, 7, 22, 6, 37, 20, 5, 27, 30, 7, 3, 19, 35, 30, 8]
+T Split(tlist, GreaterEqual) == [[11, 6], [28, 21, 10, 9, 7], [22, 6], [37, 20, 5], [27], [30, 7, 3], [19], [35, 30, 8]]
+T FixedPoint(Function(Map(First, Split(Slot(1), GreaterEqual))), tlist) == [11, 28, 37]
+ClearAll(tlist)
+# pg 350-353, Through and Operate
+T Through(p(f, g, h)(x)) == p(f(x), g(x), h(x))
+T Through((Sin*Cos)(x)) == Cos(x)*Sin(x)
+T Through([f1, f2, f3](x)) == [f1(x), f2(x), f3(x)]
+T Sin/Cos === Times(Power(Cos, -1), Sin)
+T Map(y -> If(Head(y) === Symbol, y(x), y), Sin/Cos, [-1]) == Sin(x)/Cos(x)
+ineq(x_, y_) := Function(x < Slot(1) <= y)
+T Map(ineq(1, 5), [1, 3, 5]) == [False, True, True]
+rl = [a, b, c, d, e, f]
+pl = [0.1, 0.2, 0.1, 0.15, 0.25, 0.2]
+funs = Apply(ineq, Partition(FoldList(Plus, 0, pl), 2, 1), [1])
+T Through(funs(0.979687)) == [False, False, False, False, False, True]
+T First(Extract(rl, Position(Through(funs(0.979687)), True))) == f
+pickObject(objs_List, probs_List) := Condition(First(Extract(objs, Position(Through(Apply(ineq, Partition(FoldList(Plus, 0, probs), 2, 1), [1])(RandomReal())), True))), And(Length(objs) == Length(probs), Apply(Plus, probs) == 1))
+T MemberQ(rl, pickObject(rl, pl))
+stat = Table(pickObject(rl, pl), [100])
+T Total(Map(x -> Count(stat, x), rl)) == 100
+T Operate(f, g(x, y)) == f(g)(x, y)
+ff(Sin) = Cos
+T Operate(ff, Sin(x)) == Cos(x)
+ClearAll(ineq, rl, pl, funs, pickObject, stat, ff, p, f, g, h, x, y, f1, f2, f3, a, b, c, d, e)

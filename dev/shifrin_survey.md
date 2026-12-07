@@ -13,7 +13,7 @@ same; when a rule's right-hand side must not be evaluated early, the book means 
 ## Done
 
 Ch. IV, pp. 121-210 (4.2.8-4.12): the rest of the chapter is about options and is not
-runnable code. Ch. V, pp. 214-330 (5.1-5.5.3.1, through Fold), in `shifrin_ch5.sj`.
+runnable code. Ch. V, pp. 214-354 (the whole chapter), in `shifrin_ch5.sj`.
 
 Fixed (branch `fix-sameq-mod`, merged 2026-12-06):
 - `SameQ(f(x), f(x))` and `SameQ([], [])` were `False` (identity, not structure). Since 2016.
@@ -83,6 +83,13 @@ counted from the depth of the whole expression, not from each part (p. 329, link
 exist (p. 326); `Differences`. The level code in `src/level_specification.jl` is rewritten:
 one range type with possibly negative bounds and a depth-first traversal.
 
+Fixed or added (branch `shifrin-fold2`, Ch. V pp. 330-354): `Sqrt(0)` and `0^(1/3)` stayed
+unevaluated (p. 331); `FixedPoint(f, x, n)` applied `f` `n + 1` times, `FixedPointList` did not
+exist (p. 342); `SameQ` compared machine floats exactly, so `FixedPoint` of the square-root
+iteration with `5.0` alternated between two neighboring floats forever (p. 344): now floats
+differing in at most the last seven binary digits are the same, as in Mma; a product with a
+compound head, `Sin(x)*Power(Cos, -1)(x)` from `Through`, raised a Julia error (p. 350).
+
 Missing features:
 - `Interpolation`, `Plot3D` (p. 283).
 - `Unequal` of lists: `[4] != []` stays unevaluated; Mma gives `True` (p. 126).
@@ -125,7 +132,11 @@ Differences from Mathematica:
 - Mma's prefix `f @ x` has no Symata form; postfix `x // f` is `x |> f`.
 - `Unique()` gives Julia gensyms, printed as `var"##142"`; Mma gives `$142` (p. 312). Decided
   (2026-12-06): keep the Julia form for now; revisit if it gets in the way.
-- Slow, for later (Ch. VI performance work): `fibProcList(1000)`, a `For` loop with part
+- `Sin(x)/Cos(x)` is not rewritten as `Tan(x)` (p. 350).
+- Slow, for later (Ch. VI performance work): `randomOrthogonal(50)` (Gram-Schmidt with `Fold`)
+  takes 0.96 s; the book (2008 hardware) gives 0.12 s (p. 338). `localMaxList` (`Union(Rest(FoldList(Max,
+  -Infinity, x)))`) on 5000 integers takes 0.3 s, 15 times slower than the procedural version;
+  the book has it 3 times faster (p. 340). `fibProcList(1000)`, a `For` loop with part
   assignment, takes 0.1 s (p. 317). `Flatten` of a linked list 20000 deep takes 2.7 s (p. 329;
   Mma: too fast to measure); probably quadratic. Functions other than `Level`, `Cases`, `Count`,
   `Map` compute the depth of each part separately when a level bound is negative, which is
@@ -141,4 +152,4 @@ Differences from Mathematica:
 
 ## Next
 
-Ch. V from p. 330 (5.5.3.2 and the rest of Fold, then FixedPoint, ...).
+Ch. V is done. Next in `plan.md`: stage E, then the deferred performance work and Ch. VI.
