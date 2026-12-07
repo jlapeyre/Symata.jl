@@ -66,7 +66,15 @@ Julia types such as `Array`, or the element with key `n` for `Dict`'s.
 """
 
 # Mma: Part::partw, "Part n of expr does not exist". Warn and leave unevaluated.
+# A part specification for an expression: an integer, `All`, a list of integers, or a span.
+ispartspec(i) = isa(i, Integer) || i === :All || is_Mxpr(i, :Span) ||
+    (is_Mxpr(i, :List) && all(x -> isa(x, Integer), margs(i)))
+
 @doap function Part(texpr, tinds...)
+    if isa(texpr, Mxpr) && !all(ispartspec, tinds)
+        @symwarn("Part: $(join(map(wrapout, tinds), ", ")) is not a valid part specification")
+        return mx
+    end
     try
         getpart2(texpr, tinds...)
     catch e
@@ -298,12 +306,20 @@ function replace_symbol(ex::Mxpr, var, sym)
     mxpra(replace_symbol(mhead(ex), var, sym), mapmargs(a -> replace_symbol(a, var, sym), margs(ex)))
 end
 
-# The same, for several symbols: `tab` maps each to its replacement.
+# The same, for several symbols: `tab` maps each to its replacement. An evaluated (fixed)
+# subexpression that contains none of the symbols is not copied: a copy would not be marked
+# evaluated, so a large list passed to a function using `Module` was evaluated again each
+# time the body used it. Unevaluated parts are copied, since evaluation may change them in place.
 replace_symbols(ex, tab) = ex
 replace_symbols(ex::Symbol, tab) = get(tab, ex, ex)
 function replace_symbols(ex::Mxpr, tab)
+    (is_fixed(ex) && ! occurs_any(ex, tab)) && return ex
     mxpra(replace_symbols(mhead(ex), tab), mapmargs(a -> replace_symbols(a, tab), margs(ex)))
 end
+
+occurs_any(x, tab) = false
+occurs_any(x::Symbol, tab) = haskey(tab, x)
+occurs_any(x::Mxpr, tab) = occurs_any(mhead(x), tab) || any(a -> occurs_any(a, tab), margs(x))
 
 function localize_variable(var,expr::SJSym)
     sym = get_localized_symbol(var)
@@ -525,6 +541,10 @@ end
     end
     return MList(nargs)
 end
+
+# A single integer is the position at level 1, as in `Part`.
+@doap Extract(expr::Mxpr, n::Integer) = doeval(mxpr(:Part, expr, n))
+@doap Extract(expr::Mxpr, n::Integer, h) = mxpr(h, doeval(mxpr(:Part, expr, n)))
 
 @curry_last Extract
 

@@ -183,3 +183,12 @@ T [IntegerPart(1.5), IntegerPart(-1.5), IntegerPart(3/2), IntegerPart(-7/2), Int
 T [FractionalPart(1.5), FractionalPart(-7/2), FractionalPart(7)] == [0.5, -1/2, 0]
 T FractionalPart(Pi) == Pi - 3
 T IntegerPart([1.5, 2.7]) == [1, 2]
+
+# Power with other than two arguments, as in Mma (was a Julia BoundsError)
+ClearAll(a, b, c, x, y, t)
+T Power() == 1
+T Power(x) == x
+T Power(2, 3, 2) == 512
+T Power(a, b, c) == a^(b^c)
+T ReplaceAll([x, x^2, x*y], HoldPattern(Power(t__)) :> ReplaceAll(Power(t), x => 10)) == [x, 100, x*y]
+ClearAll(a, b, c, x, y, t)

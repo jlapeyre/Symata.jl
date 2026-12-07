@@ -588,6 +588,16 @@ end
 function do_Range(iter::SJIterA3{T,V,W}) where {T<:Real,V<:Real,W<:Real}
     n = iter.num_iters
     args = newargs(n)
+    if T <: AbstractFloat || W <: AbstractFloat
+        # As in Mma, imin + k * di rather than adding di repeatedly, which accumulates errors.
+        # A machine float step with exact (maybe BigInt) bounds gives machine floats, as in Mma.
+        F = W <: AbstractFloat ? W : T
+        (imin, di) = promote(convert(F, iter.imin), convert(F, iter.di))
+        @inbounds for i in 1:n
+            args[i] = imin + (i - 1) * di
+        end
+        return args
+    end
     j = iter.imin
     @inbounds for i in 1:n
         args[i] = j
@@ -1029,7 +1039,59 @@ end
 @mkapprule Union
 @doap function Union(exprs::Mxpr...)
     isempty(exprs) && return mxpr(:List)
+    if length(exprs) > 1 && is_Mxpr(exprs[end], :Rule) && exprs[end][1] === :SameTest
+        test = exprs[end][2]
+        return union_sametest(exprs[1:end-1], (x, y) -> trueq(doeval(mxpr(test, x, y))))
+    end
     return mxpra(mhead(exprs[1]), sort!(union(map(margs, exprs)...), lt=sortless))
+end
+
+# Union(lists..., SameTest => test): the sorted elements, dropping each one that `test` finds
+# the same as an element already kept.
+function union_sametest(exprs, same)
+    kept = newargs()
+    for x in sort!(union(map(margs, exprs)...), lt=sortless)
+        any(y -> same(y, x), kept) || push!(kept, x)
+    end
+    mxpra(mhead(exprs[1]), kept)
+end
+
+### Ordering
+
+@mkapprule Ordering :nargs => 1:2 """
+    Ordering(list)
+
+return the positions of the elements of `list` in sorted order: `list[Ordering(list)]` is
+`Sort(list)`.
+
+    Ordering(list, n)
+
+the first `n` positions, or the last `-n` if `n` is negative.
+"""
+
+@doap Ordering(lst::Mxpr) = MListA(Any[i for i in sortperm(margs(lst), lt=sortless)])
+@doap function Ordering(lst::Mxpr, n::Integer)
+    p = sortperm(margs(lst), lt=sortless)
+    abs(n) <= length(p) || return mx
+    MListA(Any[i for i in (n >= 0 ? p[1:n] : p[end+n+1:end])])
+end
+
+### Insert
+
+@mkapprule Insert :nargs => 3 """
+    Insert(list, elem, n)
+
+insert `elem` at position `n` in `list`. If `n` is negative, the position counts from the end:
+`Insert(list, elem, -1)` appends `elem`.
+"""
+
+@doap function Insert(lst::Mxpr, elem, n::Integer)
+    len = length(lst)
+    k = n > 0 ? n : len + n + 2   # the position of `elem` in the result
+    1 <= k <= len + 1 || return mx
+    nargs = copy(margs(lst))
+    insert!(nargs, k, elem)
+    mxpra(mhead(lst), nargs)
 end
 
 @mkapprule Intersection

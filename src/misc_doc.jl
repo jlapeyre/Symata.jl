@@ -124,6 +124,19 @@ represents the algebraic numbers.
 a pattern that matches only if `cond` is true.
 """
 
+@sjdoc Optional """
+    Optional(pat, default)
+    Optional(pat)
+
+a pattern for an argument that may be absent. If it is absent, the name in `pat` is bound to
+`default`. In a head with attribute `OneIdentity`, such as `Times`, the pattern also matches when
+only one argument remains: `ReplaceAll(x^10, Optional(a_, 1)*x^y_ :> [a, y])` gives `[1, 10]`.
+
+`Optional(pat)` takes the default of its position: `0` in `Plus`, `1` in `Times` and in the
+exponent of `Power`. Elsewhere it matches only an argument that is present. Mathematica's
+`Default`, which sets the default for other heads, is not implemented.
+"""
+
 @sjdoc Except """
     Except(expr)
 

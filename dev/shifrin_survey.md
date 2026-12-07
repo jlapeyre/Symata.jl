@@ -2,15 +2,40 @@
 
 Examples from L. Shifrin, *Mathematica Programming: An Advanced Introduction* (2008), run in
 Symata. Plan and conventions: `plan.md`. Working examples become tests in
-`symata_test/integration/shifrin_ch4.sj` (and later files per chapter).
+`symata_test/integration/shifrin_chN.sj`, one file per chapter.
 
 Translation notes: `f[x]` is `f(x)`, `{a, b}` is `[a, b]`, `x_ /; c` is `Condition(x_, c)`,
-`_?p` is `` _`p` ``, `x : p` is `x::p`, `p ..` is `Repeated(p)`, `#1 != 0 &` is
+`_?p` is `` _`p` ``, `x =!= y` is `UnsameQ(x, y)`, `?a` is `Help(a)`, Mma's `Print` is `Println` (Symata's `Print`, as in Julia, adds no newline), `x : p` is `x::p`, `p ..` is `Repeated(p)`, `#1 != 0 &` is
 `(x, y) -> x != 0`, `f[x] =.` is `Unset(f(x))`, `<>` is `StringJoin`, `Attributes[f] = {a}` is `Attributes(f) = [a]`, `#1^2 &` is `x -> x^2` or `Function(Slot(1)^2)`, `##` is `SlotSequence()`; `end` is a Julia keyword and cannot be a variable. The body of `Module` with several
 statements needs parentheses, `Module([y], (a; b))`: in a call, Julia reads `;` as the start of keyword arguments. In the text extracted from the PDF, `->` and `:>` look the
 same; when a rule's right-hand side must not be evaluated early, the book means `:>`.
 
 ## Done
+
+Ch. I-III and Ch. IV pp. 92-120 (2026-12-07, branch `shifrin-early`), in `shifrin_ch1.sj` to
+`shifrin_ch4.sj`. These replace `symata_test/shifrin_test.sj`, which covered pp. 26-27, 66, 79
+and 101-121 in part. Checked against the book: all its expected values agreed with the book,
+but two FIXME comments were wrong (p. 79: the book's `movingAverage` is correct, since
+`Apply(Plus, listOfLists)` adds the lists elementwise; p. 110: the `Optional` example is
+ordinary Mma) and the p. 120 test used data not from the book.
+
+Fixed or added there: `Equal` of an exact numeric quantity and an approximate number,
+`Pi/2 == Pi/2.` (p. 48); `Range` and `Table` with a float step accumulated error, and the
+number of elements depended on `BigIntInput` (p. 59); `Part` assignment with `All` (p. 69),
+`Extract(list, n)` (p. 66), `Ordering`, `Insert`, `Union` with `SameTest` (pp. 76-88);
+`Unset` of SubValues, `ValueQ`, `Help(a)` with `a` assigned (pp. 35-39); `Power(x)` from
+`Power(t__)` (p. 108); `Optional(a_, 1)*x^y_` did not match `x^10`, and `Optional(a_)` with
+the built-in defaults (p. 110); out-of-range part assignment raised a Julia error. `Module`
+copied the whole body to rename locals, so a large list argument lost its evaluated mark and
+was evaluated again at each use in a loop: `movingAverageProc(Range(10000), 10)` (p. 80) took
+71 s, now 1.2 s.
+
+Not fixed (pp. 26-120): `TreeForm`, `Remove`, `SubValues` are not implemented; `Head` of a
+number is the Julia type (`Int64`, not `Integer`); `AppendTo(Range(5), a)` stays unevaluated
+without a message; `Clear(a(b))` gives no message. Of the 1.2 s above, part assignment takes
+0.2 s (20 us each); the rest is the interpreted inner loop, about 5 us per iteration of
+`For(..., sum = sum + x[j])`. Ch. VI work. `ValueQ` has the legacy
+Mma meaning (does evaluation change the expression), not Mma 12's (does it have a value).
 
 Ch. IV, pp. 121-210 (4.2.8-4.12): the rest of the chapter is about options and is not
 runnable code. Ch. V, pp. 214-354 (the whole chapter), in `shifrin_ch5.sj`.
@@ -152,4 +177,4 @@ Differences from Mathematica:
 
 ## Next
 
-Ch. V is done. Next in `plan.md`: stage E, then the deferred performance work and Ch. VI.
+Ch. I-V are done. Next: Ch. VI, pp. 355-408 (performance).

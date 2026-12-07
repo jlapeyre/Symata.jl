@@ -41,6 +41,7 @@ Mostly a rework of the core: pattern matching, evaluation, and flow control.
 - A rule for a `Flat` head applies to part of the arguments in `ReplaceAll`, `ReplaceRepeated`
   and down values, as in Mathematica: `ReplaceAll(a + b + c, a + b => x)` gives `c + x`.
 - A rule whose right-hand side is `False` was never applied: `f(x_) := False` left `f(1)` unevaluated, and `p ./ (p => False)` gave `p`.
+- `Optional` in `Times`, `Plus` or `Power` matches when the other arguments are absent, as in Mathematica: `Optional(a_, 1)*x^y_` matches `x^10` with `a` = 1. `Optional(a_)`, with no default given, takes 0 in `Plus` and 1 in `Times` and in the exponent of `Power` (it raised an error).
 - A `Condition` on the right-hand side counts as part of the left-hand side: `f(x_) := Condition(x^2, x > 0)` and `f(x_) := 0` are two definitions (the second replaced the first).
 
 ### Evaluation and flow control
@@ -101,6 +102,13 @@ Mostly a rework of the core: pattern matching, evaluation, and flow control.
 - Assigning to a protected head (`f(x_) := (x = 5); f(2a)`) raised an error that aborted evaluation. `Set` now warns and returns the right-hand side, as in Mathematica; so does assigning to a number.
 - `NestWhile(f, expr, test)` and `NestWhileList` applied `f` once before testing; now `test` is applied to `expr` first, as in Mathematica. They take the optional arguments `m` (the most recent results given to `test`; also `All` and `[mmin, m]`), `max`, and `n`.
 - `Array(f, [n1, n2, ...])` evaluated `f` once, with symbolic indices, so `Array(x -> RandomInteger(9), [3])` gave three equal numbers. `Array(f, n, [a, b])` gives `n` values from `a` to `b` (it gave `n + 1`).
+- `Equal` compares an exact numeric quantity with an approximate number numerically: `Pi/2 == Pi/2.` is `True` (it stayed unevaluated). Two approximate numbers are equal if they differ in at most their last seven binary digits, as in Mathematica.
+- `Range` and `Table` with a float step compute `imin + k*di`, as Mathematica does, so errors do not accumulate, and give the same number of elements with `BigIntInput(True)`.
+- `Part` assignment takes `All` and lists of indices: `m[All, 2] = [a, b]`. An assignment to a part that does not exist warns and changes nothing (it raised a Julia error).
+- `Extract(expr, n)` with an integer `n`. `Ordering`, `Insert`, and the `SameTest` option of `Union` are new.
+- `Unset` removes SubValues such as `a(b)(1) = x`. `ValueQ` is new (it has the legacy Mathematica meaning: for an expression, whether evaluating it changes it). `Help(a)` works when `a` has a value.
+- `Power()` is 1, `Power(x)` is `x`, and `Power(a, b, c)` is `a^(b^c)` (they raised Julia errors).
+- A function defined with `Module` that loops over a large list argument was very slow: each use of the list in the loop evaluated it again. Shifrin's `movingAverageProc` on 10000 numbers took 71 s, now 1.2 s.
 - `Permutations` returns distinct permutations: `Permutations([1, 1, 3])` has 3 elements, not 6.
 - `Range(1, 5, -1)`, `Range(-2)`, and `Table` with an empty iterator with a step raised a Julia error; they give `[]`.
 - `Plus` and `Times` with fewer than two arguments are printed in full: `Hold(Plus(x))` was shown as `Hold(x)`.

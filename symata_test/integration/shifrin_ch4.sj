@@ -1,6 +1,173 @@
 # Examples from L. Shifrin, "Mathematica Programming: An Advanced Introduction" (2008),
-# chapter IV, from p. 121 on. Pages 26-121 are in ../shifrin_test.sj.
-# Random data in the book is replaced by the values printed there.
+# chapter IV, rules, patterns and functions (pp. 92-213).
+# Random data in the book is replaced by the values printed there. Mma's `x /; c` is
+# `Condition(x, c)`, `x_?p` is `` x_`p` ``, `expr /. rule` is `expr ./ rule`, `=!=` is `UnsameQ`.
+
+# pg 92-94, rules
+ClearAll(a, b, c, d, e, f, g, h, q, x, y, z, t, ourrule)
+ourrule = a => b
+T ToString(FullForm(ourrule)) == "Rule(a,b)"
+T f(a) ./ ourrule == f(b)
+T f(a, g(a, h(a))) ./ (a => b) == f(b, g(b, h(b)))
+T [[[a]]] ./ ([x_] :> q(x)) == q([[a]])
+T [[[a]]] ./ ([x_] :> q(x)) ./ ([x_] :> q(x)) == q(q([a]))
+T [[[a]]] ./ ([x_] :> q(x)) ./ ([x_] :> q(x)) ./ ([x_] :> q(x)) == q(q(q(a)))
+T [[[a]]] ./ (List => q) == q(q(q(a)))
+T [f(x), f(y), f(elephant), f(3)] ./ (f(z_) :> z^2) == [x^2, y^2, elephant^2, 9]
+ClearAll(ourrule)
+
+# pg 95, Rule and RuleDelayed
+sample = [d, e, a, c, a, b, f, a, a, e, g, a]
+T Length(Union(Cases(sample ./ (a => RandomReal()), _Real))) == 1
+T Length(Union(Cases(sample ./ (a :> RandomReal()), _Real))) == 5
+n = 1
+T sample ./ (a => [a, Increment(n)]) == [d, e, [a, 1], c, [a, 1], b, f, [a, 1], [a, 1], e, g, [a, 1]]
+n = 1
+T sample ./ (a :> [a, Increment(n)]) == [d, e, [a, 1], c, [a, 2], b, f, [a, 3], [a, 4], e, g, [a, 5]]
+ClearAll(sample, n)
+T [a, b, c, d] ./ [a => 1, b => 2, d => 4] == [1, 2, c, 4]
+
+# pg 96, a list of lists of rules; rules are tried in order
+T [a, b, c, d] ./ [[a => 1, b => 2], [c => 3, d => 4]] == [[1, 2, c, d], [a, b, 3, 4]]
+T f(a) ./ [a => 5, a => 6] == f(5)
+T f(a) ./ [a => 6, a => 5] == f(6)
+
+# pg 97-98, evaluation and rules
+T Head(Gamma(a)) == Gamma
+T Gamma(a) ./ (a => 5) == 24
+T Gamma(a) ./ (a => Pi) == Gamma(Pi)
+T Abs((Gamma(a) ./ (a => N(Pi))) - 2.2880377953400324) < 10^(-12)
+T [f(Pi), Sin(Pi), Pi^2] ./ (Pi => a) == [f(a), 0, a^2]
+
+# pg 99-100, patterns
+T [x, Sin(x), x^2, x*y, x + y, g(y, x), h(x, y, z), Cos(y)] ./ (_ => a) == a
+T ToString(FullForm((_^_)*Sin(_))) == "Times(Power(Blank(),Blank()),Sin(Blank()))"
+T MatchQ(x^y*Sin(z), (_^_)*Sin(_))
+T MatchQ(Exp(-x^2)^2*Sin(Cos(x - y)^2), (_^_)*Sin(_))
+T MatchQ(x*Sin(z), (_^_)*Sin(_)) == False
+T [x^y*Sin(z), Exp(-x^2)^2*Sin(Cos(x - y)^2)] ./ ((base_^pwr_)*Sin(sinarg_) => [base, pwr, sinarg]) == [[x, y, z], [E, -2*x^2, Cos(x - y)^2]]
+T MatchQ(a^a, b_^b_)
+T MatchQ(a^c, b_^b_) == False
+
+# pg 101-103, patterns for heads and sequences
+testl = [x, Sin(x), x^2, x*y, x + y, g(y, x), h(x, y, z), Cos(y)]
+T testl ./ [f_(x) => f(10)] == [x, Sin(10), x^2, x*y, x + y, g(y, x), h(x, y, z), Cos(y)]
+T ReplaceAll([x, Sin(x), x^2, x*y, x + y, g(x, y), h(x, y, z), Cos(y)], f_(x, z_) => f(10, z)) == [x, Sin(x), 100, 10y, 10 + y, g(10, y), h(x, y, z), Cos(y)]
+T ToString(FullForm(f_(x, z_))) == "Pattern(f,Blank())(x,Pattern(z,Blank()))"
+T ReplaceAll([x, Sin(x), x^2, x*y, x + y, g(y, x), Cos(y)], f_(x, z_) => [["f now ", f], ["z now ", z]]) == [x, Sin(x), [["f now ", Power], ["z now ", 2]], [["f now ", Times], ["z now ", y]], [["f now ", Plus], ["z now ", y]], g(y, x), Cos(y)]
+T ReplaceAll(testl, [f_(x, z_) => f(10, z), f_(z_, x) => f(z, 10)]) == [x, Sin(x), 100, 10y, 10 + y, g(y, 10), h(x, y, z), Cos(y)]
+T ReplaceAll(testl, [f_(x) => f(10), f_(x, z_) => f(10, z), f_(z_, x) => f(z, 10)]) == [x, Sin(10), 100, 10y, 10 + y, g(y, 10), h(x, y, z), Cos(y)]
+T ReplaceAll(testl, [f_(x) => f(10), f_(x, z_) => f(10, z), f_(z_, x) => f(z, 10), f_(x, y_, z_) => f(10, y, z)]) == [x, Sin(10), 100, 10y, 10 + y, g(y, 10), h(10, y, z), Cos(y)]
+T ReplaceAll([g(x, y, z), g(p, q), h(x, y)], g(t__) => [t]) == [[x, y, z], [p, q], h(x, y)]
+T ReplaceAll([g(x, y, z), h(x, y)], f_(t__) => f(t, a)) == [g(x, y, z), h(x, y), a]
+T ReplaceAll([g(x, y, z), h(x, y)], Condition(f_(t__), UnsameQ(f, List)) => f(t, a)) == [g(x, y, z, a), h(x, y, a)]
+T Replace([g(x, y, z), h(x, y)], f_(t__) => f(t, a), 1) == [g(x, y, z, a), h(x, y, a)]
+
+# pg 104-107, rules within rules; Rule vs RuleDelayed
+T testl ./ (Condition(f_(t__), UnsameQ(f, List)) :> [["function", f], ["args", [t]]]) == [x, [["function", Sin], ["args", [x]]], [["function", Power], ["args", [x, 2]]], [["function", Times], ["args", [x, y]]], [["function", Plus], ["args", [x, y]]], [["function", g], ["args", [y, x]]], [["function", h], ["args", [x, y, z]]], [["function", Cos], ["args", [y]]]]
+T testl ./ (f_(t__) :> [["function", f], ["args", [t]]]) == [["function", List], ["args", testl]]
+T ReplaceAll(testl, Condition(f_(t__), UnsameQ(f, List)) :> ReplaceAll(f(t), x => 10)) == [x, Sin(10), 100, 10y, 10 + y, g(y, 10), h(10, y, z), Cos(y)]
+T testl ./ (Condition(f_(t__), UnsameQ(f, List)) :> f(t)) ./ (x => 10) == [10, Sin(10), 100, 10y, 10 + y, g(y, 10), h(10, y, z), Cos(y)]
+T ReplaceAll(testl, Condition(f_(t__), UnsameQ(f, List)) => ReplaceAll(f(t), x => 10)) == testl
+f = "Global function"
+t = "global value"
+T (testl ./ (Condition(f_(t__), UnsameQ(f, List)) => [["function", f], ["args", [t]]]))[2] == [["function", "Global function"], ["args", ["global value"]]]
+T (testl ./ (Condition(f_(t__), UnsameQ(f, List)) :> [["function", f], ["args", [t]]]))[2] == [["function", Sin], ["args", [x]]]
+ClearAll(f, t)
+T Range(6) ./ (_`EvenQ` => Integrate(Exp(-x^2), [x, 0, Infinity])) == [1, Sqrt(Pi)/2, 3, Sqrt(Pi)/2, 5, Sqrt(Pi)/2]
+T ReplaceAll(testl, f_Sin :> ReplaceAll(f, x => 10)) == [x, Sin(10), x^2, x*y, x + y, g(y, x), h(x, y, z), Cos(y)]
+T ReplaceAll(testl, f_Plus :> ReplaceAll(f, x => 10)) == [x, Sin(x), x^2, x*y, 10 + y, g(y, x), h(x, y, z), Cos(y)]
+
+# pg 108-109, pitfalls: Plus(t__) evaluates to t__
+T ReplaceAll(testl, f_Power :> ReplaceAll(f, x => 10)) == [x, Sin(x), 100, x*y, x + y, g(y, x), h(x, y, z), Cos(y)]
+T ReplaceAll(testl, Sin(x) => Sin(10)) == [x, Sin(10), x^2, x*y, x + y, g(y, x), h(x, y, z), Cos(y)]
+T ReplaceAll(testl, Plus(t__) :> ReplaceAll(Plus(t), x => 10)) == [10, Sin(10), 100, 10*y, 10 + y, g(y, 10), h(10, y, z), Cos(y)]
+T ReplaceAll(testl, HoldPattern(Plus(t__)) :> ReplaceAll(Plus(t), x => 10)) == [x, Sin(x), x^2, x*y, 10 + y, g(y, x), h(x, y, z), Cos(y)]
+T ReplaceAll(testl, Power(t__) :> ReplaceAll(Power(t), x => 10)) == [10, Sin(10), 100, 10*y, 10 + y, g(y, 10), h(10, y, z), Cos(y)]
+T ReplaceAll(testl, HoldPattern(Power(t__)) :> ReplaceAll(Power(t), x => 10)) == [x, Sin(x), 100, x*y, x + y, g(y, x), h(x, y, z), Cos(y)]
+T ReplaceAll([f(x), g(x), f(x, y), Sin(x + y), f(), f(x, y, z)], f(t__) :> a*f(t)) == [a*f(x), g(x), a*f(x, y), Sin(x + y), f(), a*f(x, y, z)]
+T ReplaceAll([f(x), g(x), f(x, y), Sin(x + y), f(), f(x, y, z)], x_f :> a*x) == [a*f(x), g(x), a*f(x, y), Sin(x + y), a*f(), a*f(x, y, z)]
+T ReplaceAll([f(x), g(x), f(x, y), Sin(x + y), f(), f(x, y, z)], f(t___) :> a*f(t)) == [a*f(x), g(x), a*f(x, y), Sin(x + y), a*f(), a*f(x, y, z)]
+ClearAll(testl)
+
+# pg 109-110, a polynomial
+testexpr = Expand((1 + x)^10)
+T testexpr ./ (Plus => List) == [1, 10x, 45x^2, 120x^3, 210x^4, 252x^5, 210x^6, 120x^7, 45x^8, 10x^9, x^10]
+T testexpr ./ (Plus => List) ./ (x^(_`EvenQ`) => a) == [1, 10x, 45a, 120x^3, 210a, 252x^5, 210a, 120x^7, 45a, 10x^9, a]
+T testexpr ./ (x^(y_`EvenQ`) :> f(x^y)) == 1 + 10x + 120x^3 + 252x^5 + 120x^7 + 10x^9 + 45f(x^2) + 210f(x^4) + 210f(x^6) + 45f(x^8) + f(x^10)
+newexpr = Replace(testexpr, [Optional(a_, 1)*x^(y_`EvenQ`) :> a*f(x^y), Condition(a_, FreeQ(a, x)) :> f(a)], 1)
+T newexpr == 10x + 120x^3 + 252x^5 + 120x^7 + 10x^9 + f(1) + 45f(x^2) + 210f(x^4) + 210f(x^6) + 45f(x^8) + f(x^10)
+T newexpr ./ [f(z_^k_) :> (z - b)^k, f(1) => 1] == 1 + 10x + 120x^3 + 252x^5 + 120x^7 + 10x^9 + 45(x - b)^2 + 210(x - b)^4 + 210(x - b)^6 + 45(x - b)^8 + (x - b)^10
+ClearAll(testexpr, newexpr)
+
+# pg 111-112, sorting and deleting duplicates with rules
+testlist = [9, 1, 15, 18, 6, 18, 4, 10, 10, 11, 9, 8, 19, 18, 13]
+sortrule = Condition([x___, y_, z_, t___], y > z) :> [x, z, y, t]
+T testlist ./ sortrule == [1, 9, 15, 18, 6, 18, 4, 10, 10, 11, 9, 8, 19, 18, 13]
+T testlist ./ sortrule ./ sortrule == [1, 9, 15, 6, 18, 18, 4, 10, 10, 11, 9, 8, 19, 18, 13]
+T ReplaceRepeated(testlist, sortrule) == [1, 4, 6, 8, 9, 9, 10, 10, 11, 13, 15, 18, 18, 18, 19]
+testlist = [5, 4, 5, 5, 5, 4, 1, 5, 3, 2, 2, 4, 3, 4, 3]
+delrule = [x___, y_, z___, y_, t___] :> [x, y, z, t]
+T testlist ./ delrule == [5, 4, 5, 5, 4, 1, 5, 3, 2, 2, 4, 3, 4, 3]
+T testlist ./ delrule ./ delrule == [5, 4, 5, 4, 1, 5, 3, 2, 2, 4, 3, 4, 3]
+T ReplaceRepeated(testlist, delrule) == [5, 4, 1, 3, 2]
+ClearAll(sortrule, delrule)
+
+# pg 112, a rule-based factorial
+ClearAll(fact)
+frules = [fact(1) => 1, fact(n_Integer) :> n*fact(n - 1)]
+T fact(5) ./ frules == 5*fact(4)
+T fact(5) ./ frules ./ frules == 20*fact(3)
+T ReplaceRepeated(fact(5), frules) == 120
+T Head(fact(5)) == fact
+ClearAll(fact, frules)
+
+# pg 114-116, patterns that check the head
+testlist = [Pi, 1.5, 3/2, 10, y^2, ABC, Sin(x), 15, Cos(Exp(Tan(2)))]
+T testlist ./ (_Integer :> a) == [Pi, 1.5, 3/2, a, y^a, ABC, Sin(x), a, Cos(Exp(Tan(a)))]
+T testlist ./ (x_Integer :> f(x)) == [Pi, 1.5, 3/2, f(10), y^f(2), ABC, Sin(x), f(15), Cos(Exp(Tan(f(2))))]
+T [x, 1, ABC, "never", Pi] ./ (s_String :> StringReverse(s)) == [x, 1, ABC, "reven", Pi]
+T [a, "cat", 3] ./ (x_String :> StringReverse(x)) == [a, "tac", 3]
+testlist = [g(x), x^2, f(x), Cos(x*Tan(y)), f(x, y, z), f(z*Tan(x + y)), h(x, y, z), f(ArcSin(x - y))]
+T testlist ./ (x_f => Sin(x)) == [g(x), x^2, Sin(f(x)), Cos(x*Tan(y)), Sin(f(x, y, z)), Sin(f(z*Tan(x + y))), h(x, y, z), Sin(f(ArcSin(x - y)))]
+testlist = NestList(f, x, 5)
+T testlist ./ (f(x_f) :> x) == [x, f(x), f(x), f(f(x)), f(f(f(x))), f(f(f(f(x))))]
+T testlist ./ (f(x_f) :> x) ./ (f(x_f) :> x) == [x, f(x), f(x), f(x), f(f(x)), f(f(f(x)))]
+T ReplaceRepeated(testlist, f(x_f) :> x) == [x, f(x), f(x), f(x), f(x), f(x)]
+
+# pg 116-118, Condition and PatternTest
+testlist = [0, -3, 3/2, -4, -5, 3, 5/2, -3, 0, 1/2, -4, 3/2, 4, 1/2, 4]
+cubed = [0, -3, 3/2, -4, -5, 27, 5/2, -3, 0, 1/2, -4, 3/2, 64, 1/2, 64]
+T testlist ./ (x_Integer`Positive` :> x^3) == cubed
+T testlist ./ (Condition(x_Integer, Positive(x)) :> x^3) == cubed
+T testlist ./ (Condition(x_, IntegerQ(x) && Positive(x)) :> x^3) == cubed
+ClearAll(ourtest, deleteIf, cubed)
+ourtest(x_Integer) := UnsameQ(Mod(x, 5), 2)
+testlist = [7, 15, 9, 12, 3, 16, 18, 2, 16, 17, 13, 5, 5, 20, 4]
+T ReplaceRepeated(testlist, [x___, Condition(y_Integer, ourtest(y)), z___] :> [x, z]) == [7, 12, 2, 17]
+T testlist ./ (Condition(x_, ourtest(x)) :> Sequence()) == [7, 12, 2, 17]
+T testlist ./ (x_`ourtest` :> Sequence()) == [7, 12, 2, 17]
+deleteIf(lst_List, test_) := lst ./ (x_`test` :> Sequence())
+T deleteIf(testlist, ourtest) == [7, 12, 2, 17]
+
+# pg 119, the procedural version
+T Module([i, j, newlist], (For((i = j = 1; newlist = testlist), i <= Length(testlist), Increment(i), If(Not(ourtest(testlist[i])), newlist[Increment(j)] = testlist[i])); newlist = Take(newlist, j - 1); newlist)) == [7, 12, 2, 17]
+ClearAll(ourtest, deleteIf)
+testlist = Range(30)
+T testlist ./ (x_^2 => Sqrt(x)) == testlist
+T Range(30) ./ (Condition(x_, IntegerQ(Sqrt(x))) :> [Sqrt(x)]) == [[1], 2, 3, [2], 5, 6, 7, 8, [3], 10, 11, 12, 13, 14, 15, [4], 17, 18, 19, 20, 21, 22, 23, 24, [5], 26, 27, 28, 29, 30]
+
+# pg 120
+T Range(100) ./ (Condition(x_Integer, Not(PrimeQ(x))) :> Sequence()) == [2, 3, 5, 7, 11, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47, 53, 59, 61, 67, 71, 73, 79, 83, 89, 97]
+testlist = [[4, 20], [5, 11], [19, 11], [14, 20], [9, 19], [7, 3], [14, 19], [20, 19], [9, 12], [9, 4]]
+exchangerule = Condition([x_, y_], EvenQ(x) && OddQ(y)) :> [y, x]
+T testlist ./ exchangerule == [[4, 20], [5, 11], [19, 11], [14, 20], [9, 19], [7, 3], [19, 14], [19, 20], [9, 12], [9, 4]]
+ClearAll(testlist, exchangerule)
+
+# pg 121, Alternatives
+T [x, 2, Pi, 3/2, 2/5, 4, Sin(y), 8, Cos(z)] ./ (x_Integer | x_Rational => Sqrt(x)) == [x, 2^(1/2), Pi, (2^(-1/2))*(3^(1/2)), (2^(1/2))*(5^(-1/2)), 2, Sin(y), 2(2^(1/2)), Cos(z)]
+ClearAll(a, b, c, d, e, f, g, h, q, x, y, z, t, p)
+
 
 # pg 121, Pattern
 T [x, 2, Pi, 3/2, 2/5, 4, Sin(y), 8, Cos(z)] ./ (x::(_Integer | _Rational) => Sqrt(x)) ==

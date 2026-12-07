@@ -334,7 +334,18 @@ end
 # Mma is not clear but seems to evaluate the first arg to the lhs (the expression
 # whose part we want) exactly once. We should document what we do.
 # We check is_Number several times, because we may have a Dict.
+# Mma: Set::partw, "Part n of expr does not exist". Warn and assign nothing.
 @doap function Set(lhs::Mxpr{:Part}, rhs)
+    try
+        setpart_lhs(mx, lhs, rhs)
+    catch e
+        e isa BoundsError || rethrow()
+        @symwarn("Set: part $(join(map(wrapout, margs(lhs)[2:end]), ", ")) of $(wrapout(lhs[1])) does not exist")
+        doeval(rhs)
+    end
+end
+
+function setpart_lhs(mx, lhs, rhs)
     ex0 = meval(expr(lhs))  # evaluate once, eg, to get expr from symbol.
     tinds = indices(lhs)
     if is_Mxpr(tinds[1], :Sequence) ## is this the correct place to unwrap the Sequence ?
@@ -343,6 +354,11 @@ end
     inds = map(doeval,tinds)
     val = doeval(rhs)
     is_unwinding() && return mx   # a Throw in an index or the rhs: store nothing
+    if any(i -> i === :All || is_Mxpr(i, :List), inds)
+        setparts!(ex0, inds, 1, val)
+        unsetfixed(ex0)
+        return val
+    end
     ex = ex0
     exlast = ex0
     for j in 1:length(inds)-1
@@ -366,6 +382,26 @@ end
     val
 end
 
+
+# Assign `val` to the parts of `ex` at `inds[k:end]`, where an index may be `All` or a list
+# of indices. If `val` is a list with one element for each selected part, the elements are
+# assigned in turn; otherwise each part gets `val`. As in Mma: `m[All, 2] = [a, b, c]`.
+function setparts!(ex, inds, k, val)
+    isa(ex, Mxpr) || symerror("Part assignment: $(wrapout(ex)) has no parts")
+    ind = inds[k]
+    multi = ind === :All || is_Mxpr(ind, :List)
+    positions = ind === :All ? (1:length(ex)) : multi ? margs(ind) : (ind,)
+    vals = (multi && is_Mxpr(val, :List) && length(val) == length(positions)) ? margs(val) : nothing
+    for (n, p) in enumerate(positions)
+        v = vals === nothing ? val : vals[n]
+        if k == length(inds)
+            ex[posnegi(ex, p)] = v
+        else
+            setparts!(get_part_one_ind(ex, p), inds, k + 1, v)
+        end
+    end
+    unsetfixed(ex)
+end
 
 ### Increment
 
@@ -684,12 +720,13 @@ remove the definition of `f` whose lhs is `f(args)`. Other definitions of `f` ar
 @doap function Unset(lhs::Mxpr)
     h = mhead(lhs)
     h === :Unevaluated && length(lhs) == 1 && return doeval(mxpr(:Unset, lhs[1]))
-    isa(h, SJSym) || return mx
-    warncheckprotect(h) || return Null
+    s = rule_symbol(h)   # f(a)(b) = ... is stored with f (Mma's SubValues)
+    isa(s, SJSym) || return mx
+    warncheckprotect(s) || return Null
     nargs = mapmargs(doeval, margs(lhs))   # as in Set
     splice_sequences!(nargs)
     newlhs = mxpra(h, nargs)
-    unset_downvalue(h, mxpr(:HoldPattern, newlhs)) || @symwarn("Unset: assignment for $(wrapout(newlhs)) not found")
+    unset_downvalue(s, mxpr(:HoldPattern, newlhs)) || @symwarn("Unset: assignment for $(wrapout(newlhs)) not found")
     Null
 end
 
@@ -699,6 +736,27 @@ end
     setsymval(s, s)
     Null
 end
+
+### ValueQ
+
+@mkapprule ValueQ :nargs => 1 """
+    ValueQ(expr)
+
+return `True` if a value has been defined for `expr`: an assignment to the symbol `expr`, or a
+rule that applies to `expr` (after its arguments are evaluated). `ValueQ` holds its argument.
+
+This is Mathematica's `Method -> "Legacy"` (the behavior before version 12.2). Mathematica's
+default is now also `True` for `f(3)` when `f` has any definitions.
+"""
+
+@doap ValueQ(s::SJSym) = isbound(s)
+@doap function ValueQ(ex::Mxpr)
+    h = mhead(ex)
+    h = isa(h, Mxpr) ? doeval(h) : h
+    ex1 = mxpra(h, mapmargs(doeval, margs(ex)))
+    ! sameq(doeval(ex1), ex1)
+end
+@doap ValueQ(x) = false
 
 ### ClearAll
 
