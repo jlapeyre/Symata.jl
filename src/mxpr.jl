@@ -1351,7 +1351,6 @@ end
 const SJReal = Union{AbstractFloat, Irrational, Rational{Integer},BigInt,Signed, Unsigned}
 
 # used in sortorderless.jl
-const ExpNoCanon = Union{SJSym,Number}
 
 ## For many Julia functions that take real or complex floating point args.
 ## Complex{AbstractFloat} does not do what we want. The inner type must be concrete

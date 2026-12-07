@@ -6,11 +6,9 @@
 # m, requires evaluating neither m nor m1, but merely retrieving m[1].
 
  m = ExpandA((a+b)^2)
-T Syms(m) == HoldForm([a,b])
+T Syms(m) == HoldForm([Plus,Power,Times,a,b])
  m = ExpandA((a*c + b*d)^2)
-# Following depends on whether we allow protected symbols in free symbol list
-# T Syms(m) == HoldForm([a,b,c,d])
-T Syms(m) == HoldForm([Times,a,b,c,d])
+T Syms(m) == HoldForm([Plus,Power,Times,a,b,c,d])
 T FixedQ(m)
  a = 1
 # m's stored value depends on a, so it is evaluated again. The new value is fixed.
