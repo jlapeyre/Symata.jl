@@ -891,6 +891,23 @@ end
     mxpr(:List, sort(margs(expr), lt = (x, y) -> before(x, y) && ! before(y, x)))
 end
 
+### OrderedQ
+
+@sjdoc OrderedQ """
+    OrderedQ(expr)
+
+return `True` if the arguments of `expr` are in the order that `Sort` uses, `False` otherwise.
+
+    OrderedQ(expr, p)
+
+use the ordering function `p`: each pair of neighbors `x, y` must have `p(x, y)` give `True`.
+"""
+
+@mkapprule OrderedQ :nargs => 1:2
+
+@doap OrderedQ(expr::Mxpr) = (a = margs(expr); all(i -> ! sortless(a[i+1], a[i]), 1:length(a)-1))
+@doap OrderedQ(expr::Mxpr, p) = (a = margs(expr); all(i -> trueq(doeval(mxpr(p, a[i], a[i+1]))), 1:length(a)-1))
+
 ### Split
 
 @sjdoc Split """

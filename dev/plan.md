@@ -28,7 +28,7 @@ changes go in `../NEWS.md`.
    grouping) done together with matching part of the arguments of a Flat head (branch
    `flat-subset`, bench run FlatSub). Shifrin Ch. I-IV pp. 26-120 done 2026-12-07.
 7. Docstrings for the functions unique to Symata (below). Done 2026-12-07 (merge a17458d).
-   Next: GitHub issues (below), then Shifrin Ch. VI.
+   GitHub issues: first round done 2026-12-07 (51 closed). Shifrin Ch. VI done 2026-12-07.
 8. Review the design of the Symata-specific functions (below).
 9. REPL: syntax highlighting, parenthesis matching (below).
 10. Documentation of the functions that reimplement Mathematica functions: decide how.

@@ -175,6 +175,39 @@ Differences from Mathematica:
   Mma `x^3 y^2 + x^9 y^2`. Changes the order of `Cases` and `Position` results (p. 127).
   Recorded in `core.md`, section 9, "Other known problems". FIXED 2026-12-06 (canonical-times).
 
+Ch. VI, pp. 355-394 (2026-12-07, branch `shifrin-ch6`), in `shifrin_ch6.sj`: all four case
+studies (diagonal test, matrix diagonals, Wishart matrices, mapping on members). 80 tests, all
+pass. The book's random data is replaced by small fixed matrices and lists.
+
+Fixed or added there: `OrderedQ` (missing; the binary search on p. 383 looped forever);
+`PadLeft`, `PadRight` (p. 371); symbols named `row`, `ref`, `vcat`, ... were translated to
+`List` or `Part` (p. 364 uses `row` as a pattern variable).
+
+Not fixed:
+- Lists are shared, not copied: after `copy = x`, `copy[i] = v` also changes `x`, also for a
+  `Module` local initialized from an argument (pp. 382-388: `mapOnMembersProc`,
+  `fastMapAtSimpleList`). Mma copies on write. Recorded in `test/known_bugs_test.jl`; the test
+  file resets its list after each such call. Needs copy-on-write in Set or part assignment.
+- The book's `diagonalQNew20` returns `True` for a non-diagonal matrix: `Return` inside `Scan`
+  exits only the `Scan`. Symata does the same as Mma, so the test records the book's result.
+
+Timings (Symata, Julia 1.13; the book used 400x400 and 500x500 matrices and Mma 6 in 2008):
+- `diagonalQ` variants on a 100x100 identity matrix: procedural 60 ms, `MapIndexed` 25 ms,
+  `Fold`/`Throw` (`diagonalQNew21`) 2 ms, `Delete`/`Total` (`diagonalQNew4`) 12 ms. Same
+  ranking as the book.
+- All right diagonals of a 200x200 matrix: structural (`matrixRightDiagonals`) 13 ms,
+  `Extract`-based 1.1 s, procedural 4.3 s. The `Extract`-based version spends little in
+  `Extract` (0.02 ms per diagonal) or the position lists (0.2 ms); most of the 1.1 s is
+  elsewhere, probably substituting the 200x200 matrix into the pure function at each call.
+  Worth profiling.
+- Mapping on members, lists of 4000 and 2001: binary search 1.5 s, `Map`/`MemberQ` 1.6 s,
+  `MatchQ` with a 2001-way `Alternatives` 3.9 s. `Position(list, Alternatives(...))` with 2001
+  alternatives takes 1.2 s for 4000 elements: matching tries the alternatives one by one.
+  A hashed test for alternatives of literals (as Mma probably does) would make the book's
+  fast versions fast here too. Repeated timings of the same input can hit the evaluation
+  cache, so only first-run numbers are given.
+
 ## Next
 
-Ch. I-V are done. Next: Ch. VI, pp. 355-408 (performance).
+Ch. I-VI are done. The interpretive overhead of `For` loops (about 5 us per iteration) and
+the items above are candidates for performance work.

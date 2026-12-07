@@ -204,6 +204,53 @@ _lastfastest(choices) = (reverse(t) for t in Iterators.product(reverse(choices).
 """
 @doap Subtract(a, b) = doeval(mxpr(:Plus, a, mxpr(:Times, -1, b)))
 
+### PadLeft, PadRight
+
+@sjdoc PadLeft """
+    PadLeft(list, n)
+    PadLeft(list, n, x)
+
+pad `list` on the left with `0`, or with `x`, to length `n`. If `list` is longer than `n`,
+keep its last `n` elements. `list` may have any head.
+"""
+
+@sjdoc PadRight """
+    PadRight(list, n)
+    PadRight(list, n, x)
+
+pad `list` on the right with `0`, or with `x`, to length `n`. If `list` is longer than `n`,
+keep its first `n` elements. `list` may have any head.
+"""
+
+@mkapprule PadLeft :nargs => 2:3
+@mkapprule PadRight :nargs => 2:3
+
+# Cyclic padding with a list `x`, and padding of nested lists, are not implemented.
+function _pad(ex::Mxpr, n::Integer, x, left::Bool)
+    args = margs(ex)
+    len = length(args)
+    n < 0 && return nothing
+    nargs = if n <= len
+        left ? args[len-n+1:end] : args[1:n]
+    else
+        pad = Any[x for _ in 1:(n - len)]
+        left ? vcat(pad, args) : vcat(args, pad)
+    end
+    return mxpra(mhead(ex), copy(nargs))
+end
+
+@doap function PadLeft(ex::Mxpr, n::Integer, x = 0)
+    is_Mxpr(x, :List) && return mx
+    res = _pad(ex, n, x, true)
+    res === nothing ? mx : res
+end
+
+@doap function PadRight(ex::Mxpr, n::Integer, x = 0)
+    is_Mxpr(x, :List) && return mx
+    res = _pad(ex, n, x, false)
+    res === nothing ? mx : res
+end
+
 ### RotateLeft, RotateRight
 
 @mkapprule RotateLeft :nargs => 1:2
