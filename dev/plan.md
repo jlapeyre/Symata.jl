@@ -47,7 +47,18 @@ Currently SymPy, close to the core (first group, roughly in this order):
   derivatives (`Derivative(1)(f) = ...` as a definition).
 - `Collect`, `CoefficientList`: DONE 2026-12-06 (`src/collect.jl`, Mma semantics, several variables).
 
-Second group: `Together`, `Cancel`, `Apart` (and `Factor`). Decided 2026-12-06:
+Second group: `Together`, `Cancel`, `Apart` (and `Factor`). DONE 2026-12-07 (`src/poly.jl`,
+`src/ratfun.jl`; tests `test/poly_test.jl`, `symata_test/ratfun_test.sj` with Mathematica's
+values). Checked DynamicPolynomials first: loads in 0.5 s, GCD correct up to units, but the
+first `gcd` call compiles for 12 s; not used. Still SymPy: options, `Apart` with floats or
+with denominator factors in several variables (parametric partial fractions need rational
+function coefficients), and splitting a factor of degree >= 4 with no rational roots.
+Differences from Mathematica (noted in ratfun_test.sj): Symata's `Times` does not combine
+`x^(-1)*x^(-a)` into `x^(-1-a)` (a core issue); `Together(1/Sqrt(1+x) + 1/(1+x))` cancels
+the common factor; `Apart` splits when coefficients contain `Sqrt(2)` (Mma declines); Mma
+rewrites `1/Sin(x)` as `Csc(x)` inside `Together`. Possible speedups: coefficients are
+`Rational{BigInt}` throughout (GC dominates timings); exponent vectors are `Vector{Int}`.
+Decisions recorded at the start:
 - `Factor` stays on SymPy for now (needs real factoring algorithms).
 - Write our own polynomial layer (not AbstractAlgebra/Nemo: heavy, FLINT binaries, banner).
   Convert an expression to an internal sparse form (exponent vector -> exact coefficient;
@@ -59,9 +70,6 @@ Second group: `Together`, `Cancel`, `Apart` (and `Factor`). Decided 2026-12-06:
   plus cancelling (GCD). `Cancel` = GCD of numerator and denominator. `Apart` = factor the
   denominator in one variable, then split; can handle denominators already factored (or simple)
   and fall back to SymPy otherwise. Mma keeps `Together`'s denominator factored as written.
-- Optional quick check before writing the layer (not done yet): load-time cost of
-  DynamicPolynomials/MultivariatePolynomials and whether its gcd is right with exact rationals.
-  Its result does not change the decision unless it is light and correct.
 - Test oracles: SymPy (while it remains) and Mathematica (`/usr/local/bin/wolfram -noprompt
   -run 'Print[InputForm[{...}]]; Exit[]'`).
 

@@ -113,6 +113,18 @@ Mostly a rework of the core: pattern matching, evaluation, and flow control.
 - `D` is implemented in Julia (was SymPy) and follows Mathematica. The derivative of a function with no known derivative is `Derivative(1)(f)(x)` (was `D(f(x),[x,1])`), with partial derivatives `Derivative(0,1)(f)(x,y)`. `Derivative(n)(f)` evaluates to a pure function when the derivative of `f` is known: `Derivative(1)(Sin)(t)` is `Cos(t)`, and for `h(x_) := x^3`, `Derivative(1)(h)(5)` is `75`. These forms convert to and from SymPy, so `DSolve(D(f(x), x) - f(x), f(x))` works, and `Series(f(x), [x, 0, 2])` contains `Derivative(1)(f)(0)`. `D(expr, [[x, y]])` gives the gradient, and `D` maps over lists and equations. The second derivative is `D(expr, [x, 2])`; `D(expr, x, 2)` (SymPy's form) now stays unevaluated with a message, as in Mathematica. `D` is 1.3 to 15 times faster on typical expressions.
 - `Collect` and `CoefficientList` are implemented in Julia (were SymPy) and follow Mathematica. `Collect` expands the parts of its argument that contain the variable first, so `Collect((1 + a + x)^4, x)` collects the expanded polynomial (was unchanged). It collects symbolic powers: `Collect(a*x^c + b*x^c, x)` is `(a + b)*x^c`. `Collect(expr, x, h)` applies `h` to each coefficient (the old three-argument form passed a list to SymPy and had no useful meaning). `Collect` maps over a list. `CoefficientList(poly, [x, y, ...])` gives the array of coefficients of a polynomial in several variables, and `CoefficientList(0, x)` is `[]` (was `[0]`).
 - `Denominator` is implemented in Julia (was SymPy) and agrees with `Numerator`. Complex numbers with rational parts are split as in Mathematica: `Numerator(1/2 + I/3)` is `3 + 2I` and `Denominator` is `6` (was `1`); `Numerator(3/4*I)` is `3I`. `Numerator((1/2)^x)` is `1` (was `(1/2)^x`), and `Numerator((2/3)^x)` is `2^x`.
+- `Together`, `Cancel` and `Apart` are implemented in Julia (were SymPy) and follow Mathematica.
+  `Together` expands the numerator and writes the denominator as a product of squarefree factors
+  with no common factors: `Together(a/(x^2 - 1) + b/(x - 1))` is
+  `(a + b + b*x)/((-1 + x)*(1 + x))` (SymPy left the numerator unexpanded). Powers of a common
+  base are combined: `Together(1/Sqrt(x) + 1/x)` is `(1 + x^(1/2))/x`. `Cancel` keeps factored
+  forms where nothing cancels and moves numeric factors out: `Cancel((2x^2 - 2)/(x^2 - 2x + 1))`
+  is `2*(1 + x)/(-1 + x)`; it works over Gaussian rationals (`Cancel((x^2 + 1)/(x + I))` is
+  `-I + x`). `Apart` factors denominators over the rationals; without a variable it uses the
+  last variable in canonical order, as Mathematica does. All three thread over lists, equations
+  and logic functions. With options (`Together(expr, Deep => True)`), and for `Apart` with
+  floating point coefficients or denominator factors that involve other variables, SymPy is
+  still used. `Together` and `Cancel` are 2 to 10 times faster, `Apart` 10 to 40 times.
 
 ### New
 
