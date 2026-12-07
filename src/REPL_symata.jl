@@ -31,7 +31,7 @@ function symata_respond(f, repl, main; pass_empty = false)
             finally
                 _suppress_Out_label[] = false
             end
-            REPL.print_response(repl, response, !REPL.ends_with_semicolon(line), Base.have_color)
+            REPL.print_response(repl, response, !REPL.ends_with_semicolon(line), Base.have_color === true)
             # The following works more-or-less for ascii-art math. But, the LaTeX needs tweaking for this.
                 # tex2mail interprets a negative thin space as several positive spaces
                 # lstr = latex_string(wval)
@@ -48,7 +48,7 @@ end
 # `iserr` is true if `val` is an exception stack rather than a result.
 function symata_print_response(repl::REPL.AbstractREPL, val::Any, iserr::Bool)
     response = iserr ? (val, true) : (wrapout(val), false)
-    REPL.print_response(repl, response, true, Base.have_color)
+    REPL.print_response(repl, response, true, Base.have_color === true)
 end
 
 function iscomment(s)
@@ -304,7 +304,7 @@ function symata_run_frontend(repl::REPL.BasicREPL, backend::REPL.REPLBackendRef)
 end
 
 function symata_run_frontend(repl::REPL.StreamREPL, backend::REPL.REPLBackendRef)
-    have_color = Base.have_color
+    have_color = Base.have_color === true
     banner(repl.stream, have_color)
     d = REPL.REPLDisplay(repl)
     dopushdisplay = !in(d,Base.Multimedia.displays)
