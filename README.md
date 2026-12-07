@@ -153,10 +153,32 @@ More examples:
 * The Symata-language tests in [symata_test](symata_test/) (not `test`) show how many functions are used.
 * [symsrc/autoloaded.sj](symsrc/autoloaded.sj) has Symata functions written in Symata.
 
-From Julia, `isympy()` starts the SymPy shell.
-
 For questions, requests, and contributions, please
 [open an issue](https://github.com/jlapeyre/Symata.jl/issues).
+
+### Using Symata from Julia
+
+These are exported; each has a Julia docstring.
+
+| Function | Purpose |
+|---|---|
+| `@sym expr` | evaluate Symata expression `expr` in Julia code: `@sym Expand((a+b)^2)` |
+| `symparseeval(str)` | parse and evaluate a string of Symata code |
+| `symparsestring(str)` | parse a string into Symata expressions, without evaluating |
+| `symeval(x)`, `symtranseval(ex)` | evaluate a Symata expression, or a Julia `Expr` translated to one |
+| `@extomx ex` | translate the Julia expression `ex` to a Symata expression, without evaluating |
+| `@symExpr expr` | evaluate `expr` in Symata, translate the result to Julia, and insert it as code |
+| `setsymata(:s, val)`, `getsymata(:s)` | set and get the value of a Symata symbol |
+| `mxpr(head, args...)`, `mhead`, `margs` | build and take apart Symata expressions (`Mxpr`) |
+| `Expand`, `Factor`, `Sin`, `Cos`, ... | call a Symata function on Julia values: `Sin(0.5)`, `Sin(:x)` |
+| `symprintln(x)` | print `x` in Symata syntax |
+| `sjtopy(x)`, `pytosj(x)` | convert between Symata expressions and SymPy objects |
+| `run_repl()` | add the Symata mode to the Julia REPL |
+| `isympy()` | start the SymPy shell |
+
+Inside Symata, `Help(sym)` or `? sym` prints documentation. Functions not in
+Mathematica, for example `ToJuliaString`, `Compile`, `SetJ`, `BigIntInput`, and the
+wrappers of Julia and SymPy functions such as `SinD` and `PowSimp`, are documented this way.
 
 ## Faster first use with a system image
 

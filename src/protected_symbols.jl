@@ -12,7 +12,7 @@ set_sysattributes(["Pattern", "SetJ", "SetAttributes", "ClearAttributes", "Times
 
 ## Piecewise is also read protected in Mma
 set_sysattributes(["Module","With","Block", "Clear", "ClearAll", "Condition", "HoldPattern", "HoldForm", "Hold",
-                   "DumpHold", "DownValues", "UpValues", "HAge", "Table", "NTable", "For", "If", "While", "Do",
+                   "DumpHold", "DownValues", "UpValues", "HAge", "Table", "For", "If", "While", "Do",
                    "Jxpr", "JuliaExpression", "Protect", "Unprotect", "Function", "Definition", "DirtyQ", "ToSymata",
                    "NIntegrate", "Compile","SymataCall", "Piecewise", "ExportJ", "OwnValues", "Help", "ValueQ"],
                   :HoldAll)
@@ -91,7 +91,7 @@ set_sysattributes(["BellB"],
 
 # Note: Simplify is not Listable in Mma
 set_sysattributes(["Boole", "EvenQ","OddQ", "PrimeQ", "Range","Limit", "Together", "Apart", "Cyclotomic", "MoebiusMu", "EulerPhi", "Divisors", "DivisorCount",
-                 "ToExpression", "Simplify", "FullSimplify", "StringReverse", "ToJExpression", "LetterNumber"]
+                 "ToExpression", "Simplify", "FullSimplify", "StringReverse", "LetterNumber"]
                 ,[:Listable])
 
 set_sysattributes(["DirectedInfinity"], [:Listable, :ReadProtected])

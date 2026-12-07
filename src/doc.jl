@@ -99,14 +99,12 @@ end
 function print_sympy_doc(sjsymin::SymString)
     sjsym = Symbol(sjsymin)
     if have_pyfunc_symbol(sjsym)
+        pysym = Symbol(lookup_pyfunc_symbol(sjsym))
+        pyhasattr(sympy, string(pysym)) || return Null
+        doc = getproperty(getproperty(sympy, pysym), :__doc__)
+        pyis(doc, PythonCall.pybuiltins.None) && return Null
         println("\nSymPy documentation")
-        pysym = lookup_pyfunc_symbol(sjsym)
-        spysym = string(pysym)
-        printcom = "println(sympy[:$spysym][:__doc__])"
-        try eval(Meta.parse(printcom))
-        catch
-            Null
-        end
+        println(pyconvert(String, doc))
     end
     return Null
 end

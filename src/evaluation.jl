@@ -438,6 +438,14 @@ end
 infseval(x::Complex{Rational{T}}) where {T<:Integer} = meval(x)
 infseval(x::Rational{T}) where {T<:Integer} = meval(x)
 
+"""
+    meval(x)
+
+evaluate `x` once by the Symata evaluation rules. Most code should call `doeval` or
+`symeval`, which also repeat evaluation until the result no longer changes.
+"""
+function meval end
+
 meval(x::Float64) = x == Inf ? Infinity : x == -Inf ? MinusInfinity : x
 
 #################################################################################

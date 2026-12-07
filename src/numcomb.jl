@@ -195,6 +195,12 @@ end
 end
 
 # Fibbonaci is a misspelling, kept so that existing code continues to work.
+@sjdoc Fibbonaci """
+    Fibbonaci(n)
+
+a misspelling of `Fibonacci`, kept so that existing code still works.
+"""
+
 @mkapprule Fibbonaci nargs => 1:2
 @doap Fibbonaci(n) = mxpr(:Fibonacci, n)
 @doap Fibbonaci(n, x) = mxpr(:Fibonacci, n, x)

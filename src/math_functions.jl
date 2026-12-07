@@ -87,7 +87,7 @@ end
          (:sinpi,:SinPi), (:cospi,:CosPi), mtr(:sinh), mtr(:cosh),
          mtr(:tanh), (:acos,:ArcCos,:acos), (:asin,:ArcSin,:asin),
          (:atan,:ArcTan,:atan),(:acosd,:ArcCosD), (:asind,:ArcSinD),
-         (:atand,:ArcTanD), mtr(:sec), mtr(:csc), mtr(:cot),(:secd,:SecD),(:csc,:CscD),(:cot,:CotD),
+         (:atand,:ArcTanD), mtr(:sec), mtr(:csc), mtr(:cot),(:secd,:SecD),(:cscd,:CscD),(:cotd,:CotD),
          (:asec,:ArcSec),(:acsc,:ArcCsc),(:acot,:ArcCot),  # (:acotd,:ArcCotD)
          (:csch,), mtr(:coth,),(:asinh,:ASinh,:asinh), (:acosh,:ACosh, :acosh),(:atanh,:ATanh, :atanh),
          (:asech,:ArcSech),(:acsch,:ArcCsch),(:acoth,:ArcCoth, :acoth),
