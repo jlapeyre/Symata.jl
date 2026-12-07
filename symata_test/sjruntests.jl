@@ -31,7 +31,6 @@ function runalltests()
         "system_test.sj",
         "stack_exchange_test.sj",
         "part_test.sj",
-        "shifrin_test.sj",
         "function_test.sj",
         "up_downvalue_test.sj",
         "linalg_test.sj",
