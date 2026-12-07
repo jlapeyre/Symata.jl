@@ -5,8 +5,15 @@
 ## when called from within Julia functions for which the compiler can infer types.
 ## Similar filters could be written for the functions wrapped here.
 ##
-for f in (:Expand, :Factor, :Head, :Take, :Simplify, :Integrate, :DirichletEta, :Times, :List, :Plus, :Exp, :Power, :Length)
+for f in (:Expand, :Factor, :Head, :Take, :Simplify, :Integrate, :DirichletEta, :Times, :List, :Plus, :Power, :Length)
     @eval ($f)(mx...) = apprules(mxpr($(QuoteNode(f)),mx...))
+    @eval @doc $("""
+        $f(args...)
+
+    apply the Symata function `$f` to `args`, from Julia. Only the
+    builtin rules of `$f` are applied, and the result is not evaluated further. Use `@sym` or
+    `symeval` for full evaluation.
+    """) $f
     @eval export $f
 end
 
@@ -22,18 +29,35 @@ for f in (:cos, :sin, :abs, :tan, :exp, :log, (:acos, :ArcCos) , (:asin, :ArcSin
         uf = Symbol(uppercasefirst(string(f)))
     end
     @eval ($uf)(x::AbstractFloat) = ($f)(x)
-    @eval ($uf)(x::AbstractArray{T}) where {T<:AbstractFloat} = ($f)(x)
+    @eval ($uf)(x::AbstractArray{T}) where {T<:AbstractFloat} = ($f).(x)
     @eval ($uf)(x::Complex{T}) where {T<:AbstractFloat} = ($f)(x)
     @eval ($uf)(x) = apprules(mxpr($(QuoteNode(uf)),x))
+    @eval @doc $("""
+        $uf(x)
+
+    the Symata function `$uf`, from Julia. For a floating-point `x`, real or complex, call Julia's
+    `$f` directly, with no overhead; for an array of floats, broadcast it. Otherwise apply the
+    builtin rules of `$uf`, so that `$uf(:x)` returns a Symata expression.
+    """) $uf
     @eval export $uf
 end
 
 # Integrate(mx::Mxpr,symorlist) = apprules(mxpr(:Integrate,mx,symorlist))
 # export Integrate
 
+"""
+    Pi
+
+the Symata symbol `:Pi`, for building Symata expressions in Julia.
+"""
 const Pi = :Pi
 export Pi
 
+"""
+    E
+
+Julia's `Base.MathConstants.e`, so that Symata expressions translated to Julia that contain `E` work.
+"""
 const E = Base.MathConstants.e     # could make this the symbol ?
 export E
 
