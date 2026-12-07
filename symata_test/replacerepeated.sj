@@ -1,4 +1,4 @@
-# This SJulia code is for testing the algorithm
+# This Symata code is for testing the algorithm
 # for ReplaceRepeated.
 
 replacerepeated(ex_, rules_) :=

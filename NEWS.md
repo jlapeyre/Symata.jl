@@ -74,6 +74,18 @@ Mostly a rework of the core: pattern matching, evaluation, and flow control.
 
 ### Other fixes
 
+- Several statements on one line, `x = 2; x + 1`, work in the REPL and in `symparseeval`.
+- Input ending in `;` no longer prints an empty `Out(n) =` in the REPL.
+- Tab completion of `\alpha` and other backslash sequences crashed in the Symata REPL.
+- The dumb-terminal Symata prompt crashed after the first input.
+- `Apply(Plus, t)` changed the list `t`.
+- SymPy options whose values are expressions work: `Factor(x^2 - 2, extension => Sqrt(2))`.
+- `Example(f)` failed.
+- `[1 2 3]` is the list `[1, 2, 3]`, and `[1 2; 3 4]` is `[[1, 2], [3, 4]]`. Before, an error.
+- `bi"..."` and `bf"..."` were documented but undefined. `bi"2^100"` computes with `BigInt`.
+- `(x^a)^b` printed as `x^a^b`.
+- LaTeX: `-x/y` gave `\frac{- \ x}{y}`; `Infinity` in `HoldForm` was not `\infty`.
+- `Tests(filename)` prints the number of passed and failed tests.
 - `CscD` and `CotD` took their argument in radians.
 - `MathematicaFullFormString` failed on Julia 1.11 and later.
 - `Help` printed the heading "SymPy documentation" with no text below it.
@@ -154,7 +166,7 @@ Mostly a rework of the core: pattern matching, evaluation, and flow control.
 - `x |> f` means `f(x)`, like Mathematica's `x // f`.
 - `Cases(expr, pattern, levelspec, n)` returns at most `n` results; `DeleteCases` takes a level specification.
 - `Count(expr, pattern, levelspec)`.
-- `Switch`, `Differences`, `FixedPointList`.
+- `Switch`, `Which`, `Differences`, `FixedPointList`.
 - `Function(params, body, attrs)`: a pure function with attributes, such as `HoldFirst` or `Listable`.
 - `Function(body)` with `Slot(n)` and `SlotSequence(n)` (Mathematica's `#n` and `##n`); with no slots, a constant function (`body &`).
 - `Append`, `Prepend`, `AppendTo`, `PrependTo`, `Subsets`, `MapIndexed`, `MapAll`, `Scan`, `Tally`, `Det`, `Dispatch` (returns its rules), `Inner`, `Subtract`, `RotateLeft`, `RotateRight`, `Negative`, `NonNegative`, `NonPositive`, `StringTake`, `StringDrop`, `Delete`, `Distribute`.

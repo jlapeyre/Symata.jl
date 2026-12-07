@@ -408,7 +408,8 @@ function show_binary(io::IO, mx::Mxpr)
     else
         opstr = outsym(mhead(mx))
         lop = mx[1]
-        if needsparen(lop)
+        # `^` is right associative: (x^a)^b needs parentheses
+        if needsparen(lop) || (mhead(mx) == :Power && is_Mxpr(lop, :Power))
             print(io,"(")
             Base.show(io,lop)
             print(io,")")

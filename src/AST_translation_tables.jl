@@ -65,6 +65,8 @@ const JTOMSYM_ONEWAY  =
     Dict(
         :vcat => :List,
         :vect => :List,
+        :hcat => :List,    # [1 2 3]
+        :row => :List,     # a row of [1 2; 3 4]
         :ref => :Part,
         :cell1d => :List,   # curly brackets, but deprecated by julia
         :comparison => :Comparison,

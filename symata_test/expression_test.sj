@@ -35,6 +35,14 @@ T ExpandA(3*(b+c)) == 3*b + 3*c
 T ExpandA(z*(c+d)*(a+b)) == a*c*z + b*c*z + a*d*z + b*d*z
 T ExpandA((a+1)^3) == 1 + 3*a + 3*(a^2) + a^3
 T ExpandA((a+b)*(c+d)) == a*c + b*c + a*d + b*d
+ClearAll(t, x, y, g)
+t = [x, x, y]
+Apply(Plus, t)
+Apply(Times, t)
+SetAttributes(g, Orderless)
+Apply(g, [b, a])
+T t == [x, x, y]
+ClearAll(t, g)
 T Apply(List,ExpandA(z*a*(c+d)*(a+b))) == [(a^2)*c*z,a*b*c*z,(a^2)*d*z,a*b*d*z]
   ClearAll(a,b,c,d,z,mx)
 

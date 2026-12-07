@@ -136,6 +136,29 @@ function do_Switch(mx::Mxpr, x, rest...)
     mx
 end
 
+### Which
+
+@sjdoc Which """
+    Which(test1, value1, test2, value2, ...)
+
+evaluate the tests in turn and return the evaluated `value` following the first test that gives
+`True`. Return `Null` if every test gives `False`. If a test gives neither, return `Which` of
+that test and the pairs that follow it.
+"""
+
+@mkapprule Which :nodefault => true
+
+function do_Which(mx::Mxpr, args...)
+    iseven(length(args)) || return mx
+    for i in 1:2:length(args)
+        t = doeval(args[i])
+        t == true && return doeval(args[i + 1])
+        t == false && continue
+        return mxpr(:Which, t, args[i+1:end]...)
+    end
+    Null
+end
+
 ### While
 
 @sjdoc While """

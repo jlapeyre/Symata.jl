@@ -20,10 +20,6 @@ sjtry(f, s) = try f(symparseeval(s)) catch; false end
     # Ceiling of a float returns a float; Mma returns an integer.
     @test_broken sjtry(x -> x isa Integer, "Ceiling(2.5)")
 
-    # More than one statement on a line ("1; 2") throws UndefVarError `res` instead of
-    # reporting the parse error, or evaluating both.
-    @test_broken try symparseeval("1; 2"); true catch e; !(e isa UndefVarError) end
-
     # 1^x does not evaluate to 1 (Mma: 1^x is 1).
     symparseeval("ClearAll(xkb)")
     @test_broken sjtry(==(1), "1^xkb")

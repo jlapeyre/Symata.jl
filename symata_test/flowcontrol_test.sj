@@ -242,3 +242,15 @@ ClearAll(a, b)
 n = 0
 T Switch(2 + 2, 4, Increment(n), _, Increment(n)) == 0 && n == 1
 ClearAll(n)
+
+### Which
+
+ClearAll(x, y)
+T Which(False, 1, True, 2) == 2
+T Which(1 == 2, a, 1 == 1, b) == b
+T Which(False, 1) == Null
+T Which(False, 1, x, 2, True, 3) == Which(x, 2, True, 3)
+y = 0
+Which(True, y = 1, True, y = 2)
+T y == 1
+ClearAll(y)

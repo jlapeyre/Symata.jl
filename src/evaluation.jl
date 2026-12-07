@@ -233,9 +233,12 @@ abstract type AbstractEvaluateOptions end
 mutable struct EvaluateJuliaSyntax <: AbstractEvaluateOptions
 end
 
+# The REPL sets this for input that ends with `;`, whose result is not printed.
+const _suppress_Out_label = Ref(false)
+
 function maybe_print_Out_label(opt::EvaluateJuliaSyntax)
     # do_we_print_Out_label is for IJulia
-    if (! simple(opt)) && isinteractive() && do_we_print_Out_label
+    if (! simple(opt)) && isinteractive() && do_we_print_Out_label && ! _suppress_Out_label[]
         print("Out(" * string(get_line_number()) * ") = ")
     end
     nothing

@@ -75,3 +75,8 @@ ClearAll(gammaint, gamma1, a1, nintx)
 # BF and BI parse strings
 T BF("2.5") == BF(5)/2
 T BI("12345678901234567890") == BI(1234567890) * 10^10 + 1234567890
+
+# bi"..." with BigInt arithmetic (issue #131)
+T bi"2^2^6" == 18446744073709551616
+T Head(bi"2") == BigInt
+T bf"1.5" == 1.5

@@ -22,6 +22,13 @@ end
 macro BI_str(s) parse(BigInt,s) end
 macro BF_str(s) parse(BigFloat,s) end
 
+# bi"2^100": evaluate the Julia expression in the string with its integer literals made BigInt.
+_bigint_literals(x::Integer) = big(x)
+_bigint_literals(ex::Expr) = Expr(ex.head, map(_bigint_literals, ex.args)...)
+_bigint_literals(x) = x
+macro bi_str(s) Core.eval(Base, _bigint_literals(Meta.parse(s))) end
+macro bf_str(s) parse(BigFloat, s) end
+
 """
     symparsestring(s::String)::Vector{Any}
 
@@ -482,11 +489,10 @@ function extomx(ex::Expr)
     # We usually set the head and args in the conditional and construct Mxpr at the end
     if iscall(ex) return parse_call!(ex, newa)
     elseif ohead == :toplevel
-        if length(a) == 1
-            return extomx(a[1])
-        else
-            error("extomx: Can't translate expression with head `toplevel' and length > 1")
-        end
+        # Several statements on one line, `a; b`, as in a block
+        length(a) == 1 && return extomx(a[1])
+        mxhead = :CompoundExpression
+        extomxarr!(a, newa)
     elseif ohead == :block && typeof(a[1]) == LineNumberNode  # g(x_Integer) = "int". julia finds line number node in rhs.
         return extomx(a[2])
     elseif ohead == :line return nothing # Ignore line number. part of misinterpretation of g(x_Integer) = "int".

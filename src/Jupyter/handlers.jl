@@ -96,8 +96,9 @@ end
 function eval_symata_string(code)
     code = _strip_comment_lines(code)
     all(isspace, code) && return nothing
-    ex = Base.parse_input_line("@Symata.symfull begin\n" * Symata.sjpreprocess_string(code) * "\nend")
-    return Core.eval(Main, Symata._resolve_symfull!(ex))
+    ex = Base.parse_input_line("begin\n" * Symata.sjpreprocess_string(code) * "\nend")
+    isa(ex, Expr) && ex.head in (:error, :incomplete) && return Core.eval(Main, ex)
+    return Core.eval(Main, Expr(:macrocall, GlobalRef(Symata, Symbol("@symfull")), LineNumberNode(1, :none), ex))
 end
 
 _completion_string(c::AbstractString) = String(c)

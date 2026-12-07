@@ -21,14 +21,17 @@ function symata_respond(f, repl, main; pass_empty = false)
         if !isempty(line) || pass_empty
             REPL.reset(repl)
             local response
+            _suppress_Out_label[] = REPL.ends_with_semicolon(line)
             try
                 ast = Base.invokelatest(f, line)
                 response0 = repl_eval_on_backend(ast, REPL.backend(repl))
                 response = (wrapout(response0[1]), response0[2])
             catch
                 response = (Base.current_exceptions(), true)
+            finally
+                _suppress_Out_label[] = false
             end
-            REPL.print_response(repl, response, !REPL.ends_with_semicolon(line), Base.have_color)
+            REPL.print_response(repl, response, !REPL.ends_with_semicolon(line), Base.have_color === true)
             # The following works more-or-less for ascii-art math. But, the LaTeX needs tweaking for this.
                 # tex2mail interprets a negative thin space as several positive spaces
                 # lstr = latex_string(wval)
@@ -45,7 +48,7 @@ end
 # `iserr` is true if `val` is an exception stack rather than a result.
 function symata_print_response(repl::REPL.AbstractREPL, val::Any, iserr::Bool)
     response = iserr ? (val, true) : (wrapout(val), false)
-    REPL.print_response(repl, response, true, Base.have_color)
+    REPL.print_response(repl, response, true, Base.have_color === true)
 end
 
 function iscomment(s)
@@ -53,25 +56,13 @@ function iscomment(s)
     return m == nothing ? false : true
 end
 
-const _symfull_ref = Expr(:., :Symata, QuoteNode(Symbol("@symfull")))
-
-# Refer to the macro @symfull by module rather than by the name `Symata` in Main.
-# In a dumb terminal, the Symata prompt starts while `using Symata` is still running,
-# before the name `Symata` is defined in Main.
-function _resolve_symfull!(ex)
-    if ex isa Expr
-        if ex.head == :macrocall && ex.args[1] == _symfull_ref
-            ex.args[1] = GlobalRef(Symata, Symbol("@symfull"))
-        end
-        foreach(_resolve_symfull!, ex.args)
-    end
-    return ex
-end
-
 function Symata_parse_REPL_line(linein)
     iscomment(linein) && return nothing
-    ex = Base.parse_input_line("@Symata.symfull " * sjpreprocess_interactive(linein))
-    return _resolve_symfull!(ex)
+    # Parse first, then wrap in @symfull. Prepending "@symfull " to the text would pass only the
+    # first of several statements on the line, `x = 2; x + 1`, to Symata.
+    ex = Base.parse_input_line(sjpreprocess_interactive(linein))
+    isa(ex, Expr) && ex.head in (:error, :incomplete) && return ex
+    return Expr(:macrocall, GlobalRef(Symata, Symbol("@symfull")), LineNumberNode(1, :none), ex)
 end
 
 # Julia >= 1.12 passes the keyword `hint` (true when computing an inline hint). We ignore it.
@@ -79,8 +70,16 @@ function REPL.LineEdit.complete_line(c::SymataCompletionProvider, s; hint::Bool=
     partial = symata_beforecursor(s.input_buffer)
     full = LineEdit.input_string(s)
     ret, range, should_complete = symata_completions(full, lastindex(partial))
-    return ret, partial[range], should_complete
+    # Backslash (LaTeX, emoji) and path completions are `Completion` objects; the REPL wants strings.
+    strs = String[_completion_string(c) for c in ret]
+    return strs, partial[range], should_complete
 end
+
+_completion_string(c::AbstractString) = String(c)
+# The field is `bslash` in Julia <= 1.12 and `completion` in 1.13.
+_completion_string(c::REPLCompletions.BslashCompletion) =
+    hasfield(typeof(c), :completion) ? getfield(c, :completion) : getfield(c, :bslash)
+_completion_string(c) = REPLCompletions.completion_text(c)
 
 const sorted_builtins = Array{String}(undef, 0)
 function populate_builtins()
@@ -305,7 +304,7 @@ function symata_run_frontend(repl::REPL.BasicREPL, backend::REPL.REPLBackendRef)
 end
 
 function symata_run_frontend(repl::REPL.StreamREPL, backend::REPL.REPLBackendRef)
-    have_color = Base.have_color
+    have_color = Base.have_color === true
     banner(repl.stream, have_color)
     d = REPL.REPLDisplay(repl)
     dopushdisplay = !in(d,Base.Multimedia.displays)
