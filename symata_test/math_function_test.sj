@@ -387,4 +387,10 @@ T Norm([a,b,c]) == (Abs(a)^2 + Abs(b)^2 + Abs(c)^2)^(1/2)
 
 T Mean([1,2,3]) == 2.0
 
+### Trig functions of degrees
+
+T Abs(CscD(30.0) - 2.0) < 10^(-12)
+T Abs(CotD(45.0) - 1.0) < 10^(-12)
+T Abs(SecD(60.0) - 2.0) < 10^(-12)
+
 Apply(ClearAll, UserSyms())
