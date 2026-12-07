@@ -130,7 +130,7 @@ Mostly a rework of the core: pattern matching, evaluation, and flow control.
 ### Performance
 
 - Rule application and pattern matching are 2-25x faster than in 0.5.0, other benchmark cases
-  mostly 1.5-3x. Applying an anonymous function (`Map(x -> x + 1, ...)`) is more than twice as fast.
+  mostly 1.5-3x. Applying an anonymous function (`Map(x -> x + 1, ...)`) is 4-6x faster.
   See `dev/bench_log_rel.md`.
 
 ## 0.5.0 (2026-12-05)
