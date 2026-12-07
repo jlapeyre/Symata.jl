@@ -8,7 +8,7 @@ changes go in `../NEWS.md`.
 1. Push master, check CI. Done 2026-12-06. No registry release for now: the notes accumulate
    in `NEWS.md` and we register when it is worth it.
 2. Shifrin survey, rest of Ch. IV and Ch. V (below). Done 2026-12-06.
-3. Core stage E, scoping (`core.md` section 9), using what the survey finds.
+3. Core stage E, scoping (`core.md` section 9), using what the survey finds. Done 2026-12-06.
 4. Move core-like functions from SymPy to Julia, first group (below).
 5. Notebooks: convert to Jupytext, then new material (below). Conversion can be done anytime;
    new notebooks wait until after E so they show the new scoping too.
