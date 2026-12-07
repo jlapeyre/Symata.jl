@@ -698,9 +698,18 @@ so they wait; numbers measured now would shift after D.2 and E.
   it against a pattern with another literal head, which cannot match. Skip that case. Do it
   together with the known bug "Flat, Orderless rule does not match a subset of arguments",
   which changes the same function and what `ReplaceAll(prods, a * f(x_) => x)` measures.
+  DONE 2026-12-07 (branch `flat-subset`): `may_have_head` skips the grouping, in `matchseq`
+  too. A rule for a Flat head applies to part of the arguments in `ReplaceAll`,
+  `ReplaceRepeated` and down values (`subset_replace`), checked against Mathematica: Flat only,
+  runs longest first then leftmost (Mma's order); Flat and Orderless, the lhs with a hidden
+  `rest__` appended, which finds literals first. Mma's order there (largest subset first) costs
+  2^n when nothing matches; the subset chosen can differ from Mma's when several match. Literal
+  down values of a Flat head are tried on a part before the pattern rules, as in Mma.
 - `Map(Function(x, x^2), ...)` is 10-25% slower than at A since the new matcher. Look after E,
-  which changes how `Function` localizes its variables.
-- Plain loops 5-10% slower than at C.1, from C.2. Look after D.2.
+  which changes how `Function` localizes its variables. RESOLVED by D.2 and E: 15% of 0.5.0
+  (A: 76%).
+- Plain loops 5-10% slower than at C.1, from C.2. Look after D.2. RESOLVED by D.2: 55-62% of
+  0.5.0 (C.1: 84-88%).
 
 ### Other known problems
 

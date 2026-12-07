@@ -30,11 +30,19 @@ function trydownvalues(mx::Mxpr)
             res !== NOMATCH && return res
         end
     end
+    # A rule with a literal lhs may apply to part of the arguments of a Flat head (Mma tries
+    # this before the rules with patterns, as it does the whole match).
+    if ! isempty(s.cldownvalues) && get(s.attr, :Flat, false)
+        for r in s.cldownvalues
+            res = match_and_replace_subset(mx, r)
+            res !== NOMATCH && return res
+        end
+    end
     dvs = s.cdownvalues
     for r in dvs
         if is_down_trace() println("downvalue ",r) end
         increment_try_downvalue_count()
-        res = trysymbolrule(mx,r)
+        res = match_and_replace_subset(mx, r)
         res !== NOMATCH && return res
     end
     return NOMATCH
@@ -100,6 +108,26 @@ function match_and_replace(ex,r::Mxpr)
     return substcopy(rhs, st)
 end
 
+"""
+    match_and_replace_subset(ex, r::Mxpr)
+
+as `match_and_replace`, but if `ex` does not match, also try the lhs against part of the
+arguments of a `Flat` head, as `ReplaceAll` and down values do (see `subset_replace`).
+"""
+function match_and_replace_subset(ex, r::Mxpr)
+    res = match_and_replace(ex, r)
+    (res === NOMATCH && isa(ex, Mxpr)) || return res
+    (lhs, rhs) = (r[1], r[2])
+    cp = compile_pattern(lhs)
+    if is_Mxpr(rhs, :Condition)
+        condition = rhs[2]
+        res = subset_replace(ex, cp, st -> evalcond(condition, st), rhs[1])
+    else
+        res = subset_replace(ex, cp, st -> true, rhs)
+    end
+    res === nothing ? NOMATCH : res
+end
+
 ### Replace
 
 # apply replacement rule r to expression ex
@@ -137,7 +165,7 @@ end
 # `rule` has been compiled by `compile_rule`.
 @headdispatch function _replaceall(ex,rule::Rules)
     # first try at current level
-    res = match_and_replace(ex,rule)
+    res = match_and_replace_subset(ex,rule)
     res !== NOMATCH && return res  # return if we had success
     if is_Mxpr(ex)               # no success so we try at lower levels.
         ex = mxpr(_replaceall(mhead(ex),rule),
@@ -164,7 +192,7 @@ end
         ex = mxpr(mhead(ex),nargs)
     end
     for r in rules
-        res = match_and_replace(ex,r)
+        res = match_and_replace_subset(ex,r)
         res !== NOMATCH && return res
     end
     ex

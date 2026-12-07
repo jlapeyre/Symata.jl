@@ -24,12 +24,8 @@ sjtry(f, s) = try f(symparseeval(s)) catch; false end
     # reporting the parse error, or evaluating both.
     @test_broken try symparseeval("1; 2"); true catch e; !(e isa UndefVarError) end
 
-    # A rule for a Flat, Orderless head does not match a subset of the arguments: Mma gives
-    # c + xkb for a + b + c /. a + b -> xkb.
-    symparseeval("ClearAll(akb, bkb, ckb, xkb)")
-    @test_broken sjtry(==(symparseeval("ckb + xkb")), "ReplaceAll(akb + bkb + ckb, akb + bkb => xkb)")
-
     # 1^x does not evaluate to 1 (Mma: 1^x is 1).
+    symparseeval("ClearAll(xkb)")
     @test_broken sjtry(==(1), "1^xkb")
 
     ## Rule order (dev/core.md, stage C.3). Not fixed by the reduced C.3.
