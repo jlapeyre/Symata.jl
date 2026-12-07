@@ -590,7 +590,9 @@ function do_Range(iter::SJIterA3{T,V,W}) where {T<:Real,V<:Real,W<:Real}
     args = newargs(n)
     if T <: AbstractFloat || W <: AbstractFloat
         # As in Mma, imin + k * di rather than adding di repeatedly, which accumulates errors.
-        (imin, di) = promote(float(iter.imin), float(iter.di))
+        # A machine float step with exact (maybe BigInt) bounds gives machine floats, as in Mma.
+        F = W <: AbstractFloat ? W : T
+        (imin, di) = promote(convert(F, iter.imin), convert(F, iter.di))
         @inbounds for i in 1:n
             args[i] = imin + (i - 1) * di
         end

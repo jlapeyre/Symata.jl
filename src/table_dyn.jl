@@ -154,6 +154,13 @@ function intable(expr0, iter::SJIter4{T,V,W}) where {T<:Real, V<:Real, W<:Real}
     imin = iter.imin
     di = iter.di
     args = newargs(iter.num_iters)
+    if T <: AbstractFloat || W <: AbstractFloat
+        model = TableSetEval(expr,sym)
+        for (j, i) in enumerate(float_iter_values(imin, di, iter.num_iters))
+            args[j] = iter.i == expr ? i : evaltable(model,i)
+        end
+        return args
+    end
     j::Int = 0
     if iter.i == expr
         @inbounds for i in imin:di:imax

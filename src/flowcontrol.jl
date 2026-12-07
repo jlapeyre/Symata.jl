@@ -317,7 +317,9 @@ function doloop(ex, isym, iter::SJIter3)
 end
 
 function doloop(ex, isym, iter::SJIter4{T,V,W}) where {T<:Real, V<:Real, W<:Real}
-    for i in (iter.imin):(iter.di):(iter.imax)
+    vals = (T <: AbstractFloat || W <: AbstractFloat) ? float_iter_values(iter.imin, iter.di, iter.num_iters) :
+        (iter.imin):(iter.di):(iter.imax)
+    for i in vals
         setsymval(isym, i)
         res = loopeval(ex)
         res === BREAK && break

@@ -93,7 +93,9 @@ end
                 nargs[2] = doeval(args[2])
                 nargs[3] = doeval(args[3])
                 nargs[4] = doeval(args[4])
-                return SJIter4(nargs...,max(0, iter_floor(num_iters)+1))
+                steps = iter_steps(nargs[2], nargs[3], nargs[4])
+                steps === nothing && (steps = iter_floor(num_iters))
+                return SJIter4(nargs...,max(0, steps+1))
             else
                 itererror(mx)
             end
@@ -135,6 +137,23 @@ itererrora(mx::Mxpr,s::AbstractString) = symerror(mx, " does not have the form o
 iter_floor(x::Real) = floor(Int, x)
 iter_floor(x::AbstractFloat) = floor(Int, x + 64 * eps(x))
 
+# The values of a numeric iterator with a float start or step: `n` values imin + k*di, not
+# repeated addition, in the precision of the float (machine floats if di is one, as in Mma).
+function float_iter_values(imin::Real, di::Real, n::Int)
+    F = isa(di, AbstractFloat) ? typeof(di) : typeof(imin)
+    (a, d) = (convert(F, imin), convert(F, di))
+    (a + k * d for k in 0:n-1)
+end
+
+# The number of steps for imin, imax, di. If one is a machine float, compute it in machine
+# floats: with BigInt bounds, Julia would promote to BigFloat and lose the rounding allowance.
+function iter_steps(imin, imax, di)
+    if any(x -> isa(x, Float64), (imin, imax, di)) && all(x -> isa(x, Real), (imin, imax, di))
+        return iter_floor((Float64(imax) - Float64(imin)) / Float64(di))
+    end
+    nothing
+end
+
 @headdispatch function make_sjitera(mx::Mxpr{:List})
     make_sjiter(margs(mx))
 end
@@ -163,6 +182,8 @@ end
         # TODO: replace lines like following with mmul, mplus, etc.
         tst = mxpr(:Times, mxpr(:Plus,imax, mxpr(:Minus,imin)), mxpr(:Power,di,-1))
         num_iters = doeval(tst)
+        steps = iter_steps(doeval(imin), doeval(imax), doeval(di))
+        steps === nothing || return SJIterA3(args..., max(0, steps + 1))
         if isa(num_iters, Real) # FIXME: can we use <:  ?
             return SJIterA3(args...,max(0, iter_floor(num_iters)+1))
         else
