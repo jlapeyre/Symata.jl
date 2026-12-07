@@ -9,7 +9,18 @@ changes go in `../NEWS.md`.
    in `NEWS.md` and we register when it is worth it.
 2. Shifrin survey, rest of Ch. IV and Ch. V (below). Done 2026-12-06.
 3. Core stage E, scoping (`core.md` section 9), using what the survey finds. Done 2026-12-06.
-4. Move core-like functions from SymPy to Julia, first group (below).
+4. Move core-like functions from SymPy to Julia (below). First group and second group
+   (`Together`, `Cancel`, `Apart`) done 2026-12-07.
+   Follow-ups for the polynomial layer, not urgent:
+   - Machine-integer fast path: coefficients `Int`/`Rational{Int}` with overflow detected by
+     flags (`Base.mul_with_overflow` etc., no exceptions), redoing the computation in `BigInt`
+     on overflow. User (2026-12-07): typical inputs are small for one user and all big for
+     another; Julia packages often go all-`BigInt` when a fair share of uses need it. Measure
+     first (Together of 6 terms: 1.2 MB allocated, 27% GC; exponent vectors and Dicts allocate
+     too, not only `BigInt`).
+   - Parametric `Apart` (denominator factors in several variables) in Julia: needs rational
+     function coefficients. Now SymPy.
+   - `Times` does not combine `x^(-1)*x^(-a)` into `x^(-1-a)` (core).
 5. Notebooks: convert to Jupytext, then new material (below). Conversion can be done anytime;
    new notebooks wait until after E so they show the new scoping too.
 6. Deferred performance work (`core.md`), then Shifrin Ch. VI.
