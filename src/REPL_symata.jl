@@ -53,25 +53,13 @@ function iscomment(s)
     return m == nothing ? false : true
 end
 
-const _symfull_ref = Expr(:., :Symata, QuoteNode(Symbol("@symfull")))
-
-# Refer to the macro @symfull by module rather than by the name `Symata` in Main.
-# In a dumb terminal, the Symata prompt starts while `using Symata` is still running,
-# before the name `Symata` is defined in Main.
-function _resolve_symfull!(ex)
-    if ex isa Expr
-        if ex.head == :macrocall && ex.args[1] == _symfull_ref
-            ex.args[1] = GlobalRef(Symata, Symbol("@symfull"))
-        end
-        foreach(_resolve_symfull!, ex.args)
-    end
-    return ex
-end
-
 function Symata_parse_REPL_line(linein)
     iscomment(linein) && return nothing
-    ex = Base.parse_input_line("@Symata.symfull " * sjpreprocess_interactive(linein))
-    return _resolve_symfull!(ex)
+    # Parse first, then wrap in @symfull. Prepending "@symfull " to the text would pass only the
+    # first of several statements on the line, `x = 2; x + 1`, to Symata.
+    ex = Base.parse_input_line(sjpreprocess_interactive(linein))
+    isa(ex, Expr) && ex.head in (:error, :incomplete) && return ex
+    return Expr(:macrocall, GlobalRef(Symata, Symbol("@symfull")), LineNumberNode(1, :none), ex)
 end
 
 # Julia >= 1.12 passes the keyword `hint` (true when computing an inline hint). We ignore it.

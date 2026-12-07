@@ -52,3 +52,8 @@ end
 @test Symata.Jupyter.eval_symata_string("# a comment\njupx = 3\njupx + 1") == 4
 @test Symata.Jupyter.eval_symata_string("# only a comment") === nothing
 @sym ClearAll(jupx)
+
+# Several statements on one line (issue #186)
+@test symparseeval("1; 2") == 2
+@test symparseeval("xmulti = 2; xmulti + 1") == 3
+symparseeval("ClearAll(xmulti)")

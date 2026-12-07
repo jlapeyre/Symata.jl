@@ -501,11 +501,6 @@ try; Base.precompile(Tuple{typeof(Symata._matchterms), Symata.Mxpr, Symata.Mxpr}
 try; Base.precompile(Tuple{typeof(Symata._matchterms), Symata.Mxpr, Symbol}); catch; end
 try; Base.precompile(Tuple{typeof(Symata._matchterms), Symbol, Symata.Mxpr}); catch; end
 try; Base.precompile(Tuple{typeof(Symata._matchterms), Symbol, Symbol}); catch; end
-try; Base.precompile(Tuple{typeof(Symata._resolve_symfull!), Expr}); catch; end
-try; Base.precompile(Tuple{typeof(Symata._resolve_symfull!), GlobalRef}); catch; end
-try; Base.precompile(Tuple{typeof(Symata._resolve_symfull!), Int64}); catch; end
-try; Base.precompile(Tuple{typeof(Symata._resolve_symfull!), LineNumberNode}); catch; end
-try; Base.precompile(Tuple{typeof(Symata._resolve_symfull!), Symbol}); catch; end
 try; Base.precompile(Tuple{typeof(Symata._sjeq), Base.Complex{Int64}, Base.Complex{Int64}}); catch; end
 try; Base.precompile(Tuple{typeof(Symata._sjeq), Base.GMP.BigInt, Base.GMP.BigInt}); catch; end
 try; Base.precompile(Tuple{typeof(Symata._sjeq), Base.GMP.BigInt, Int64}); catch; end
