@@ -36,8 +36,10 @@ functions are already Julia.
 
 Currently SymPy, close to the core (first group, roughly in this order):
 - `Denominator`: DONE 2026-12-06 (Julia, shares `numden` with `Numerator`; Mma rules for complex rationals and `(p/q)^x`).
-- `Expand`: SymPy `expand`. A partial Julia version exists, `ExpandA` (`src/expanda.jl`,
-  powers and products of sums). Finish it, then make it `Expand`.
+- `Expand`: DONE 2026-12-06 (`src/expand.jl`, Mma semantics; options still go to SymPy;
+  `ExpandA` an alias). 2-4x faster than SymPy; a product of several sums is only at parity
+  (each term goes through the evaluator; building canonical terms directly is the next step).
+  Needed a consistent canonical order first (merged: canonical-times, canonical-times-fix).
 - `D`: SymPy `diff`. Differentiation is rule-based: chain rule plus a table of derivatives of
   builtin functions. Needs a representation of unevaluated derivatives (`Derivative`).
 - `Collect`, `CoefficientList`: SymPy. `Coefficient` is already Julia (with a SymPy method).

@@ -80,25 +80,36 @@ function expand_terms(x, pat)
     end
 end
 
-# Distribute the product over the terms of its factors.
+# Distribute the product over the terms of its factors. The sums are multiplied one at a time,
+# combining like terms after each, which keeps the intermediate lists short. Factors that are
+# not sums multiply each term at the end.
 function expand_product(x, pat)
-    prods = [Any[]]                     # each element: the factors of one term
+    rest = Any[]
+    sums = Vector{Any}[]                # term lists of the factors that expand to sums
     changed = false
     for f in margs(x)
         fterms = expand_terms(f, pat)
         if length(fterms) == 1
             fterms[1] === f || (changed = true)
-            for p in prods
-                push!(p, fterms[1])
-            end
+            push!(rest, fterms[1])
         else
             changed = true
-            prods = [push!(copy(p), t) for p in prods for t in fterms]
+            push!(sums, fterms)
         end
     end
     changed || return Any[x]
-    return Any[expand_times(p) for p in prods]
+    isempty(sums) && return Any[expand_times(rest)]
+    terms = sums[1]
+    for i in 2:length(sums)
+        prods = Any[expand_times(Any[a, b]) for a in terms for b in sums[i]]
+        # The caller combines the last product's terms.
+        terms = i < length(sums) ? sum_terms(expand_sum(prods)) : prods
+    end
+    isempty(rest) && return terms
+    return Any[expand_times(push!(copy(rest), t)) for t in terms]
 end
+
+sum_terms(s) = is_Mxpr(s, :Plus) ? copy(margs(s)) : Any[s]
 
 expand_times(facs) = length(facs) == 1 ? facs[1] : doeval(mxpr(:Times, facs))
 

@@ -59,7 +59,25 @@ ClearAll(testcse,testcse1, foldcse, foldcse1)
 T  Factor(Expand( (a+b)^2 )) == (a+b)^2
 T  Expand( (a + f(x)) ^2 ) == a ^ 2 + 2 * a * f(x) + f(x) ^ 2
 T  Expand(  (x+y+z)^2 ) == x^2 + 2*x*y + y^2 + 2*x*z + 2*y*z + z^2
-T  Expand( Exp(x+y) ) == (E^x)*(E^y)
+T  Expand( Exp(x+y) ) == E^(x+y)
+T  Expand( Exp(x+y), deep => True ) == (E^x)*(E^y)
+T  Expand((a+b+c)^3) == a^3 + 3*a^2*b + 3a*b^2 + b^3 + 3*a^2*c + 6a*b*c + 3*b^2*c + 3a*c^2 + 3b*c^2 + c^3
+T  Expand((x+x^2+x^3)^2) == x^2 + 2*x^3 + 3*x^4 + 2*x^5 + x^6
+T  Expand((a+b)^2/(c+d)) == a^2/(c+d) + 2*a*b/(c+d) + b^2/(c+d)
+T  Expand(1/(a+b)^2) == 1/(a+b)^2
+T  Expand(f((a+b)^2)) == f((a+b)^2)
+T  Expand(Sin((a+b)^2)*(c+d)) == c*Sin((a+b)^2) + d*Sin((a+b)^2)
+T  Expand((a+b)^(5/2)) == (a+b)^(5/2)
+T  Expand((a*(b+c))^2) == a^2*b^2 + 2*a^2*b*c + a^2*c^2
+T  Expand((1+(1+y)^2)*(1+x)) == 2 + 2x + 2y + 2x*y + y^2 + x*y^2
+T  Expand((x+I)^2) == -1 + 2*I*x + x^2
+T  Expand((1.5+x)^2) == 2.25 + 3.0*x + x^2
+T  Expand((a+b)^20 - (b+a)^20) == 0
+T  Expand((x+1)^2*(y+1)^2, x) == (1+y)^2 + 2x*(1+y)^2 + x^2*(1+y)^2
+T  Expand((1+y)^2 + (x+1)^2, x) == 1 + 2x + x^2 + (1+y)^2
+T  Expand((a+b)^2 == c*(d+e)) == (a^2 + 2a*b + b^2 == c*d + c*e)
+T  Expand(3) == 3
+T  ExpandA((a+b)^2) == a^2 + 2a*b + b^2
 T  Expand(x + I * y, Complex => True) == I*Im(x) + -Im(y) + Re(x) + I*Re(y)
 T  Expand(Sin(x + I*y), Complex => True) == Cosh(Im(x) + Re(y))*Sin(-Im(y) + Re(x)) + I*Cos(-Im(y) + Re(x))*Sinh(Im(x) + Re(y))
       p = Expand((x-1)*(x-2)*(x-3)*(x^2 + x + 1))
