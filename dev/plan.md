@@ -35,7 +35,7 @@ rewrite expressions by rules rather than need deep algorithms. Parts, mapping, a
 functions are already Julia.
 
 Currently SymPy, close to the core (first group, roughly in this order):
-- `Denominator`: SymPy `denom`, while `Numerator` is Julia. Small, and makes the pair consistent.
+- `Denominator`: DONE 2026-12-06 (Julia, shares `numden` with `Numerator`; Mma rules for complex rationals and `(p/q)^x`).
 - `Expand`: SymPy `expand`. A partial Julia version exists, `ExpandA` (`src/expanda.jl`,
   powers and products of sums). Finish it, then make it `Expand`.
 - `D`: SymPy `diff`. Differentiation is rule-based: chain rule plus a table of derivatives of

@@ -108,6 +108,7 @@ Mostly a rework of the core: pattern matching, evaluation, and flow control.
 - `FixedPoint(f, expr, n)` applied `f` `n + 1` times.
 - `SameQ` treats floats (machine and big) that differ in at most their last seven binary digits as the same, as Mathematica does, and an `Int` and a `BigInt` with the same value as the same. So `FixedPoint` stops on iterations that alternate between two neighboring floats; before, they ran forever.
 - A sum or product containing an expression with a compound head, such as `Sin(x)*f(g)(x)`, raised a Julia error.
+- `Denominator` is implemented in Julia (was SymPy) and agrees with `Numerator`. Complex numbers with rational parts are split as in Mathematica: `Numerator(1/2 + I/3)` is `3 + 2I` and `Denominator` is `6` (was `1`); `Numerator(3/4*I)` is `3I`. `Numerator((1/2)^x)` is `1` (was `(1/2)^x`), and `Numerator((2/3)^x)` is `2^x`.
 
 ### New
 

@@ -29,6 +29,9 @@ sjtry(f, s) = try f(symparseeval(s)) catch; false end
     symparseeval("ClearAll(akb, bkb, ckb, xkb)")
     @test_broken sjtry(==(symparseeval("ckb + xkb")), "ReplaceAll(akb + bkb + ckb, akb + bkb => xkb)")
 
+    # 1^x does not evaluate to 1 (Mma: 1^x is 1).
+    @test_broken sjtry(==(1), "1^xkb")
+
     ## Rule order (dev/core.md, stage C.3). Not fixed by the reduced C.3.
 
     # Plus combines terms before user rules run, so a rule for Plus(u, u) never fires.
