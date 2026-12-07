@@ -1,6 +1,6 @@
 ### Cancel
 
-T Cancel( (2*x^2-2)/(x^2-2*x+1)) == (-1 + x) ^ (-1) * (2 + 2 * x)
+T Cancel( (2*x^2-2)/(x^2-2*x+1)) == 2*(1 + x)/(-1 + x)
 
 #### Collect
 
@@ -127,7 +127,7 @@ T Apart(Together(z)) == z
      ClearAll(z)
 T Together(1/x + 1/y + 1/z) == (x^(-1))*(y^(-1))*(z^(-1))*(x*y + x*z + y*z)
 T Together(1/(x*y) + 1/y^2) == (x^(-1))*(y^(-2))*(x + y)
-T Together(1/(1 + 1/x) + 1/(1 + 1/y)) == ((1 + x)^(-1))*((1 + y)^(-1))*(x*(1 + y) + (1 + x)*y)
+T Together(1/(1 + 1/x) + 1/(1 + 1/y)) == (x + y + 2*x*y)/((1 + x)*(1 + y))
 T Together(1/Exp(x) + 1/(x*Exp(x))) == (E^(-x))*(x^(-1))*(1 + x)
 T Together(1/Exp(2*x) + 1/(x*Exp(3*x))) == (E^((-3)*x))*(x^(-1))*(1 + (E^x)*x)
 

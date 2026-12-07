@@ -48,6 +48,7 @@ function runalltests()
         # "context_test.sj",
         "mxpr_test.sj",
         "algebraic_transformation_test.sj",
+        "ratfun_test.sj",
         "attribute_test.sj",
         "module_test.sj",
         "orderless_test.sj",

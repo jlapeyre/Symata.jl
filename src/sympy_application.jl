@@ -299,24 +299,12 @@ register_sjfunc_pyfunc("D", "diff")
 
 #### Together
 
-@sjdoc Together """
-    Together(sum)
-
-rewrite a sum of terms as a product.
-"""
-
-@make_simplify_func :Together together
+# Together and Cancel are in ratfun.jl. Here only the names for translation to SymPy.
+register_sjfunc_pyfunc("Together", "together")
 
 #### Apart
 
-@sjdoc Apart """
-    Apart(product)
-
-compute a partial fraction decomposition of `product`.
-"""
-
-@builtin apprules(mx::Mxpr{:Apart}) = sympy.apart(map(sjtopy, margs(mx))...).doit() |> pytosj
-
+# Apart is in ratfun.jl. Here only the name for translation to SymPy.
 register_sjfunc_pyfunc("Apart", "apart")
 
 #### Simplify
@@ -399,14 +387,6 @@ function do_FullSimplify(mx::Mxpr)
     megasimp = sympy.strategies.tree.greedy((funcs, funcs), objective)
     mx[1] |> sjtopy |> megasimp |> pytosj
 end
-
-@sjdoc Cancel """
-    Cancel(expr)
-
-cancel common factors in the numerator and denominator.
-"""
-
-@builtin apprules(mx::Mxpr{:Cancel}) = mx[1] |> sjtopy |> sympy.cancel |> pytosj
 
 register_sjfunc_pyfunc("Cancel", "cancel")
 

@@ -90,6 +90,7 @@ include("debug.jl") # must use include here, because @inc is defined in debug.jl
 @inc("algebra.jl")
 @inc("poly.jl")
 @inc("expand.jl")
+@inc("ratfun.jl")
 @inc("collect.jl")
 @inc("derivative.jl")
 @inc("flatten.jl")
