@@ -31,7 +31,7 @@ sameq(x::Number, y::Number) = typeof(x) === typeof(y) && x == y
 function sameq(x::T, y::T) where T <: Union{Float64, BigFloat}
     x == y && return true
     (isfinite(x) && isfinite(y)) || return false
-    abs(x - y) <= 128 * eps(max(abs(x), abs(y)))
+    abs(x - y) <= 128 * max(ulp(x), ulp(y))
 end
 sameq(x::Complex{T}, y::Complex{T}) where T <: Union{Float64, BigFloat} = sameq(real(x), real(y)) && sameq(imag(x), imag(y))
 # Int and BigInt are the same integer, as in patterns
@@ -84,12 +84,16 @@ end
 function sjequal(x::Symbol,y)
     x == :Undefined && return Compare(:Undefined,true)
     x == y  && return Compare(true,true)
+    res = sjequal_numeric(x, y)
+    res === nothing || return res
     Compare(false,false)
 end
 
 function sjequal(x,y::Symbol)
     y == :Undefined && return Compare(:Undefined,true)
     x == y  && return Compare(true,true)
+    res = sjequal_numeric(x, y)
+    res === nothing || return res
     Compare(false,false)
 end
 
@@ -100,12 +104,48 @@ function sjequal(x::Symbol,y::Symbol)
 end
 
 
-sjequal(x::Real,y::Real) = Compare(x == y, true)
+sjequal(x::Real,y::Real) = (isinexact(x) || isinexact(y)) ? Compare(approxequal(x, y), true) : Compare(x == y, true)
 sjequal(x::String,y::String) = Compare(x == y, true)
 
 function sjequal(x,y)
     x == y  && return Compare(true,true)
+    res = sjequal_numeric(x, y)
+    res === nothing || return res
     Compare(false,false)
+end
+
+## Comparing approximate numbers. As in Mathematica, an approximate number equals another number,
+## or a numeric quantity such as `Pi/2`, if they agree except in the last seven binary digits.
+
+isinexact(x) = isa(x, AbstractFloat) || (isa(x, Complex) && isa(real(x), AbstractFloat))
+
+function approxequal(x::Number, y::Number)
+    x == y && return true
+    (isfinite(x) && isfinite(y)) || return false
+    abs(x - y) <= 128 * max(ulp(x), ulp(y))
+end
+
+# The spacing of approximate numbers near `x`, in its own precision: zero if `x` is exact.
+ulp(x::AbstractFloat) = eps(x)
+# `eps` of a BigFloat uses the global precision, not that of its argument.
+ulp(x::BigFloat) = (iszero(x) || !isfinite(x)) ? big(0.0) : ldexp(big(1.0), Base.exponent(x) - precision(x) + 1)
+ulp(x::Complex{<:AbstractFloat}) = max(eps(real(x)), eps(imag(x)))
+ulp(x) = 0.0
+
+# `nothing` unless one of `x` and `y` is an approximate number and the other is numeric.
+function sjequal_numeric(x, y)
+    (isinexact(x) || isinexact(y)) || return nothing
+    (is_Numeric(x) && is_Numeric(y)) || return nothing
+    nx = isinexact(x) ? x : numerical_value(x, y)
+    ny = isinexact(y) ? y : numerical_value(y, x)
+    (isa(nx, Number) && isa(ny, Number)) || return nothing
+    Compare(approxequal(nx, ny), true)
+end
+
+# The numerical value of `x`, with the precision of the approximate number `y`.
+function numerical_value(x, y)
+    isa(real(y), BigFloat) || return doeval(mxpr(:N, x))
+    doeval(mxpr(:N, x, ceil(Int, precision(real(y)) * log10(2))))
 end
 
 ### Unequal

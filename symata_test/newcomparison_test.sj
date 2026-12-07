@@ -204,3 +204,23 @@ T UnsameQ([a], [b])
 T ! UnsameQ([a], [a])
 T SameQ(BI(1)/3, BI(1)/3)
 ClearAll(f, x, y, a, b)
+
+# An approximate number equals a numeric quantity if they agree except in the last 7 binary digits
+T (Pi/2 == Pi/2.) == True
+T (Pi/2 == 1.5) == False
+T (1/3 == 0.3333333333333333) == True
+T (Sqrt(2) == N(Sqrt(2))) == True
+T (E == N(E, 40)) == True
+T (Pi == N(E, 40)) == False
+T ((1 + I)/2 == 0.5 + 0.5*I) == True
+T (1.0 == 1.0000000000000002) == True
+T (1.0 == 1.001) == False
+T Head(x == 1.0) == Equal
+T SameQ(N(E, 40), N(E, 40) + 10^(-40)) == True
+T SameQ(N(E, 40), N(E, 40) + 10^(-35)) == False
+ClearAll(c, d, a)
+a := TrueQ(Equal(c, d))
+c = Pi/2
+d = Pi/2.
+T a
+ClearAll(c, d, a)
