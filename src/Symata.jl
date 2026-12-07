@@ -88,7 +88,7 @@ include("debug.jl") # must use include here, because @inc is defined in debug.jl
 @inc("table_dyn.jl")
 @inc("expressions.jl")
 @inc("algebra.jl")
-@inc("expanda.jl")
+@inc("expand.jl")
 @inc("flatten.jl")
 @inc("lexcmp.jl")
 @inc("sortorderless.jl")

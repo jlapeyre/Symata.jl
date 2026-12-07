@@ -58,13 +58,8 @@ modulus => n, gaussian => False, extention => Sqrt(2).
 
 #### Expand
 
-@sjdoc Expand """
-    Expand(expr)
-
-expand powers and products in `expr`.
-"""
-
-@make_simplify_func :Expand expand
+# Expand is in expand.jl. Here only the name for translation from SymPy.
+register_sjfunc_pyfunc("Expand", "expand")
 
 #### Limit
 
