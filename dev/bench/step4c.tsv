@@ -1,0 +1,40 @@
+eval	1	3.0	ok
+eval	x + y + z	6.2	ok
+rules	g(20)	56.2	ok
+rules	h(25)	20.2	ok
+rules	ReplaceAll(lst, f(x_Integer) => x^2)	923.6	ok
+rules	ReplaceAll(prods, a * f(x_) => x)	1105.1	ok
+rules	ReplaceRepeated(Log(Sqrt(a*(b*c^d)^e)), rules)	353.5	ok
+rules	Cases(Range(1000), _`EvenQ`)	246.6	ok
+rules	Count(lst, f(_Integer))	224.8	ok
+rules	MatchQ(Range(200), [x__, 200])	13.5	ok
+functions	Map(x -> x + 1, Range(10000))	12755.1	ok
+functions	Map(Function(x, x^2), Range(1000))	993.4	ok
+functions	Table(mfun(i), [i, 1000])	5060.7	ok
+functions	Table(fc(i), [i, 1000])	2184.9	ok
+functions	Table(fr(i), [i, 1000])	3647.1	ok
+lists	Table(f(i), [i, 1000])	471.1	ok
+lists	Table(a * i + b, [i, 1000])	2708.7	ok
+lists	Total(Range(10000))	672.8	ok
+arithmetic	Table(i^2 + 2*i + 1, [i, 1000])	2243.2	ok
+arithmetic	Table(i/2 + 1/3, [i, 1000])	3691.1	ok
+arithmetic	Table((1 + I)^i, [i, 30])	55.4	ok
+arithmetic	Table(2^i, [i, 100])	83.4	ok
+algebra	Expand((a + b + c)^10)	385.3	ok
+algebra	Collect((1 + a + x)^6, x)	266.3	ok
+algebra	D(Sin(x^2)*Cos(x)/(1 + x^2), x)	126.3	ok
+algebra	D(x^10*Log(x), [x, 3])	105.2	ok
+algebra	Together(Sum(1/(x + i), [i, 1, 6]))	3542.3	ok
+algebra	Cancel((x^6 - y^6)/(x^4 - y^4))	106.2	ok
+algebra	Apart(1/(x^6 - 1))	1287.1	ok
+loops	(s = 0; Do(s += i, [i, 1000]); s)	556.7	ok
+loops	(s = 0; For(i = 1, i <= 1000, i += 1, s += i); s)	1440.8	ok
+loops	(n = 0; While(n < 1000, n += 1); n)	931.8	ok
+loops	(s = 0; Do((If(OddQ(i), Continue()); s += i), [i, 1000]); s)	1940.0	ok
+loops	(s = 0; Do((If(i > 999, Break()); s += i), [i, 1000]); s)	1908.5	ok
+loops	Catch(Do(If(i == 1000, Throw(i)), [i, 1000]))	923.7	ok
+loops	Total(Table(Catch(If(OddQ(i), Throw(i), 0)), [i, 1000]))	1638.7	ok
+sympy	Factor(x^20 - 1)	1067.7	ok
+sympy	Integrate(x^2 * Sin(x), x)	10464.6	ok
+sympy	Simplify(Sin(x)^2 + Cos(x)^2)	8687.4	ok
+output	ToString(Expand((a + b)^20))	158.0	ok
