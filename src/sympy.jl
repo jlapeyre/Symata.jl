@@ -14,7 +14,18 @@ const sympysyms1 = [:Symbol,:Number,:Integral, :Sum, :StrictLessThan, :StrictGre
 ## These are buried in arbitrary class hierarchies
 const sympysyms2 = [:True,:False]
 
+"""
+    sympy
+
+the Python module `sympy`, as a `PythonCall.Py`. For example `Symata.sympy.factor(...)`.
+"""
 const sympy  = pynew()
+
+"""
+    mpmath
+
+the Python module `mpmath`, as a `PythonCall.Py`.
+"""
 const mpmath = pynew()
 
 """
@@ -421,6 +432,12 @@ end
 sympy_to_mxpr_symbol(s::Symbol) = get(py_to_mx_symbol_dict, s, s)
 sympy_to_mxpr_symbol(s::String) = sympy_to_mxpr_symbol(Symbol(s))
 
+"""
+    pytosj(x)
+
+convert the SymPy (Python) object `x` to a Symata expression. With `ReturnSymPy(True)`, return `x`
+unchanged.
+"""
 function pytosj(x)
     getkerneloptions(:return_sympy) && return x  # The user can disable conversion. Eg. for debugging.
     maybetrace_pytosj(x)
@@ -687,7 +704,13 @@ end
 ##     sjtopy
 #######################################################
 
-# NB wrapper to call _sjtopy
+"""
+    sjtopy(x)
+    sjtopy(x, y, ...)
+
+convert the Symata expression `x` to a SymPy (Python) object. With several arguments, return a
+tuple of the converted arguments.
+"""
 function sjtopy(args...)
     if length(args) == 1
         res = _sjtopy(args[1])

@@ -25,16 +25,16 @@ import some symbols from `Symata` into `Main` that are useful for development.
 """
 function devimport()
     Core.eval(Main, Meta.parse("""
-       import Symata: @canonexpr, doeval, getpart, infseval, meval, mpmath, mxpr, pytypeof, setpart!,
-                      setsymval, symata, symname, sympy, symval!, testex_wrap
+       import Symata: doeval, getpart, infseval, meval, mpmath, mxpr, pytypeof, setpart!,
+                      setsymval, symname, sympy
 """))
 end
 
 export devimport
 
 # FIXME: why export these *and* have devimport ?
-export  @canonexpr, doeval, getpart, infseval, meval, mpmath, mxpr, pytypeof, setpart!,
-        setsymval, symata, symname, sympy, symval!, testex_wrap
+export  doeval, getpart, infseval, meval, mpmath, mxpr, pytypeof, setpart!,
+        setsymval, symname, sympy
 
 ## Set const debugging parameters at compile-time in debug.jl
 include("debug.jl") # must use include here, because @inc is defined in debug.jl
@@ -114,6 +114,7 @@ include("debug.jl") # must use include here, because @inc is defined in debug.jl
 @inc("Jupyter/Jupyter.jl")
 @inc("plot.jl")
 @inc("docautoloaded.jl")
+@inc("doc_wrappers.jl")
 @inc("function.jl")
 
 @inc("precompile.jl")
@@ -129,6 +130,12 @@ end
 
 is_loaded_IJulia() = isdefined(Main, :IJulia)
 
+"""
+    run_repl()
+
+add the Symata mode to the running Julia REPL. Type `=` at the start of a line to enter it, and
+backspace to leave. This is done automatically by `using Symata` in an interactive session.
+"""
 function run_repl()
     if isdefined(Base, :active_repl)
         RunSymataREPL(Base.active_repl)

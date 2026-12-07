@@ -5,6 +5,20 @@ using Memoize: @memoize
 
 export fibpoly, lucaspoly
 
+"""
+    fibpoly(n)
+
+the `n`th Fibonacci polynomial, as a `Polynomials.Polynomial`. Results are memoized.
+"""
+function fibpoly end
+
+"""
+    lucaspoly(n)
+
+the `n`th Lucas polynomial, as a `Polynomials.Polynomial`. Results are memoized.
+"""
+function lucaspoly end
+
 fibpoly(n::Int) = _fib_poly(n)
 fibpoly(n::BigInt) = _fib_poly_big(n)
 

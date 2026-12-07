@@ -351,6 +351,13 @@ end
 
 #### mabs
 
+"""
+    mabs(x)
+
+the absolute value of `x`: `abs(x)` for a number, otherwise the Symata expression `Abs(x)`.
+"""
+function mabs end
+
 mabs(x::Number) = abs(x)
 
 mabs(x) = mxpr(:Abs, x)
