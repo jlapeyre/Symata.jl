@@ -7,6 +7,20 @@ User-visible changes, by release. Releases before 0.4.10 are described on the
 
 Mostly a rework of the core: pattern matching, evaluation, and flow control.
 
+### Scoping
+
+- `Function` substitutes its arguments into its body, as Mathematica does. Before, it assigned
+  them to renamed variables, so `Function(t, Hold(t))(2)` gave `Hold(t!2)`, and a `HoldFirst`
+  function could not change the variable passed to it. Applying a function no longer creates symbols.
+- A free symbol in an argument is not captured by a variable of an inner function:
+  `Function(x, Function(y, x + y))(y)(1)` is `y + 1`.
+- `Module` makes new local variables each time it is evaluated. Before, the calls of a function
+  defined with `Module` shared them, so recursion could give wrong results. Locals that occur in
+  the result are kept, so closures work: `Module([k = 0], Function(k += 1))`.
+- `Do` sets its iterator dynamically, like `Table` (and both, in Mathematica): functions called
+  from the body see its value. `Do(expr, iter1, iter2, ...)` runs nested loops; before, only
+  the first iterator was used.
+
 ### Pattern matching
 
 - Orderless and Flat heads are matched with backtracking. Rules such as `f(x_ * y_)` fire in

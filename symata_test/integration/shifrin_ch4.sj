@@ -609,6 +609,13 @@ makeHalfListable(f_) := Function([x, y], Function(t, f(t, y), [Listable])(x))
 newf = makeHalfListable(f)
 T newf([1, 2], [3, 4, 5]) == [f(1, [3, 4, 5]), f(2, [3, 4, 5])]
 T newf([1, 2, 3], [4, 5]) == [f(1, [4, 5]), f(2, [4, 5]), f(3, [4, 5])]
+# pg 203, a pure function that changes the variable passed to it
+incrementByN(n_) := Function(x, x += n, HoldFirst)
+aa = 1
+incrementByN(2)(aa)
+T aa == 3
+T Function(t, Hold(t))(2) == Hold(2)
+ClearAll(incrementByN, aa)
 ClearAll(takeFirst, intSets, extMultiply, nestedF, add3, halfListable, makeHalfListable, newf)
 
 # pg 205-206, defaults

@@ -90,6 +90,10 @@ iteration with `5.0` alternated between two neighboring floats forever (p. 344):
 differing in at most the last seven binary digits are the same, as in Mma; a product with a
 compound head, `Sin(x)*Power(Cos, -1)(x)` from `Through`, raised a Julia error (p. 350).
 
+Fixed in stage E (branch `stage-e`): `Function` substitutes its arguments instead of binding
+renamed locals, so `Map(a -> Unevaluated(f(a)), [1])` (p. 179), `incrementByN` with `HoldFirst`
+(p. 203) and `Function(t, Hold(t))(2)` work; free symbols in arguments are not captured.
+
 Missing features:
 - `Interpolation`, `Plot3D` (p. 283).
 - `Unequal` of lists: `[4] != []` stays unevaluated; Mma gives `True` (p. 126).
@@ -97,13 +101,9 @@ Missing features:
 - SubValues: `g(1)(x_) := x^3` raises a Julia `MethodError` (p. 151).
 - `SetDelayed` on a protected head still raises an error that aborts evaluation (`Set` warns).
 
-- `Function` does not substitute its arguments into held parts of its body:
-  `Map(a -> Unevaluated(f(a)), [1])` gives `[Unevaluated(f(a!3))]`, with `a!3` the renamed
-  local. Symata binds the renamed variable instead of substituting. Stage E (p. 179).
-- Same cause: `incrementByN(n_) := Function(x, x += n, HoldFirst)` increments the local copy,
-  not the variable passed (p. 203); `Function(t, Hold(t))(2)` gives `Hold(t!1)`;
-  `nestedF(3)` shows `y$(x!77 + y)` rather than Mma's `Function(y$, 3 + y$)`. Stage E.
 Differences from Mathematica:
+- `nestedF(3)` is `Function(y, 3 + y)`; Mma renames the inner variable even without a conflict,
+  `Function(y$, 3 + y$)`. Symata renames only when an argument contains the variable (p. 203).
 - Substitution of rule parameters is hygienic, by decision (stage E, 2026-12-06): a parameter is
   not substituted inside a `Module`, `With` or `Function` in the right-hand side that binds the
   same name. With `fM(x_) := Module([x = 10], Print(x))`, Mma substitutes textually, giving

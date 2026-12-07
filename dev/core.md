@@ -352,20 +352,20 @@ redesign.
 
 ## 8. Scoping and control flow
 
-- `Module([a], body)` (module.jl): rename each local to `a!n` (a new global symbol with
-  `Temporary`), substitute into the body, wrap in `LModule`. `LModule` evaluates the body and then
-  deletes the symbols. Localization happens when a `SetDelayed` stores the rule, so every call of
-  that function reuses the same names: recursive or nested calls share locals. The doc string says
-  so.
-- `Function(x, body)(arg)` (function.jl): localize `x`, `setsymval` it to the argument (a global
-  assignment), evaluate the body.
+- `Module([a], body)` (module.jl): each time the `Module` is evaluated, rename each local to
+  `a!n` (a new global symbol with `Temporary`), substitute into the body, wrap in `LModule`.
+  `LModule` evaluates the body and then deletes the locals that do not occur in the result
+  (stage E; before, locals were renamed once when `SetDelayed` stored the rule, and always deleted).
+- `Function(x, body)(arg)` (function.jl): substitute `arg` for `x` in a copy of the body with
+  `substcopy` and evaluate it (stage E; before, it bound a renamed global symbol).
+  `substcopy` renames a variable bound by an inner `Function`, `Module` or `With` when a
+  substituted value contains it (capture avoidance).
 - `With([x = v], body)` (module.jl) evaluates `v`, substitutes it for `x` in the held body
   (not inside an inner `Function`, `Module` or `With` that binds `x`), and evaluates the result.
   Nothing is assigned. `x := v` substitutes `v` unevaluated.
-- Iterators are scoped two different ways. `Table` saves the iterator symbol's value, assigns
-  each value, and restores it (dynamic scope, like Mma's `Block`). `Do` renames the iterator to a
-  new global symbol, substitutes it into a deep copy of the body, and deletes it afterwards
-  (lexical, like `Module`). There is no user-level `Block`.
+- `Table` and `Do` save the iterator symbol's value, assign each value, and restore it (dynamic
+  scope, like `Block` and Mma). `Do` was lexical before stage E. `NTable` renames (lexical).
+- `Block` saves and restores values and definitions.
 - `Throw`, `Break`, `Continue` set the state `FLOW` (kind, thrown value, tag; exceptions.jl),
   and evaluation then returns normally until something handles it ("unwinding"). Not Julia
   exceptions: a Julia `throw` records a backtrace and costs about 10 µs (stage C.4 below).
@@ -391,8 +391,9 @@ redesign.
   `FLOW`. `Do` deletes its iterator symbol and `Module` its locals in a `finally`; `Table`
   restores its iterator in a `finally`.
 
-**State.** Lexical scoping is unsound for recursion. All locals live in the global symbol table,
-which also bumps `evalage` and invalidates fixed-point caches.
+**State.** Module locals live in the global symbol table, as in Mma. The fixed-point cache compares
+per-symbol ages, so assigning a local does not invalidate unrelated expressions. Locals kept
+because they occur in a result are never removed (Mma counts references).
 
 ## 9. Assessment and candidate work
 
