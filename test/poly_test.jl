@@ -1,6 +1,5 @@
 # The polynomial layer (src/poly.jl) behind Together, Cancel and Apart.
 
-using Random
 import Symata: SPoly, spvar, spconst, spgcd, spdivexact, monic, squarefree, primitive_normal,
     rational_roots, spgcdx
 
@@ -12,9 +11,12 @@ import Symata: SPoly, spvar, spconst, spgcd, spdivexact, monic, squarefree, prim
     @test spgcd((x^2 - c(1))^2 * (x - c(3)), (x - c(1)) * (x + c(11)) * (x + c(1))) == x^2 - c(1)
     @test spgcd(x^2 * y, x * y^3 + x * z) == x
     # gcd(a*h, b*h) is h times gcd(a, b).
-    rng = MersenneTwister(1)
-    rpoly(nt, d) = reduce(+, (c(rand(rng, -5:5)//rand(rng, 1:3)) * x^rand(rng, 0:d) *
-                              y^rand(rng, 0:d) * z^rand(rng, 0:1) for _ in 1:nt))
+    # A small deterministic generator, so the test needs no Random.
+    state = Ref(UInt64(12345))
+    rnd(r) = (state[] = state[] * 6364136223846793005 + 1442695040888963407;
+              first(r) + Int((state[] >> 33) % length(r)))
+    rpoly(nt, d) = reduce(+, (c(rnd(-5:5)//rnd(1:3)) * x^rnd(0:d) * y^rnd(0:d) * z^rnd(0:1)
+                              for _ in 1:nt))
     bad = 0
     for _ in 1:100
         a, b, h = rpoly(3, 2), rpoly(3, 2), rpoly(2, 2)
