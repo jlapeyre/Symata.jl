@@ -64,7 +64,9 @@ struct PExcept <: PNode
     yes::Union{PNode,Nothing}
 end
 
-# `Optional(pat, default)`
+# `Optional(pat, default)`. `Optional(pat)` with no known default has default `NoDefault()`:
+# it matches only if the argument is present.
+struct NoDefault end
 struct POptional <: PNode
     pat::PNode
     default::Any
@@ -93,6 +95,9 @@ struct PExpr <: PNode
     olorder::Vector{Int}
     olminsuf::Vector{Int}
     olmaxsuf::Vector{Int}
+    # If the head has OneIdentity and every argument but one is an Optional, the index of that one,
+    # else 0. Then the pattern also matches what that argument matches, with the defaults bound.
+    oneid::Int
 end
 
 """
@@ -203,14 +208,14 @@ function compile_node(x, slots, names)
         yes = n == 2 ? compile_node(x[2], slots, names) : nothing
         return PExcept(no, yes)
     elseif h === :Optional
-        n == 2 || sjthrow(ExactNumArgsErr("Optional", n, 2))
-        return POptional(compile_node(x[1], slots, names), x[2])
+        (n == 1 || n == 2) || sjthrow(TwoNumArgsErr("Optional", 1:2, n))
+        return POptional(compile_node(x[1], slots, names), n == 2 ? x[2] : NoDefault())
     elseif h === :Repeated || h === :RepeatedNull
         (rmin, rmax) = repeat_range(x, h === :Repeated ? 1 : 0)
         return PRepeated(compile_node(x[1], slots, names), rmin, rmax)
     end
     hnode = compile_node(h, slots, names)
-    args = PNode[compile_node(a, slots, names) for a in margs(x)]
+    args = PNode[compile_node(builtin_default(h, i, n, a), slots, names) for (i, a) in enumerate(margs(x))]
     return make_pexpr(hnode, args)
 end
 
@@ -273,8 +278,24 @@ function make_pexpr(hnode, args)
     (minsuf, maxsuf) = suffix_bounds(args, 1:length(args))
     olorder = sortperm(map(olrank, args))   # sortperm is stable
     (olminsuf, olmaxsuf) = suffix_bounds(args, olorder)
-    PExpr(hnode, args, isseq, minsuf, maxsuf, olorder, olminsuf, olmaxsuf)
+    PExpr(hnode, args, isseq, minsuf, maxsuf, olorder, olminsuf, olmaxsuf, oneid_index(hnode, args))
 end
+
+function oneid_index(hnode, args)
+    (isa(hnode, PLit) && isa(hnode.val, Symbol) && get(getssym(hnode.val).attr, :OneIdentity, false)) || return 0
+    opt = findall(a -> isa(a, POptional), args)
+    (length(args) >= 2 && length(opt) == length(args) - 1) || return 0
+    findfirst(a -> ! isa(a, POptional), args)
+end
+
+# Mma takes the default of `Optional(pat)` from `Default(f, i, n)`. Symata has no `Default`;
+# the built-in defaults are 0 in Plus, 1 in Times and 1 for the exponent of Power.
+function builtin_default(h, i, n, a)
+    (is_Mxpr(a, :Optional) && length(a) == 1) || return a
+    d = h === :Plus ? 0 : h === :Times ? 1 : (h === :Power && i == 2 && n == 2) ? 1 : nothing
+    d === nothing ? a : mxpr(:Optional, a[1], d)
+end
+
 
 #### Pattern names
 
@@ -416,12 +437,23 @@ function pmatch(p::PExcept, ex, st::MState, k)
 end
 
 function pmatch(p::PExpr, ex, st::MState, k)
-    isa(ex, Mxpr) || return false
     if isa(p.head, PLit)   # the usual case. No need for a closure
-        litmatch(p.head.val, mhead(ex)) || return false
-        return matchargs(p, ex, st, k)
+        isa(ex, Mxpr) && litmatch(p.head.val, mhead(ex)) && matchargs(p, ex, st, k) && return true
+        return p.oneid > 0 && match_oneid(p, ex, st, k)
     end
+    isa(ex, Mxpr) || return false
     pmatch(p.head, mhead(ex), st, () -> matchargs(p, ex, st, k))
+end
+
+# Bind the defaults of the Optional arguments of `p`, then match argument `p.oneid` to `ex`.
+function match_oneid(p::PExpr, ex, st::MState, k)
+    bind_defaults(p.args, 1, p.oneid, st, () -> pmatch(p.args[p.oneid], ex, st, k))
+end
+
+function bind_defaults(args, i, skip, st::MState, k)
+    i > length(args) && return k()
+    i == skip && return bind_defaults(args, i + 1, skip, st, k)
+    matchseqnode(args[i], Any[], 1, 0, st, () -> bind_defaults(args, i + 1, skip, st, k))
 end
 
 function matchargs(p::PExpr, ex::Mxpr, st::MState, k)
@@ -538,7 +570,7 @@ end
 
 function matchseqnode(p::POptional, args, j, len, st::MState, k)
     len == 1 && return pmatch(p.pat, args[j], st, k)
-    len == 0 || return false
+    (len == 0 && ! isa(p.default, NoDefault)) || return false
     isa(p.pat, PNamed) || return k()   # bind the name to the default value
     bindslot(st, p.pat.slot, p.default, k)
 end

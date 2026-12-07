@@ -850,3 +850,23 @@ T Replace(p, p => False) == False
 T ([p, p] ./ [p => False]) == [False, False]
 T Cases([1, 2], 1 => False) == [False]
 ClearAll(f, p)
+
+# Optional in a head with OneIdentity: if the other arguments are absent, their defaults are
+# used and the remaining argument matches the whole expression (Shifrin p. 110).
+ClearAll(a, c, n, x, y, f)
+T MatchQ(x^10, Optional(a_, 1)*x^y_)
+T ReplaceAll(x^10, Optional(a_, 1)*x^y_ :> [a, y]) == [1, 10]
+T ReplaceAll(x, Optional(a_, 7)*x :> [a]) == [7]
+T ReplaceAll(x, Optional(a_, 0) + x :> [a]) == [0]
+T Cases([1, x, x^2], Optional(a_, 1)*x^y_) == [x^2]
+T MatchQ(3, Optional(a_, 1)*x^y_) == False
+# Optional(pat) takes the built-in default: 0 in Plus, 1 in Times and in the exponent of Power.
+T ReplaceAll(x, Optional(a_)*x :> [a]) == [1]
+T ReplaceAll(3x, Optional(a_)*x :> [a]) == [3]
+T ReplaceAll(x, x^Optional(n_) :> [n]) == [1]
+T ReplaceAll([x, x^3, 2x, 2x^5, y], Optional(c_)*x^Optional(n_) :> [c, n]) == [[1, 1], [1, 3], [2, 1], [2, 5], y]
+T ReplaceAll(5, Optional(a_) + 5 :> [a]) == [0]
+# With no default, it matches only a present argument
+T MatchQ(f(x), f(Optional(a_)))
+T MatchQ(f(), f(Optional(a_))) == False
+ClearAll(a, c, n, x, y, f)
