@@ -22,6 +22,13 @@ end
 macro BI_str(s) parse(BigInt,s) end
 macro BF_str(s) parse(BigFloat,s) end
 
+# bi"2^100": evaluate the Julia expression in the string with its integer literals made BigInt.
+_bigint_literals(x::Integer) = big(x)
+_bigint_literals(ex::Expr) = Expr(ex.head, map(_bigint_literals, ex.args)...)
+_bigint_literals(x) = x
+macro bi_str(s) Core.eval(Base, _bigint_literals(Meta.parse(s))) end
+macro bf_str(s) parse(BigFloat, s) end
+
 """
     symparsestring(s::String)::Vector{Any}
 

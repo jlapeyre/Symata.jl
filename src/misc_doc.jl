@@ -52,7 +52,8 @@ converts `str` to type `BigFloat`.
 @sjdoc bi """
     bi"str"
 
-convert string `str` to type `BigInt`.
+the value of the Julia expression `str`, with its integer literals converted to `BigInt`.
+For example `bi"2^100"` and `bi"10^30 + 1"`. With only digits, convert `str` to a `BigInt`.
 """
 
 @sjdoc BI "
