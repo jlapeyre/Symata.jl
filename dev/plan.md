@@ -27,7 +27,8 @@ changes go in `../NEWS.md`.
    2026-12-07: two of the three items were already resolved by D.2 and E; the third (Flat
    grouping) done together with matching part of the arguments of a Flat head (branch
    `flat-subset`, bench run FlatSub). Shifrin Ch. I-IV pp. 26-120 done 2026-12-07.
-7. Docstrings for the functions unique to Symata (below). Then Shifrin Ch. VI.
+7. Docstrings for the functions unique to Symata (below). Done 2026-12-07 (merge a17458d).
+   Next: GitHub issues (below), then Shifrin Ch. VI.
 8. Review the design of the Symata-specific functions (below).
 9. REPL: syntax highlighting, parenthesis matching (below).
 10. Documentation of the functions that reimplement Mathematica functions: decide how.
@@ -39,6 +40,17 @@ docstring visible with `Help` / `?`: e.g. `ToJuliaExpression`, `ToJExpr`, `ToSym
 `JuliaExpression`, `BigIntInput`, `TimeOff`, `UserSyms`, `Isa`, ... (make the full list
 from the builtins, minus those that exist in Mma). Write the docstrings first; later review
 how these functions are designed (names, overlaps, which are still needed).
+
+## GitHub issues
+
+114 open issues (2026-12-07), most from 2016-2020. Triage: reproduce each bug on master.
+Already fixed: close with a comment naming the commit (or "fixed by stage E" etc. when no
+single commit). Small bugs still present: fix on a branch, one commit per issue with
+`Fixes #N`, run the affected test files after each, the full suite after a batch. Feature
+requests and design notes: keep, or close as superseded where the plan already covers them.
+Found while triaging, not yet issues: `x = 2; x + 1` on one line fails in the REPL
+(`toplevel` head; same as #186); `(x^a)^b` and `x^(a^b)` both print `x^a^b`; `bi"..."` is
+documented but `@bi_str` is not defined; `Apply(Plus, t)` changes `t` (#154).
 
 ## REPL
 
