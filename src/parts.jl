@@ -306,12 +306,20 @@ function replace_symbol(ex::Mxpr, var, sym)
     mxpra(replace_symbol(mhead(ex), var, sym), mapmargs(a -> replace_symbol(a, var, sym), margs(ex)))
 end
 
-# The same, for several symbols: `tab` maps each to its replacement.
+# The same, for several symbols: `tab` maps each to its replacement. An evaluated (fixed)
+# subexpression that contains none of the symbols is not copied: a copy would not be marked
+# evaluated, so a large list passed to a function using `Module` was evaluated again each
+# time the body used it. Unevaluated parts are copied, since evaluation may change them in place.
 replace_symbols(ex, tab) = ex
 replace_symbols(ex::Symbol, tab) = get(tab, ex, ex)
 function replace_symbols(ex::Mxpr, tab)
+    (is_fixed(ex) && ! occurs_any(ex, tab)) && return ex
     mxpra(replace_symbols(mhead(ex), tab), mapmargs(a -> replace_symbols(a, tab), margs(ex)))
 end
+
+occurs_any(x, tab) = false
+occurs_any(x::Symbol, tab) = haskey(tab, x)
+occurs_any(x::Mxpr, tab) = occurs_any(mhead(x), tab) || any(a -> occurs_any(a, tab), margs(x))
 
 function localize_variable(var,expr::SJSym)
     sym = get_localized_symbol(var)
