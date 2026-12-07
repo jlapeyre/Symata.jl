@@ -46,7 +46,7 @@ for md in "$@"; do
     pandoc "$md" -s -o "$base.html" --metadata pagetitle="$title" -H "$TMP/style.html"
     echo "wrote $base.html"
     if command -v typst > /dev/null; then
-        pandoc "$md" -t typst -s --template="$TMP/template.typ" \
+        pandoc "$md" -t typst --wrap=none -s --template="$TMP/template.typ" \
             -V mainfont="${BENCH_FONT:-DejaVu Sans}" -o "$TMP/page.typ"
         sed -i -e 's/^align(center)\[#table(/align(left)[#table(/' \
             -e 's/^  inset: 6pt,/  inset: 3pt,/' "$TMP/page.typ"
