@@ -54,10 +54,16 @@ T Apply(List, x^3*y^2 + x^9*y^2) == [x^3*y^2, x^9*y^2]
 T Apply(List, a*b*c + b*c) == [b*c, a*b*c]
 T 2*a*b*c + 3*b^2*c - 2*a*b*c == 3*b^2*c
 T Expand((1+x)^4*(1+y)^2) - Expand((1+y)^2*(1+x)^4) == 0
+T Apply(List, 2*x^2 + x^2*a + x^2) == [3*x^2, a*x^2]
+T Apply(List, f(x)*a + f(x)) == [f(x), a*f(x)]
  ClearAll(a,b,c,x,y)
 
-# FIXME: this should return true.
-# T Apply(List, a + b*a + b) == [a,b,a*b]
+T Apply(List, a + b*a + b) == [a,b,a*b]
+T Sort([2, 1/2, 1.5, -3]) == [-3, 1/2, 1.5, 2]
+T Apply(List, x + Sqrt(x) + x^2) == [Sqrt(x), x, x^2]
+T Apply(List, x^n + x + x^(-1)) == [x^(-1), x, x^n]
+T Apply(List, a*x + 2*x + x + y) == [3*x, a*x, y]
+ ClearAll(a,b,x,y,n)
 
 
 # Blank's are less than non-Blanks
