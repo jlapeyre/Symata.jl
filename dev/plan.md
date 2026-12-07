@@ -23,7 +23,10 @@ changes go in `../NEWS.md`.
    - `Times` does not combine `x^(-1)*x^(-a)` into `x^(-1-a)` (core).
 5. Notebooks: convert to Jupytext, then new material (below). Conversion can be done anytime;
    new notebooks wait until after E so they show the new scoping too.
-6. Deferred performance work (`core.md`), then Shifrin Ch. VI.
+6. Deferred performance work (`core.md`), then Shifrin Ch. VI. Performance work done
+   2026-12-07: two of the three items were already resolved by D.2 and E; the third (Flat
+   grouping) done together with matching part of the arguments of a Flat head (branch
+   `flat-subset`, bench run FlatSub). Next: Shifrin Ch. VI.
 
 ## Shifrin examples
 
