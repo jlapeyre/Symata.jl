@@ -32,9 +32,9 @@ was evaluated again at each use in a loop: `movingAverageProc(Range(10000), 10)`
 
 Not fixed (pp. 26-120): `TreeForm`, `Remove`, `SubValues` are not implemented; `Head` of a
 number is the Julia type (`Int64`, not `Integer`); `AppendTo(Range(5), a)` stays unevaluated
-without a message; `Clear(a(b))` gives no message. Part assignment marks the whole list
-unevaluated, so the next use evaluates every element again (about 87 us per assignment
-on 10000 elements); this is most of what remains of the 1.2 s above. `ValueQ` has the legacy
+without a message; `Clear(a(b))` gives no message. Of the 1.2 s above, part assignment takes
+0.2 s (20 us each); the rest is the interpreted inner loop, about 5 us per iteration of
+`For(..., sum = sum + x[j])`. Ch. VI work. `ValueQ` has the legacy
 Mma meaning (does evaluation change the expression), not Mma 12's (does it have a value).
 
 Ch. IV, pp. 121-210 (4.2.8-4.12): the rest of the chapter is about options and is not
