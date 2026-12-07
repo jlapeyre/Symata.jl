@@ -74,6 +74,11 @@ Mostly a rework of the core: pattern matching, evaluation, and flow control.
 
 ### Other fixes
 
+- `CscD` and `CotD` took their argument in radians.
+- `MathematicaFullFormString` failed on Julia 1.11 and later.
+- `Help` printed the heading "SymPy documentation" with no text below it.
+- From Julia, `Sin([0.5, 1.0])` (and `Cos`, `Exp`, ...) threw an error; it now broadcasts.
+- `devimport()` printed warnings about names that no longer exist.
 - `SameQ` (`===`) compared expressions by identity: `SameQ(f(x), f(x))` and `SameQ([], [])` were `False`.
 - `Mod(9, 3)` was `3`. `Mod` also accepts real numbers.
 - `Split(list, test)` ignored the test.
@@ -138,6 +143,8 @@ Mostly a rework of the core: pattern matching, evaluation, and flow control.
 
 ### New
 
+- Every builtin that is not in Mathematica has a docstring, shown by `Help(f)` or `? f`.
+  Exported Julia functions have Julia docstrings; the README lists them.
 - `With` is implemented. Before, it evaluated its arguments and assigned them globally.
 - `Block` is implemented. Before, it did not exist: `Block([i = 5], a)` assigned `i` globally.
 - `Sort(list, p)` sorts with an ordering function.
