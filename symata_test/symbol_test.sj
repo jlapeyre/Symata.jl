@@ -27,3 +27,17 @@ Unset(f)
 T f(5) == 25
 T f == f
 ClearAll(f, a)
+
+# Unset of a SubValue; ValueQ (Shifrin pp. 38-39). Help holds its argument.
+ClearAll(a, b, c, x, y, z, f)
+a(b)(1) = x
+a(b)(2) = y
+Unset(a(b)(1))
+T DownValues(a) == [HoldPattern(a(b)(2)) :> y]
+T [ValueQ(a(b)(2)), ValueQ(a(b))] == [True, False]
+z = 3
+T [ValueQ(z), ValueQ(c), ValueQ(1)] == [True, False, False]
+f(2) = 5
+T [ValueQ(f(2)), ValueQ(f(1 + 1)), ValueQ(f(3)), ValueQ(Sin(Pi)), ValueQ(Sin(x))] == [True, True, False, True, False]
+T MemberQ(Attributes(Help), HoldAll)
+ClearAll(a, b, c, x, y, z, f)
