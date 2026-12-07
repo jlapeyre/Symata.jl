@@ -146,7 +146,7 @@ evaluate the tests in turn and return the evaluated `value` following the first 
 that test and the pairs that follow it.
 """
 
-@mkapprule Which
+@mkapprule Which :nodefault => true
 
 function do_Which(mx::Mxpr, args...)
     iseven(length(args)) || return mx
