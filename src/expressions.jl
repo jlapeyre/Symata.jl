@@ -22,28 +22,29 @@ m(f(a,b,c))
 
 @doap Apply(f,g) = mx
 
+# The arguments are copied: evaluation of the result may sort and combine them in place
+# (Plus, Times, Orderless heads), which must not change `mxa`.
 @doap  function Apply(head::SJSym,mxa::Mxpr)
     head == :Plus && return _apply_plus(mxa)
     if head == :Times # 4 or 5 times faster for plus on numbers, don't evaluate
-#        mx = mxpr(head,copy(margs(mxa))) # we may find that we need to copy
-        mx = mxpra(head,margs(mxa))
-        mx = canonexpr!(mx)            # this is ok
+        mx = mxpra(head,copy(margs(mxa)))
+        mx = canonexpr!(mx)
         setcanon(mx)
     else
-        mx = mxpra(head,margs(mxa))
+        mx = mxpra(head,copy(margs(mxa)))
     end
     isa(mx,Mxpr) && isempty(mx) && return 0   # do this instead. fixes bug Apply(Times, [DirectedInfinity(),0]) --> 0
     mx
 end
 
 function _apply_plus(mxa::Mxpr)
-    mx = mxpra(:Plus, margs(mxa))
+    mx = mxpra(:Plus, copy(margs(mxa)))
     mx = canonexpr!(mx)
     setcanon(mx)
     return isa(mx, Mxpr) && isempty(mx) ? 0 : mx
 end
 
-@doap Apply(h,mxa::Mxpr) = mxpra(h,margs(mxa))
+@doap Apply(h,mxa::Mxpr) = mxpra(h,copy(margs(mxa)))
 
 # Apply(f, expr, levelspec): replace the heads of the parts at the given levels.
 @doap Apply(f, expr::Mxpr, inspec) = deepunsetfixed!(applylevels(f, expr, make_level_specification(expr, inspec)))
