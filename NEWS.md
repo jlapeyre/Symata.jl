@@ -3,9 +3,19 @@
 User-visible changes, by release. Releases before 0.4.10 are described on the
 [GitHub releases page](https://github.com/jlapeyre/Symata.jl/releases).
 
-## Unreleased (since 0.5.0)
+## 0.6.0 (2026-12-07)
 
 Mostly a rework of the core: pattern matching, evaluation, and flow control.
+
+### Breaking changes
+
+Many results now follow Mathematica where they did not before. The main ones:
+`Function` substitutes its arguments instead of assigning them; `Expand`, `D`, `Collect`,
+`Together`, `Cancel` and `Apart` are implemented in Julia with Mathematica's semantics (for
+example, `Expand` no longer expands inside functions, and unknown derivatives are
+`Derivative(1)(f)(x)`); negative levels and the order of `Level`, `Cases` and `Count` changed;
+the canonical order of sums and products changed; `Union`, `Intersection` and `Complement`
+sort; an uncaught `Throw` gives `Hold(Throw(v))`; big integer literals are `BigInt`.
 
 ### Scoping
 
