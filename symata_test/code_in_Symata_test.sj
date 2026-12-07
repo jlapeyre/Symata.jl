@@ -1,6 +1,6 @@
 # These are tests for functions that are written in  The code
 # that is tested is in code_in_jl.
-# eg ExpToTrig() is implemented as an SJulia DownValue and rule.
+# eg ExpToTrig() is implemented as an Symata DownValue and rule.
 # This is separated because loading things like ExpToTrig causes a lot of jit
 # and slows loading time considerably.
 
