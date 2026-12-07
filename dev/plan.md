@@ -26,7 +26,24 @@ changes go in `../NEWS.md`.
 6. Deferred performance work (`core.md`), then Shifrin Ch. VI. Performance work done
    2026-12-07: two of the three items were already resolved by D.2 and E; the third (Flat
    grouping) done together with matching part of the arguments of a Flat head (branch
-   `flat-subset`, bench run FlatSub). Next: Shifrin Ch. VI.
+   `flat-subset`, bench run FlatSub). Shifrin Ch. I-IV pp. 26-120 done 2026-12-07.
+7. Docstrings for the functions unique to Symata (below). Then Shifrin Ch. VI.
+8. Review the design of the Symata-specific functions (below).
+9. REPL: syntax highlighting, parenthesis matching (below).
+10. Documentation of the functions that reimplement Mathematica functions: decide how.
+
+## Symata-specific functions
+
+Functions that are not in Mathematica have no documentation anywhere else, so each needs a
+docstring visible with `Help` / `?`: e.g. `ToJuliaExpression`, `ToJExpr`, `ToSymPy`,
+`JuliaExpression`, `BigIntInput`, `TimeOff`, `UserSyms`, `Isa`, ... (make the full list
+from the builtins, minus those that exist in Mma). Write the docstrings first; later review
+how these functions are designed (names, overlaps, which are still needed).
+
+## REPL
+
+Syntax highlighting and parenthesis matching in the Symata REPL, the kind of thing that was in
+OhMyREPL and is now in the Julia REPL. Also formatted help output, like the Julia REPL's.
 
 ## Shifrin examples
 
