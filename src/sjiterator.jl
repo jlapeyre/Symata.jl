@@ -93,7 +93,7 @@ end
                 nargs[2] = doeval(args[2])
                 nargs[3] = doeval(args[3])
                 nargs[4] = doeval(args[4])
-                return SJIter4(nargs...,max(0, floor(Int,num_iters)+1))
+                return SJIter4(nargs...,max(0, iter_floor(num_iters)+1))
             else
                 itererror(mx)
             end
@@ -130,6 +130,11 @@ itererrora(mx::Mxpr,s::AbstractString) = symerror(mx, " does not have the form o
 
 @headdispatch make_sjitera(x) = itererrora(x)
 
+# The number of steps (imax - imin)/di, rounded down. A float within rounding error of an
+# integer counts as that integer: Range(0, 0.3, 0.1) has four elements, as in Mma.
+iter_floor(x::Real) = floor(Int, x)
+iter_floor(x::AbstractFloat) = floor(Int, x + 64 * eps(x))
+
 @headdispatch function make_sjitera(mx::Mxpr{:List})
     make_sjiter(margs(mx))
 end
@@ -159,7 +164,7 @@ end
         tst = mxpr(:Times, mxpr(:Plus,imax, mxpr(:Minus,imin)), mxpr(:Power,di,-1))
         num_iters = doeval(tst)
         if isa(num_iters, Real) # FIXME: can we use <:  ?
-            return SJIterA3(args...,max(0, floor(Int,num_iters)+1))
+            return SJIterA3(args...,max(0, iter_floor(num_iters)+1))
         else
             itererrora(args,"(imax-imin)/di = $num_iters is not a Real number, but has type $(typeof(num_iters))")
         end

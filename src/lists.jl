@@ -588,6 +588,14 @@ end
 function do_Range(iter::SJIterA3{T,V,W}) where {T<:Real,V<:Real,W<:Real}
     n = iter.num_iters
     args = newargs(n)
+    if T <: AbstractFloat || W <: AbstractFloat
+        # As in Mma, imin + k * di rather than adding di repeatedly, which accumulates errors.
+        (imin, di) = promote(float(iter.imin), float(iter.di))
+        @inbounds for i in 1:n
+            args[i] = imin + (i - 1) * di
+        end
+        return args
+    end
     j = iter.imin
     @inbounds for i in 1:n
         args[i] = j

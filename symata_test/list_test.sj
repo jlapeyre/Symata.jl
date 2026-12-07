@@ -695,3 +695,10 @@ T Differences([a, b, c]) == [b - a, c - b]
 T Differences([1]) == []
 T Differences([[1, 2], [4, 6]]) == [[3, 4]]
 ClearAll(a, b, c)
+
+# Range with a float step: imin + k*di, as in Mma (Shifrin p. 59)
+T Range(0, 1, 0.1) == [0.0, 0.1, 0.2, 0.30000000000000004, 0.4, 0.5, 0.6000000000000001, 0.7000000000000001, 0.8, 0.9, 1.0]
+T Length(Range(0, 0.3, 0.1)) == 4
+T Length(Table(i, [i, 0, 0.3, 0.1])) == 4
+T Range(1, 2, 1/3) == [1, 4/3, 5/3, 2]
+T Range(1, 0, 0.1) == []
