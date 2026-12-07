@@ -169,7 +169,7 @@ const single_arg_float = [(:erfcinv,:InverseErfc,:erfcinv),(:invdigamma,:Inverse
 const no_julia_function_one_arg = [ (:EllipticK, :elliptic_k), (:HeavisideTheta,:Heaviside),
                                     (:CosIntegral, :Ci), (:SinIntegral, :Si),
                                     (:FresnelC, :fresnelc), (:FresnelS, :fresnels), (:DiracDelta, :DiracDelta),
-                                    (:LogIntegral, :Li), (:Ei, :Ei), (:ExpandFunc, :expand_func), (:Denominator, :denom),
+                                    (:LogIntegral, :Li), (:Ei, :Ei), (:ExpandFunc, :expand_func),
                                     (:MoebiusMu, :mobius), (:EulerPhi, :totient), (:Divisors, :divisors), (:DivisorCount, :divisor_count),
                                      (:SinhIntegral, :Shi),(:CoshIntegral, :Chi) ]
 
@@ -919,44 +919,70 @@ function do_Rationalize(mx::Mxpr,x::Symbolic,tol::Number)
 end
 do_Rationalize(mx::Mxpr,x) = x
 
-#### Numerator
+#### Numerator, Denominator
 
 @sjdoc Numerator """
     Numerator(expr)
 
-return the numerator of `expr`.
+return the numerator of `expr`: the product of the factors of `expr` that do not have
+negative exponents.
+
+`Numerator` does not combine terms: `Numerator(1/x + 1/y)` is `1/x + 1/y`. Use `Together`
+first for that.
 """
 
-@builtin apprules(mx::Mxpr{:Numerator}) = do_Numerator(mx::Mxpr,margs(mx)...)
-@headdispatch do_Numerator(mx::Mxpr,args...) = mx
+@sjdoc Denominator """
+    Denominator(expr)
 
-@headdispatch do_Numerator(mx::Mxpr,x::Rational) = numerator(x)
-@headdispatch do_Numerator(mx::Mxpr,x) = x
-@headdispatch function do_Numerator(mx::Mxpr,x::Mxpr{:Power})
-    find_numerator(x)
+return the denominator of `expr`: the product of the factors of `expr` that have negative
+exponents, with the exponents negated.
+
+A factor has a negative exponent if the exponent is a negative number or a product with a
+negative numeric coefficient, so `Denominator(x^(-n))` is `x^n` and `Denominator(Exp(-x))`
+is `E^x`. The denominator of a complex number with rational parts is the least common
+multiple of the denominators of its parts. `Denominator` does not combine terms:
+`Denominator(1/x + 1/y)` is `1`. Use `Together` first for that.
+"""
+
+# Mma's rules. Each factor of a product is split by `numden_factor` into a numerator part and
+# a denominator part. A sum, or any other expression, is a factor of its own.
+@builtin apprules(mx::Mxpr{:Numerator}) = length(mx) == 1 ? numden(mx[1])[1] : mx
+@builtin apprules(mx::Mxpr{:Denominator}) = length(mx) == 1 ? numden(mx[1])[2] : mx
+
+function numden(x)
+    is_Mxpr(x, :Times) || return numden_factor(x)
+    nums = newargs()
+    dens = newargs()
+    for fac in margs(x)
+        (n, d) = numden_factor(fac)
+        n === 1 || push!(nums, n)
+        d === 1 || push!(dens, d)
+    end
+    return (numden_product(nums), numden_product(dens))
 end
 
-@headdispatch function do_Numerator(mx::Mxpr,m::Mxpr{:Times})
-    nargsn = newargs()
-    args = margs(m)
-    for i in 1:length(args)
-        arg = args[i]
-        res = find_numerator(arg)
-        if res != 1
-            push!(nargsn,res)
-        end
-    end
-    if isempty(nargsn)
-        return 1  # which one ?
-    end
-    if length(nargsn) == 1
-        return nargsn[1]
-    end
-    return mxpr(mhead(m),nargsn)
+function numden_product(facs)
+    isempty(facs) && return 1
+    length(facs) == 1 && return facs[1]
+    return doeval(mxpr(:Times, facs))
 end
 
-@headdispatch find_numerator(x::Rational) = numerator(x)
-@headdispatch find_numerator(x::Mxpr{:Power}) = pow_sign(x,expt(x)) > 0 ? x : 1
+numden_factor(x::Rational) = (numerator(x), denominator(x))
+function numden_factor(z::Complex{<:Rational})
+    d = lcm(denominator(real(z)), denominator(imag(z)))
+    return (Complex(numerator(real(z)) * (d ÷ denominator(real(z))),
+                    numerator(imag(z)) * (d ÷ denominator(imag(z)))), d)
+end
+function numden_factor(x)
+    is_Mxpr(x, :Power) || return (x, 1)
+    (b, e) = (base(x), expt(x))
+    pow_sign(x, e) < 0 && return (1, doeval(mxpr(:Power, b, mminus(e))))
+    if isa(b, Rational)  # (2/3)^x
+        n = numerator(b) == 1 ? 1 : doeval(mxpr(:Power, numerator(b), e))  # 1^x does not evaluate to 1
+        return (n, doeval(mxpr(:Power, denominator(b), e)))
+    end
+    return (x, 1)
+end
 
 @headdispatch function pow_sign(x, texpt::Mxpr{:Times})
     fac = texpt[1]
@@ -965,7 +991,6 @@ end
 
 @headdispatch pow_sign(x, texpt::Number) = texpt < 0 ? -1 : 1
 @headdispatch pow_sign(x, texpt) = 1
-@headdispatch find_numerator(x) = x
 
 ### Chop
 

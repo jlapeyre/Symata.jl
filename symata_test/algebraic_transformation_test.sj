@@ -200,6 +200,36 @@ T Head(Coefficient(0,0)) == Coefficient
 T Coefficient(z*(x + y)^2 + z*(2*x + 2*y)^2, z) == (x + y)^2 + (2*x + 2*y)^2
 T Coefficient(x + 2*y + 3,x,0) == 2*y + 3
 
+#### Numerator, Denominator
+
+T Numerator(3/4) == 3
+T Denominator(-3/4) == 4
+T Denominator(5) == 1
+T Denominator(x) == 1
+T Numerator(x^(-2)) == 1
+T Denominator(x^(-2)) == x^2
+T Denominator(x^(-n)) == x^n
+T Denominator(x^n) == 1
+T Numerator(3/(4*x*y^2)) == 3
+T Denominator(3/(4*x*y^2)) == 4*x*y^2
+T Numerator((a+b)/(c+d)) == a + b
+T Denominator((a+b)/(c+d)) == c + d
+T Denominator(Exp(-x)) == E^x
+T Denominator(2^(-x)) == 2^x
+T Denominator(x^(-3/2)*y) == x^(3/2)
+T Denominator(x^(-1.5)) == x^1.5
+T Denominator(1/x + 1/y) == 1
+T Numerator(1/x + 1/y) == 1/x + 1/y
+T Denominator(f(1/x)) == 1
+T Denominator(2.5) == 1
+T Numerator(1/2 + I/3) == 3 + 2*I
+T Denominator(1/2 + I/3) == 6
+T Numerator(3/4*I) == 3*I
+T Numerator((1/2)^x) == 1
+T Denominator((1/2)^x) == 2^x
+T Numerator((2/3)^x) == 2^x
+T Denominator((2/3)^x) == 3^x
+
 ### CoefficientList
 
 T CoefficientList(x^3 + 2*x^2 + zz *x^5, x) == [0,0,2,1,0,zz]

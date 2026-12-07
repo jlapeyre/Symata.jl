@@ -140,7 +140,7 @@ set_sysattributes([
     "Indeterminate","Infinity","Integer","IntegerDigits","Integers",
     "JVar","Keys","LeafCount","Length","List","ListQ","Listable",
     "Map","MatchQ","Missing","N","None","Not",
-    "Null","Numerator","NumericFunction","NumericQ","OneIdentity","Order","Orderless",
+    "Null","Numerator","Denominator","NumericFunction","NumericQ","OneIdentity","Order","Orderless",
     "Pack","Permutations", "PossibleClosedForm","Precision","Primes","Print",
     "PrintTests","Println", "Protected",
     "RatSimp","Rational","Rationals","RealRoots","Reals", "Replace", "ReplaceAll",
