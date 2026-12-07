@@ -736,3 +736,12 @@ lst = Range(3)
 T (lst[5] = 1) == 1
 T lst == [1, 2, 3]
 ClearAll(lst)
+
+### PadLeft, PadRight
+
+ClearAll(x, f, a, b)
+T PadLeft([1, 2, 3], 5) == [0, 0, 1, 2, 3]
+T PadLeft([1, 2, 3], 2) == [2, 3]
+T PadRight([1, 2, 3], 5, x) == [1, 2, 3, x, x]
+T PadRight([1, 2, 3], 2) == [1, 2]
+T PadLeft(f(a, b), 4) == f(0, 0, a, b)
