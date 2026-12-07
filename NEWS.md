@@ -38,6 +38,8 @@ Mostly a rework of the core: pattern matching, evaluation, and flow control.
 
 - A test on a blank with a head makes a rule more specific: `f(x_Integer`EvenQ`)` is tried before `f(x_Integer)`, as in Mathematica 6 and later.
 - A definition whose left-hand side differs from an existing one only in the names of pattern variables replaces it (`f(y_) := ...` replaces `f(x_) := ...`).
+- A rule for a `Flat` head applies to part of the arguments in `ReplaceAll`, `ReplaceRepeated`
+  and down values, as in Mathematica: `ReplaceAll(a + b + c, a + b => x)` gives `c + x`.
 - A rule whose right-hand side is `False` was never applied: `f(x_) := False` left `f(1)` unevaluated, and `p ./ (p => False)` gave `p`.
 - A `Condition` on the right-hand side counts as part of the left-hand side: `f(x_) := Condition(x^2, x > 0)` and `f(x_) := 0` are two definitions (the second replaced the first).
 

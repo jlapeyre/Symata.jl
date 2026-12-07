@@ -609,6 +609,13 @@ list of rules. If given explicitly, the rules should be given as `List(...)` rat
     op = ReplaceAll(rule)
 
 Define function `op(expr)` that returns `ReplaceAll(expr,rule)`.
+
+A rule whose left-hand side has a `Flat` head, such as `Plus`, also applies to part of the
+arguments: `ReplaceAll(a + b + c, a + b => x)` gives `c + x`. If the head is not also `Orderless`,
+the part must be a contiguous run. As in Mathematica, this is tried only if the whole expression
+does not match; it applies to down values too, but not to `Replace`, `MatchQ` or `Cases`. When
+several subsets of the arguments of an `Orderless` head match, the one chosen may differ from
+Mathematica's.
 """
 
 @mkapprule ReplaceAll

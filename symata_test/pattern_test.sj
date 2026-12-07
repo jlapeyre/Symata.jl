@@ -731,6 +731,54 @@ T ReplaceAll(g(a,b) + g(b,c), g(x_,y_) + g(y_,z_) => [x,y,z]) == [a,b,c]
 T ReplaceAll(a+b+c, x_ + y_ => [x,y]) == [a, b+c]
 T ReplaceAll(a*b*c*d, a*x_ => [x]) == [b*c*d]
 
+# A rule for a Flat head applies to part of the arguments in ReplaceAll, ReplaceRepeated and
+# down values; not in MatchQ, Cases or Replace. Expected values are from Mathematica.
+T ReplaceAll(a + b + c, a + b => x) == c + x
+T ReplaceAll(a + b + c + d, a + c => x) == b + d + x
+T ReplaceAll(a*b*c, a*c => x) == b*x
+T ReplaceAll(a + b + c + d, a + b => c) == 2c + d
+T ReplaceAll(x^2 + 2x + 3, x^2 + 3 => y) == 2x + y
+T ReplaceAll(a + 2b, a + b => x) == a + 2b
+T ReplaceAll(a*b*c, a*b*c*d => x) == a*b*c
+T ReplaceAll(a*b*c, a*b :> Sequence()) == c
+T ReplaceAll([a + b + c, a + b], a + b => x) == [c + x, x]
+T ReplaceAll(a + b + c, a + b :> Condition(x, False)) == a + b + c
+T ReplaceAll(a + b + c, [a + b => x, y_ + z_ + k_ => [y, z, k]]) == c + x
+T ReplaceAll(Hold(a + b + c), a + c => x) == Hold(b + x)
+T ReplaceRepeated(a + b + c, a + b => x) == c + x
+T MatchQ(a + b + c, a + b) == False
+T Replace(a + b + c, a + b => x) == a + b + c
+T Cases([a + b + c], a + b) == []
+# A blank with a head that is not the Flat head does not match a run of arguments
+T MatchQ(a + b + c, a + x_Symbol) == False
+T ReplaceAll(a + b + c, a + x_Symbol :> h(x)) == c + h(b)
+T ReplaceAll(f(a) + f(b) + c, c + x_f :> h(x)) == f(b) + h(f(a))
+SetAttributes(h, Orderless)
+T ReplaceAll(h(a, b, c), h(a, b) => x) == h(a, b, c)
+ClearAll(h)
+# Flat only: a contiguous run, the longest first, then the leftmost
+SetAttributes(h, Flat)
+T ReplaceAll(h(a, b, c, d), h(b, c) => x) == h(a, x, d)
+T MatchQ(h(a, b, c), h(a, y_h))
+T ReplaceAll(h(a, b, c), h(a, y_Symbol) :> g(y)) == h(g(b), c)
+T ReplaceAll(h(a, b, c, d), h(a, c) => x) == h(a, b, c, d)
+T ReplaceAll(h(a, b), h(a) => x) == h(x, b)
+T ReplaceAll(h(a, b, c), h(a, b) :> Sequence()) == h(c)
+T ReplaceAll(h(a, b, c, d), h(y_, z_) :> Condition(g(y, z), y === b)) == h(a, g(b, h(c, d)))
+T ReplaceAll(h(a, b, c, d), h(y_, z_) :> Condition(g(y, z), (y === a && z === b) || (y === c && z === d))) == h(g(a, b), c, d)
+ClearAll(h)
+# Down values
+SetAttributes(h, [Flat, Orderless])
+h(a, b) := x
+h(y_, z_, k_) := [y, z, k]
+T h(a, b, c) == h(c, x)
+T h(a, b, a, b) == h(x, x)
+ClearAll(h)
+SetAttributes(h, Flat)
+h(a, b) := x
+T h(c, a, b, a, b) == h(c, x, x)
+ClearAll(h)
+
 # Substitution into the rhs is hygienic: names bound by Function or Module are not replaced
 f(x_) := Map(x -> x^2, [x, 1])
 T f(3) == [9,1]

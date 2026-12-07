@@ -98,12 +98,16 @@ end
 """
     CPattern
 
-a compiled pattern: the root `PNode` and the pattern names, indexed by slot.
+a compiled pattern: the root `PNode` and the pattern names, indexed by slot. `subpats` caches
+the pattern that matches part of the arguments of a `Flat`, `Orderless` head (see `subset_pattern`).
 """
 struct CPattern
     root::PNode
     names::Vector{Symbol}
+    subpats::Base.RefValue{Any}
 end
+
+CPattern(root::PNode, names::Vector{Symbol}) = CPattern(root, names, Ref{Any}(nothing))
 
 Base.show(io::IO, cp::CPattern) = print(io, "CPattern(", cp.root, ")")
 
@@ -478,13 +482,28 @@ function matchseq(p::PExpr, i::Int, args, j::Int, h, flat::Bool, st::MState, k)
         return false
     end
     pmatch(pat, a, st, () -> matchseq(p, i + 1, args, j + 1, h, flat, st, k)) && return true
-    if flat   # match a run of arguments wrapped in the head
+    if flat && may_have_head(pat, h)   # match a run of arguments wrapped in the head
         for len in 2:(rem - p.minsuf[i+1])
             sub = mxpra(h, args[j:j+len-1])
             pmatch(pat, sub, st, () -> matchseq(p, i + 1, args, j + len, h, flat, st, k)) && return true
         end
     end
     false
+end
+
+# False if `p` cannot match an expression with head `h`. Used to skip trying `p` against
+# runs of arguments wrapped in a `Flat` head `h`.
+may_have_head(p::PNode, h) = true
+may_have_head(p::PLit, h) = false
+may_have_head(p::PBlank, h) = blank_may_have_head(p.head, h)
+may_have_head(p::Union{PNamed,PTest,PCond}, h) = may_have_head(p.pat, h)
+may_have_head(p::PAlt, h) = any(a -> may_have_head(a, h), p.alts)
+may_have_head(p::PExpr, h) = !isa(p.head, PLit) || _sjeq(p.head.val, h)
+
+function blank_may_have_head(head, h)
+    isa(head, Symbol) && return head === :All || head === h
+    isa(head, Type) && return Mxpr <: head
+    _sjeq(head, h)
 end
 
 # An upper bound on the length of a run starting at `args[j]` that `p` can match.
@@ -571,7 +590,7 @@ function match_orderless(p::PExpr, args, used, i::Int, nfree::Int, h, flat::Bool
                () -> match_orderless(p, args, used, i + 1, nfree - 1, h, flat, st, k)) && return true
         used[j] = false
     end
-    if flat && !isa(pat, PLit)
+    if flat && !isa(pat, PLit) && may_have_head(pat, h)
         for len in 2:(nfree - p.olminsuf[i+1])
             choose_subset(args, used, len, 1, Int[],
                           sub -> pmatch(pat, mxpra(h, args[sub]), st,
@@ -649,6 +668,84 @@ function cmatch_capt(ex, cp::CPattern)
 end
 
 matchq(expr,pat) = cmatch(expr, compile_pattern(pat))
+
+#### Matching part of the arguments of a Flat head
+
+# As in Mma, a rule `h(p1, ..., pk) -> rhs` with a `Flat` head `h` applies to part of the
+# arguments of `h(args...)` in `ReplaceAll`, `ReplaceRepeated` and down values (not in
+# `MatchQ`, `Cases` or `Replace`): `a + b + c /. a + b -> x` gives `c + x`. This is tried only
+# if the whole expression does not match.
+#
+# If `h` is only `Flat`, the lhs is matched against `h(run)` for each contiguous run of the
+# arguments, longest first, then from the left, as Mma does. If `h` is also `Orderless`, any
+# subset of the arguments may match. Trying the subsets in Mma's order (largest first) would
+# take time exponential in the number of arguments when nothing matches, so we match
+# `h(p1, ..., pk, rest__)` instead, which finds literal arguments first. When several subsets
+# match, the one chosen may differ from Mma's (which matters only with a condition, or for the
+# values given to the pattern names).
+
+# The hidden pattern name for the arguments left over. It cannot be typed, so no rhs contains it.
+const SUBSET_REST = Symbol("##rest")
+
+# A literal lhs such as `a + b` is compiled to a `PLit`. View it as an expression pattern.
+subset_root(p::PNode) = p
+subset_root(p::PLit) = isa(p.val, Mxpr) ? make_pexpr(PLit(mhead(p.val)), PNode[PLit(a) for a in margs(p.val)]) : p
+
+"""
+    subset_pattern(cp::CPattern)
+
+`cp` is `h(p1, ..., pk)`. Return `h(p1, ..., pk, rest__)`, where `rest` is the last slot. The
+slots of `cp` keep their numbers. Built on first use and cached in `cp`.
+"""
+function subset_pattern(cp::CPattern)
+    sp = cp.subpats[]
+    sp === nothing || return sp::CPattern
+    root = subset_root(cp.root)::PExpr
+    names = vcat(cp.names, [SUBSET_REST])
+    rest = PNamed(SUBSET_REST, length(names), PSeq(:All, 1))
+    cp.subpats[] = CPattern(make_pexpr(root.head, PNode[root.args..., rest]), names)
+end
+
+"""
+    subset_replace(ex, cp::CPattern, cond, rhs)
+
+if `cp` is `h(p1, ..., pk)` with a `Flat` head `h`, try to match it to part of the arguments
+of `ex` (see above). `cond(st)` is a further test on the captures in `st`. Return `ex` with the
+matched part replaced by `rhs` with the captures substituted, or `nothing`.
+"""
+function subset_replace(ex::Mxpr, cp::CPattern, cond, rhs)
+    root = subset_root(cp.root)
+    (isa(root, PExpr) && isa(root.head, PLit)) || return nothing
+    h = mhead(ex)
+    (isa(h, Symbol) && root.head.val === h) || return nothing
+    args = margs(ex)
+    n = length(args)
+    lmin = max(1, root.minsuf[1])   # the shortest part the lhs can match
+    n > lmin || return nothing
+    (flat, orderless) = flat_orderless(h)
+    flat || return nothing
+    if orderless
+        sp = subset_pattern(cp)
+        st = MState(sp)
+        pmatch(sp.root, ex, st, () -> cond(st)) || return nothing
+        nargs = newargs()
+        append!(nargs, margs(st.capt[end]))
+        push!(nargs, substcopy(rhs, st))
+        return mxpra(h, nargs)
+    end
+    st = MState(cp)
+    for len in (n - 1):-1:lmin, j in 1:(n - len + 1)
+        run = mxpra(h, args[j:j+len-1])
+        if pmatch(cp.root, run, st, () -> cond(st))
+            nargs = newargs()
+            append!(nargs, view(args, 1:j-1))
+            push!(nargs, substcopy(rhs, st))
+            append!(nargs, view(args, j+len:n))
+            return mxpra(h, nargs)
+        end
+    end
+    nothing
+end
 
 #### Ordering rules
 
