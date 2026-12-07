@@ -1,37 +1,5 @@
-## Module: rename local variables to new symbols each time the Module is evaluated
-## (do_Module), and evaluate the body as `LModule`, which removes the locals not in the result.
-
-function localize_module!(mx::Mxpr)
-    length(mx) != 2 && @error("Module: Module called with ", length(mx), " arguments, 2 arguments are expected")
-    (locvars,body) = (mx[1],mx[2])
-    (is_Mxpr(locvars) && symname(mhead(locvars)) == :List) ||
-    symerror("Module: Local variable specification $locvars is not a list")
-#    body = is_Mxpr(body) && symname(mhead(body)) == :CompoundExpression ? body : mxpr(:CompoundExpression,Null,body)
-    body = is_Mxpr(body, :CompoundExpression) ? body : mxpr(:CompoundExpression,Null,body)
-    lvtab = Dict{Symbol,SJSym}()
-    setlines = []
-    for v in margs(locvars)
-        if is_Mxpr(v,:Set)
-            vn = symname(v[1])
-            locs = get_localized_symbol(vn)
-            lvtab[vn] = locs
-            push!(setlines, mxpr(:Set,locs,v[2]))
-        else
-            vn = symname(v)
-            lvtab[vn] = get_localized_symbol(vn)
-        end
-    end
-    body = substlocalvars!(body,lvtab)
-    for setline in setlines
-        pushfirst!(margs(body), setline)  # These lines will set the initial values
-    end
-    pushfirst!(margs(body), mxpr(:Clear,collect(values(lvtab))...)) # first thing is clear existing local vars. Not necessary ?
-    return mxpr(:LModule, body)  # we need this, for the moment, to remove the temporary variables. Better to mark them
-end
-
-substlocalvars!(el,lvtab) = is_Mxpr(el) ? mxpr(substlocalvars!(mhead(el),lvtab), [substlocalvars!(x,lvtab) for x in margs(el)]...) :
-     is_SJSym(el) && haskey(lvtab, symname(el)) ? lvtab[symname(el)] : el
-
+## Module: each time a Module is evaluated, its local variables are renamed to new symbols in
+## a copy of the body, which is then evaluated. Locals that do not occur in the result are removed.
 
 #### Module
 
@@ -51,29 +19,41 @@ occurs in the result is kept (for example in a returned `Function`); the others 
 
 @mkapprule Module  :nargs => 1:2
 
-@headdispatch function do_Module(mx::Mxpr, vars::Mxpr{:List}, body::Mxpr{:CompoundExpression})
-    localize_module!(mx)
-end
-
 @headdispatch function do_Module(mx::Mxpr, vars::Mxpr{:List}, body)
-    localize_module!(mxprcf(:Module,vars,mxprcf(:CompoundExpression, body)))
-end
-
-# LModule ("localized module") evaluates the renamed body.
-@builtin function apprules(mx::Mxpr{:LModule})
-    body = mx[1]
-    vars = margs(body[1])
+    n = length(vars)
+    locals = Vector{Symbol}(undef, n)
+    inits = Vector{Any}(undef, n)
+    tab = Dict{Any,Any}()
+    # Initial values are evaluated first, outside the scope of the locals, as in Mma.
+    for (i, v) in enumerate(margs(vars))
+        if is_Mxpr(v, :Set) && length(v) == 2 && isa(v[1], Symbol)
+            name = v[1]
+            inits[i] = doeval(v[2])
+            is_unwinding() && return mx
+        elseif isa(v, Symbol)
+            name = v
+            inits[i] = nothing
+        else
+            symerror("Module: local variable specification $(wrapout(v)) is not a symbol or an assignment to a symbol")
+        end
+        locals[i] = new_bound_symbol(name)
+        set_attribute(locals[i], :Temporary)
+        tab[name] = locals[i]
+    end
+    for (loc, init) in zip(locals, inits)
+        init === nothing || setsymval(loc, init)
+    end
     local res
     try
-        res = doeval(body)
+        res = doeval(replace_symbols(body, tab))
     catch
-        foreach(delete_sym, vars)
+        foreach(delete_sym, locals)
         rethrow()
     end
     # A local that occurs in the result stays, as Mma's `Temporary` symbols do while referenced:
     # `Module([k = 0], Function(k += 1))` is a closure over `k`.
-    for v in vars
-        symoccurs(res, v) || delete_sym(v)
+    for loc in locals
+        (! is_unwinding() && symoccurs(res, loc)) || delete_sym(loc)
     end
     is_Mxpr(res, :Return) && return unwrap_return(res)
     return res

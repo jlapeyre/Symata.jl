@@ -545,7 +545,6 @@ try; Base.precompile(Tuple{typeof(Symata.apprules_If), Symata.Mxpr}); catch; end
 try; Base.precompile(Tuple{typeof(Symata.apprules_IntegerQ), Symata.Mxpr}); catch; end
 try; Base.precompile(Tuple{typeof(Symata.apprules_Integrate), Symata.Mxpr}); catch; end
 try; Base.precompile(Tuple{typeof(Symata.apprules_Join), Symata.Mxpr}); catch; end
-try; Base.precompile(Tuple{typeof(Symata.apprules_LModule), Symata.Mxpr}); catch; end
 try; Base.precompile(Tuple{typeof(Symata.apprules_Length), Symata.Mxpr}); catch; end
 try; Base.precompile(Tuple{typeof(Symata.apprules_Less), Symata.Mxpr}); catch; end
 try; Base.precompile(Tuple{typeof(Symata.apprules_Limit), Symata.Mxpr}); catch; end

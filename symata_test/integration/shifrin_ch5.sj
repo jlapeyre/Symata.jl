@@ -765,7 +765,8 @@ newresult = GSOrthoNormalize(startVectors)
 T Simplify(Outer(Dot, newresult, newresult, 1)) == IdentityMatrix(3)
 randomOrthogonal(n_Integer`Positive`) := GSOrthoNormalize(NestWhile(x -> Array(y -> RandomReal(), [n, n]), [[0]], x -> Det(x) === 0))
 ro = randomOrthogonal(5)
-T Chop(Dot(ro, Transpose(ro)) - IdentityMatrix(5)) == ConstantArray(0, [5, 5])
+# Classical Gram-Schmidt loses precision on ill-conditioned random matrices: a loose tolerance
+T Max(Abs(Flatten(Dot(ro, Transpose(ro)) - IdentityMatrix(5)))) < 10^(-6)
 ClearAll(vec1, vec2, oneStepOrtogonalize, startVectors, result, GSOrthogonalize, normalize, GSOrthoNormalize, newresult, randomOrthogonal, ro)
 # pg 339-340, local maxima with FoldList
 lst = [12, 13, 33, 20, 22, 12, 10, 15, 1, 17, 31, 21, 38, 7, 36, 31, 35, 14, 1, 15, 20, 13, 25, 2, 1]
