@@ -148,7 +148,7 @@ Differences from Mathematica:
   `Matrix` (p. 134). The same holds for any head that is also a Julia type name.
 - Canonical order of products with several factors: Symata gives `x^9*y^2 + x^3*y^2`,
   Mma `x^3 y^2 + x^9 y^2`. Changes the order of `Cases` and `Position` results (p. 127).
-  Recorded in `core.md`, section 9, "Other known problems".
+  Recorded in `core.md`, section 9, "Other known problems". FIXED 2026-12-06 (canonical-times).
 
 ## Next
 
