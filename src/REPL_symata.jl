@@ -79,8 +79,16 @@ function REPL.LineEdit.complete_line(c::SymataCompletionProvider, s; hint::Bool=
     partial = symata_beforecursor(s.input_buffer)
     full = LineEdit.input_string(s)
     ret, range, should_complete = symata_completions(full, lastindex(partial))
-    return ret, partial[range], should_complete
+    # Backslash (LaTeX, emoji) and path completions are `Completion` objects; the REPL wants strings.
+    strs = String[_completion_string(c) for c in ret]
+    return strs, partial[range], should_complete
 end
+
+_completion_string(c::AbstractString) = String(c)
+# The field is `bslash` in Julia <= 1.12 and `completion` in 1.13.
+_completion_string(c::REPLCompletions.BslashCompletion) =
+    hasfield(typeof(c), :completion) ? getfield(c, :completion) : getfield(c, :bslash)
+_completion_string(c) = REPLCompletions.completion_text(c)
 
 const sorted_builtins = Array{String}(undef, 0)
 function populate_builtins()
