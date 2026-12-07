@@ -112,8 +112,9 @@ do_Tests(mx::Mxpr;kws...) = run_testsuite()
 function do_Tests(mx::Mxpr, s::String; PrintTests=false, LogFile=false)
     test_type = PrintTests ? SymataPlainPrintTest() : SymataPlainTest()
     println("Running test $s")
-    logfile = LogFile ? LogFile : ""  # currently not implemented
-    runtest(test_type, s; logfile=LogFile)
+    runtest(test_type, s)
+    print_test_results(test_type)
+    return Null
 end
 
 ### Test
