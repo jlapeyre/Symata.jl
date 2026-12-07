@@ -94,6 +94,7 @@ Infinitylatexstring() = "\\infty"
 # These are translations of the printed symbols to latex.
 # Emacs is fighting me over indentation here. Fix it when we are more or less done with this.
 const symbol_to_latex_table = Dict(
+                                   :Infinity => "\\infty",
                                    :(=>) => " \\Rightarrow ",
                                    :(->) => " \\rightarrow ",
                                    Symbol("^:=") => " \\text{^:=} ",
@@ -304,7 +305,8 @@ end
 latex_string_factors(opt, buf,facs) = latex_string_factors(opt, buf,facs,false)
 function latex_string_factors(opt, buf,facs,  spaceminus)
     minus_or_factor(opt, buf, facs[1], length(facs), spaceminus)
-    if length(facs) > 1  print(buf, " \\ ") end  # always will be
+    # No space after a leading minus sign: -x, not - \ x
+    if length(facs) > 1 && facs[1] != -1  print(buf, " \\ ") end
     if length(facs) > 2
         for i in 2:length(facs)-1
             minus_or_factor(opt, buf, facs[i], length(facs))
