@@ -11,7 +11,7 @@ import Symata: symparseeval, jslexless
         "x^(-1)", "2*x^(-1)", "Sin(x)", "a*Sin(x)", "(1 + x)^2", "(a + b)^(-1)", "a*(1 + x)^2",
         "f(x)^2", "2*f(x)", "x^(1/2)", "x^(1/2)*y", "a + b", "a*b", "E^x", "2*E^x", "(1/2)*x",
         "a + b*c", "1 + x + x^2", "y^2", "x*y^2", "f(a + b)", "f(a*b)", "g(x)", "Cos(x)^2*Sin(x)")]
-    push!(exprs, symparseeval("BI(-6)*x^2"), symparseeval("BI(5)*x^2"))
+    push!(exprs, symparseeval("BI(-6)*x^2"), symparseeval("BI(5)*x^2"), 1, big(1), 1.0, 1//2, 2, big(2))
     lt(a, b) = jslexless(a, b)
     eqv(a, b) = !lt(a, b) && !lt(b, a)
     bad = []
