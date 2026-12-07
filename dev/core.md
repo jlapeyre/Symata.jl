@@ -352,10 +352,14 @@ redesign.
 
 ## 8. Scoping and control flow
 
-- `Module([a], body)` (module.jl): each time the `Module` is evaluated, rename each local to
-  `a!n` (a new global symbol with `Temporary`), substitute into the body, wrap in `LModule`.
-  `LModule` evaluates the body and then deletes the locals that do not occur in the result
-  (stage E; before, locals were renamed once when `SetDelayed` stored the rule, and always deleted).
+- `Module([a = init], body)` (module.jl, `do_Module`): each time the `Module` is evaluated,
+  evaluate the initial values, rename each local to `a!n` (a new global symbol with
+  `Temporary`) in a copy of the body, assign the initial values, evaluate the body, and delete
+  the locals that do not occur in the result. Stage E; before, locals were renamed once when
+  `SetDelayed` stored the rule, and `LModule` deleted them after every call.
+- Every `Set` of a symbol adds its name to the REPL completion list (`add_completion_symbols`).
+  It skips `a!n` names; before E it re-sorted the list each time, which made `Module` calls 40x
+  slower once each call had new names.
 - `Function(x, body)(arg)` (function.jl): substitute `arg` for `x` in a copy of the body with
   `substcopy` and evaluate it (stage E; before, it bound a renamed global symbol).
   `substcopy` renames a variable bound by an inner `Function`, `Module` or `With` when a
