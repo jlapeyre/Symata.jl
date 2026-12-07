@@ -21,12 +21,15 @@ function symata_respond(f, repl, main; pass_empty = false)
         if !isempty(line) || pass_empty
             REPL.reset(repl)
             local response
+            _suppress_Out_label[] = REPL.ends_with_semicolon(line)
             try
                 ast = Base.invokelatest(f, line)
                 response0 = repl_eval_on_backend(ast, REPL.backend(repl))
                 response = (wrapout(response0[1]), response0[2])
             catch
                 response = (Base.current_exceptions(), true)
+            finally
+                _suppress_Out_label[] = false
             end
             REPL.print_response(repl, response, !REPL.ends_with_semicolon(line), Base.have_color)
             # The following works more-or-less for ascii-art math. But, the LaTeX needs tweaking for this.
