@@ -726,7 +726,12 @@ Found in a review on 2026-12-05.
   how it was built (`3b^2c + 6abc` and `6abc + 3b^2c` both stayed as typed), and like terms
   could end up apart and not combine (an expansion minus the same expansion built in another
   order was not 0). Now factors are compared from the last one back, shorter product first on a
-  tie, as Mma does.
+  tie, as Mma does. Follow-up (canonical-times-fix): the same rule for any pair where one side
+  is `Plus` or `Times` (a non-sum, non-product is a sequence of one element), a power vs its
+  base compares the exponent with 1, and reals of different types compare by value.
+  test/canonical_order_test.jl checks that jslexless is a strict weak order on a set of
+  expressions; extend that set when the order changes. The first fix alone broke this (product
+  vs non-product tie), which showed up only with BigInt coefficients.
 
 ## File map
 

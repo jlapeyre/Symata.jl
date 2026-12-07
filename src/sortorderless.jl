@@ -130,68 +130,65 @@ end
 @headdispatch function jslexless(x::Mxpr{:Power}, y::Mxpr{:Power})
     jslexless(base(x),base(y)) || (!jslexless(base(y),base(x))) &&  jslexless(expt(x),expt(y))
 end
-# Compare factors from the last one back, as Mma does: a*b*c < b^2*c, x^3*y^2 < x^9*y^2. If one
-# product ends with the other, the shorter one is less. Comparing only the last factors left
-# a*b*c and b^2*c unordered, so a sum's order depended on how it was built, and terms that
-# differ only by a coefficient could end up apart and not be combined.
-@headdispatch function jslexless(x::Mxpr{:Times}, y::Mxpr{:Times})
-    nx = length(x)
-    ny = length(y)
-    for i in 0:min(nx, ny)-1
-        xi = x[nx-i]
-        yi = y[ny-i]
-        jslexless(xi, yi) && return true
-        jslexless(yi, xi) && return false
-    end
-    return nx < ny
-end
-@headdispatch jslexless(x::Mxpr{:Times}, y::Mxpr{:Power}) = jslexless(x[end],y)
-@headdispatch jslexless(x::Mxpr{:Power}, y::Mxpr{:Times}) = jslexless(x,y[end])
-
 @headdispatch function jslexless(x::Mxpr{:Power}, y::Mxpr)
-    if y == base(x)
-        return isa(expt(x),Real) && expt(x) < 0
-    end
+    y == base(x) && return jslexless(expt(x), 1)   # y is y^1: x^(1/2) < x < x^2
     jslexless(base(x),y)
 end
 @headdispatch function jslexless(x::Mxpr, y::Mxpr{:Power})
-    if x == base(y)
-        return isa(expt(y),Real) && expt(y) > 1
-    end
+    x == base(y) && return jslexless(1, expt(y))
     jslexless(x,base(y))
 end
 
 @headdispatch function jslexless(x::Mxpr{:Power}, y::SJSym)
-    if y == base(x)
-        return isa(expt(x),Real) && expt(x) < 0
-    end
+    y == base(x) && return jslexless(expt(x), 1)   # y is y^1: x^(1/2) < x < x^2
     jslexless(base(x),y)
 end
 
 @headdispatch function jslexless(x::SJSym, y::Mxpr{:Power})
-    if x == base(y)
-        return isa(expt(y),Real) && expt(y) > 1
-    end
+    x == base(y) && return jslexless(1, expt(y))
     jslexless(x,base(y))
 end
 
-function islesscomp(x, y)
-    return !(jslexless(y, x)) || x == y
+
+# Sums and products. When either side is a `Plus` or a `Times`, both are compared as sequences of
+# their arguments, from the last (most significant) back; any other expression is a sequence of
+# one element. If one sequence ends with the other, the shorter is less. This is Mma's order:
+# a*b*c < b^2*c, x^3*y^2 < x^9*y^2, x < 2*x < 3*x < a*x, x < 1 + x < x^2.
+# Before, only the last arguments were compared for some pairs, and a tie meant "equal" for
+# some pairs and not for others. That is not a strict weak order, so sorting could leave like
+# terms apart and they were not combined.
+@inline _isplustimes(x) = x isa Mxpr && (mhead(x) === :Times || mhead(x) === :Plus)
+# Rank for a complete tie between sequences of equal length (e.g. a*b and a + b).
+_seqrank(x) = _isplustimes(x) ? (mhead(x) === :Times ? 1 : 2) : 0
+
+function jslexless_seq(x, y)
+    ax = _isplustimes(x) ? margs(x) : (x,)
+    ay = _isplustimes(y) ? margs(y) : (y,)
+    nx = length(ax)
+    ny = length(ay)
+    for i in 0:min(nx, ny)-1
+        a = ax[nx-i]
+        b = ay[ny-i]
+        jslexless(a, b) && return true
+        jslexless(b, a) && return false
+    end
+    nx == ny || return nx < ny
+    return _seqrank(x) < _seqrank(y)
 end
 
-# Looks like symbol is less than times if it occurs among
-# the arguments to times.
-# Last element in a sorted expression is most significant
-
-@headdispatch jslexless(x::Mxpr{:Times}, y::SJSym) = jslexless(x[end],y)
-@headdispatch jslexless(x::SJSym, y::Mxpr{:Times}) = islesscomp(x,y)
-#jslexless(x::SJSym, y::Mxpr{:Times}) = jslexless(x,y[end])
-
-@headdispatch jslexless(x::Mxpr{:Plus}, y::SJSym) = jslexless(x[end],y)
-@headdispatch jslexless(x::SJSym, y::Mxpr{:Plus}) = jslexless(x,y[end])
-
-@headdispatch jslexless(x::Mxpr{:Times}, y::Mxpr) = jslexless(x[end],y)
-@headdispatch jslexless(x::Mxpr, y::Mxpr{:Times}) = jslexless(x,y[end])
+for c in ("Times", "Plus")
+    @eval begin
+        @headdispatch jslexless(x::Mxpr{Symbol($c)}, y::Mxpr) = jslexless_seq(x, y)
+        @headdispatch jslexless(x::Mxpr, y::Mxpr{Symbol($c)}) = jslexless_seq(x, y)
+        @headdispatch jslexless(x::Mxpr{Symbol($c)}, y::SJSym) = jslexless_seq(x, y)
+        @headdispatch jslexless(x::SJSym, y::Mxpr{Symbol($c)}) = jslexless_seq(x, y)
+        @headdispatch jslexless(x::Mxpr{Symbol($c)}, y::Mxpr{:Power}) = jslexless_seq(x, y)
+        @headdispatch jslexless(x::Mxpr{:Power}, y::Mxpr{Symbol($c)}) = jslexless_seq(x, y)
+    end
+    for c2 in ("Times", "Plus")
+        @eval @headdispatch jslexless(x::Mxpr{Symbol($c)}, y::Mxpr{Symbol($c2)}) = jslexless_seq(x, y)
+    end
+end
 
 @headdispatch jslexless(x::Qsym, y::Qsym) = (x.context == y.context) ? jslexless(x.name, y.name) : jslexless(x.context, y.context)
 @headdispatch function jslexless(x::T, y::Qsym) where T
@@ -269,7 +266,11 @@ _jslexless(x::T,y::T) where {T} = symlexless(x,y)
 #_jslexless(x::T,y::T) where {T} = isless(x, y)  # use Julia definitions
 @headdispatch jslexless(x::T,y::T) where {T} =  _jslexless(x, y)
 # We have defined an order for different types
-@headdispatch jslexless(x::T,y::V) where {T,V} = mxtypeorder(T) < mxtypeorder(V)
+@headdispatch jslexless(x::T,y::V) where {T,V} = _jslexless_mixed(x, y)
+# Real numbers of different types are ordered by value, as in Mma (1/2 < 1.5 < 2); equal values
+# (1 and 1.0) by type. Before, by type only, so 2 < 1/2.
+_jslexless_mixed(x::Real, y::Real) = x == y ? mxtypeorder(typeof(x)) < mxtypeorder(typeof(y)) : x < y
+_jslexless_mixed(x, y) = mxtypeorder(typeof(x)) < mxtypeorder(typeof(y))
 
 ## Step 2. Sort expression according to jslexless.
 
