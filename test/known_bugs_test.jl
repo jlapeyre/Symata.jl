@@ -30,4 +30,11 @@ sjtry(f, s) = try f(symparseeval(s)) catch; false end
     symparseeval("Plus(ukb, ukb) ^:= twou")
     @test_broken sjtry(x -> x == :twou, "ukb + ukb")
     symparseeval("ClearAll(ukb)")
+
+    # Lists are shared, not copied, on assignment: after c = b, c[1] = 99 also changes b.
+    # The same through a Module local initialized from an argument (Shifrin pp. 382-388).
+    # Mma copies on write. A fix needs copy-on-write in Set or in part assignment.
+    symparseeval("bkb = [1, 2, 3]; ckb = bkb; ckb[1] = 99")
+    @test_broken sjtry(==(1), "bkb[1]")
+    symparseeval("ClearAll(bkb, ckb)")
 end

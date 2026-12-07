@@ -86,6 +86,7 @@ Mostly a rework of the core: pattern matching, evaluation, and flow control.
 - `(x^a)^b` printed as `x^a^b`.
 - LaTeX: `-x/y` gave `\frac{- \ x}{y}`; `Infinity` in `HoldForm` was not `\infty`.
 - `Tests(filename)` prints the number of passed and failed tests.
+- A variable named `row`, `ref`, `vcat`, `vect`, `hcat` or `cell1d` was read as `List` or `Part`.
 - `CscD` and `CotD` took their argument in radians.
 - `MathematicaFullFormString` failed on Julia 1.11 and later.
 - `Help` printed the heading "SymPy documentation" with no text below it.
@@ -166,7 +167,7 @@ Mostly a rework of the core: pattern matching, evaluation, and flow control.
 - `x |> f` means `f(x)`, like Mathematica's `x // f`.
 - `Cases(expr, pattern, levelspec, n)` returns at most `n` results; `DeleteCases` takes a level specification.
 - `Count(expr, pattern, levelspec)`.
-- `Switch`, `Which`, `Differences`, `FixedPointList`.
+- `Switch`, `Which`, `Differences`, `FixedPointList`, `OrderedQ`, `PadLeft`, `PadRight`.
 - `Function(params, body, attrs)`: a pure function with attributes, such as `HoldFirst` or `Listable`.
 - `Function(body)` with `Slot(n)` and `SlotSequence(n)` (Mathematica's `#n` and `##n`); with no slots, a constant function (`body &`).
 - `Append`, `Prepend`, `AppendTo`, `PrependTo`, `Subsets`, `MapIndexed`, `MapAll`, `Scan`, `Tally`, `Det`, `Dispatch` (returns its rules), `Inner`, `Subtract`, `RotateLeft`, `RotateRight`, `Negative`, `NonNegative`, `NonPositive`, `StringTake`, `StringDrop`, `Delete`, `Distribute`.
