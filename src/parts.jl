@@ -66,7 +66,15 @@ Julia types such as `Array`, or the element with key `n` for `Dict`'s.
 """
 
 # Mma: Part::partw, "Part n of expr does not exist". Warn and leave unevaluated.
+# A part specification for an expression: an integer, `All`, a list of integers, or a span.
+ispartspec(i) = isa(i, Integer) || i === :All || is_Mxpr(i, :Span) ||
+    (is_Mxpr(i, :List) && all(x -> isa(x, Integer), margs(i)))
+
 @doap function Part(texpr, tinds...)
+    if isa(texpr, Mxpr) && !all(ispartspec, tinds)
+        @symwarn("Part: $(join(map(wrapout, tinds), ", ")) is not a valid part specification")
+        return mx
+    end
     try
         getpart2(texpr, tinds...)
     catch e
@@ -525,6 +533,10 @@ end
     end
     return MList(nargs)
 end
+
+# A single integer is the position at level 1, as in `Part`.
+@doap Extract(expr::Mxpr, n::Integer) = doeval(mxpr(:Part, expr, n))
+@doap Extract(expr::Mxpr, n::Integer, h) = mxpr(h, doeval(mxpr(:Part, expr, n)))
 
 @curry_last Extract
 

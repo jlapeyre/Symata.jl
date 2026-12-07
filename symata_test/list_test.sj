@@ -702,3 +702,30 @@ T Length(Range(0, 0.3, 0.1)) == 4
 T Length(Table(i, [i, 0, 0.3, 0.1])) == 4
 T Range(1, 2, 1/3) == [1, 4/3, 5/3, 2]
 T Range(1, 0, 0.1) == []
+
+# Part assignment with All and lists of indices; Extract with an integer (Shifrin pp. 66, 69)
+ClearAll(m, lst, a, b, c, d, e, f, z, p, q)
+m = Map(x -> Range(5*x, 5*x + 4), Range(3))
+Part(m, All, 2) = [b, c, d]
+T m == [[5, b, 7, 8, 9], [10, c, 12, 13, 14], [15, d, 17, 18, 19]]
+m[All, 1] = z
+T m[All, 1] == [z, z, z]
+m[[1, 3], 3] = [p, q]
+T m[All, 3] == [p, 12, q]
+lst = Range(5)
+lst[[2, 4]] = 0
+T lst == [1, 0, 3, 0, 5]
+T Extract(Range(1, 20, 3), 1) == 1
+T Extract(m, -1) == [z, d, q, 18, 19]
+# A symbolic index leaves Part unevaluated (was a Julia MethodError)
+T Head(lst[x]) == Part
+ClearAll(m, lst, a, b, c, d, e, f, z, p, q)
+
+# Ordering, Insert, Union with SameTest (Shifrin pp. 76, 88)
+T Ordering([a, d, e, b, g, t, f, d, a, b, f, c]) == [1, 9, 4, 10, 12, 2, 8, 3, 7, 11, 5, 6]
+T Ordering([3, 1, 2], 2) == [2, 3]
+T Ordering([3, 1, 2], -1) == [1]
+T Insert(Range(3, 15, 2), a, 5) == [3, 5, 7, 9, a, 11, 13, 15]
+T Insert([1, 2, 3], a, -1) == [1, 2, 3, a]
+T Insert([1, 2, 3], a, -2) == [1, 2, a, 3]
+T Union([9, 7, 4, 3, 1, 1, 8, 2, 2, 10, 7, 4, 9, 1, 4], SameTest => ((x, y) -> Mod(x - y, 3) == 0)) == [1, 2, 3]

@@ -343,6 +343,11 @@ end
     inds = map(doeval,tinds)
     val = doeval(rhs)
     is_unwinding() && return mx   # a Throw in an index or the rhs: store nothing
+    if any(i -> i === :All || is_Mxpr(i, :List), inds)
+        setparts!(ex0, inds, 1, val)
+        unsetfixed(ex0)
+        return val
+    end
     ex = ex0
     exlast = ex0
     for j in 1:length(inds)-1
@@ -366,6 +371,26 @@ end
     val
 end
 
+
+# Assign `val` to the parts of `ex` at `inds[k:end]`, where an index may be `All` or a list
+# of indices. If `val` is a list with one element for each selected part, the elements are
+# assigned in turn; otherwise each part gets `val`. As in Mma: `m[All, 2] = [a, b, c]`.
+function setparts!(ex, inds, k, val)
+    isa(ex, Mxpr) || symerror("Part assignment: $(wrapout(ex)) has no parts")
+    ind = inds[k]
+    multi = ind === :All || is_Mxpr(ind, :List)
+    positions = ind === :All ? (1:length(ex)) : multi ? margs(ind) : (ind,)
+    vals = (multi && is_Mxpr(val, :List) && length(val) == length(positions)) ? margs(val) : nothing
+    for (n, p) in enumerate(positions)
+        v = vals === nothing ? val : vals[n]
+        if k == length(inds)
+            ex[posnegi(ex, p)] = v
+        else
+            setparts!(get_part_one_ind(ex, p), inds, k + 1, v)
+        end
+    end
+    unsetfixed(ex)
+end
 
 ### Increment
 
