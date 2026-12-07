@@ -30,3 +30,4 @@ T StringMatchQ("a.b", "a.b")
 T ! StringMatchQ("axb", "a.b")
 T StringMatchQ("abc", "a@")
 T ! StringMatchQ("aBc", "a@")
+T MathematicaFullFormString(x^2 + f(y)) == "Plus[Power[x,2],f[y]]"
