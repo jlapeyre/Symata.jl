@@ -47,8 +47,23 @@ Currently SymPy, close to the core (first group, roughly in this order):
   derivatives (`Derivative(1)(f) = ...` as a definition).
 - `Collect`, `CoefficientList`: DONE 2026-12-06 (`src/collect.jl`, Mma semantics, several variables).
 
-Second group, needs a polynomial layer (multivariate polynomials, GCD) first; decide whether
-to write one or use a Julia package: `Together`, `Cancel`, `Apart`, `Factor`.
+Second group: `Together`, `Cancel`, `Apart` (and `Factor`). Decided 2026-12-06:
+- `Factor` stays on SymPy for now (needs real factoring algorithms).
+- Write our own polynomial layer (not AbstractAlgebra/Nemo: heavy, FLINT binaries, banner).
+  Convert an expression to an internal sparse form (exponent vector -> exact coefficient;
+  non-polynomial subexpressions such as `Sin(x)`, `Sqrt(2)` become variables), do arithmetic,
+  division and GCD there, convert back. Keep it behind a small interface (to-poly, gcd, div,
+  from-poly) so a backend could be swapped later. GCD in one variable first; multivariate GCD
+  (recursive primitive-part / subresultant) after.
+- What each needs: `Together` = common denominator (max power of each identical factor; easy)
+  plus cancelling (GCD). `Cancel` = GCD of numerator and denominator. `Apart` = factor the
+  denominator in one variable, then split; can handle denominators already factored (or simple)
+  and fall back to SymPy otherwise. Mma keeps `Together`'s denominator factored as written.
+- Optional quick check before writing the layer (not done yet): load-time cost of
+  DynamicPolynomials/MultivariatePolynomials and whether its gcd is right with exact rationals.
+  Its result does not change the decision unless it is light and correct.
+- Test oracles: SymPy (while it remains) and Mathematica (`/usr/local/bin/wolfram -noprompt
+  -run 'Print[InputForm[{...}]]; Exit[]'`).
 
 Stay with SymPy for now: `Simplify` and the other simplifiers, `Integrate`, `Limit`, `Series`,
 `Sum`, `Product`, `Solve`, `DSolve`, transforms, most special functions.
