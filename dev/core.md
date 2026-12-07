@@ -720,9 +720,13 @@ Found in a review on 2026-12-05.
 - `With` was not implemented: `With([b = 2], b + 1)` assigned `b` globally. Done (branch
   `with`): it evaluates the values and substitutes them into the held body with the hygienic
   `substcopy` used for rule right-hand sides (section 8). `Block` is part of stage E.
-- Canonical order of products with several factors differs from Mma: `x^9*y^2 + x^3*y^2`
-  (Mma: `x^3 y^2 + x^9 y^2`). Display and the order of `Cases`/`Position` results only.
-  Found in the Shifrin survey (`shifrin_survey.md`); not fixed.
+- Canonical order of products with several factors differed from Mma: `x^9*y^2 + x^3*y^2`
+  (Mma: `x^3 y^2 + x^9 y^2`). FIXED 2026-12-06 (branch canonical-times): `jslexless` on two
+  `Times` compared only the last factors, so it was not a total order. A sum's order depended on
+  how it was built (`3b^2c + 6abc` and `6abc + 3b^2c` both stayed as typed), and like terms
+  could end up apart and not combine (an expansion minus the same expansion built in another
+  order was not 0). Now factors are compared from the last one back, shorter product first on a
+  tie, as Mma does.
 
 ## File map
 
