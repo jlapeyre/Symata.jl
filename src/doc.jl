@@ -310,10 +310,9 @@ function do_example(lines)
                 println("# ",expl)
             end
             println("symata> ", ins)
-            ex = MacroTools.rmlines(Meta.parse(ins))
-            res = (eval(Expr(:macrocall, Symbol("@symfull"), ex)))
-            if res != nothing println(res) end
-            sj_add_history(ins)
+            res = symparseeval(ins)
+            res === nothing || res === Null || println(wrapout(res))
+            isdefined(Base, :active_repl) && sj_add_history(ins)
             if i < len
                 println()
             end
