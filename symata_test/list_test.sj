@@ -745,3 +745,14 @@ T PadLeft([1, 2, 3], 2) == [2, 3]
 T PadRight([1, 2, 3], 5, x) == [1, 2, 3, x, x]
 T PadRight([1, 2, 3], 2) == [1, 2]
 T PadLeft(f(a, b), 4) == f(0, 0, a, b)
+
+### OrderedQ
+
+ClearAll(f, a, b, x)
+T OrderedQ([1, 2, 2, 3])
+T ! OrderedQ([3, 1])
+T OrderedQ(f(a, b))
+T ! OrderedQ([b, a])
+T OrderedQ([3, 2, 1], Greater)
+T OrderedQ([])
+T Head(OrderedQ(x)) == OrderedQ
