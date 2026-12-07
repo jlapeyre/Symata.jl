@@ -48,25 +48,6 @@ at the end of a `Module`, and in `Do`. `For`, `While` and `CompoundExpression` r
 """
 unwrap_return(mx::Mxpr) = length(mx) == 0 ? Null : mx[1]
 
-# NOTE. See comment at top. We should use dynamic scoping here.
-# Localize variables.
-# For lexically scoped variables. Replace symbol os with ns in ex
-# We should follow what we did in table and set the value in the function,
-# rather than localizing the variable and letting meval do the setting.
-function substitute_symbol(ex, os, ns)
-    if is_Mxpr(ex)
-        args = margs(ex)
-        @inbounds for i in 1:length(args)
-            args[i] = substitute_symbol(args[i], os, ns)
-        end
-    end
-    if ex == os
-        return ns
-    else
-        return ex
-    end
-end
-
 ### For
 
 @mkapprule For :nargs => 3:4
@@ -259,11 +240,18 @@ evaluate `expr` with `i` taking values from `imin` to `imax` with increment `di`
 
 evaluate `expr` with `i` taking values `i1, i2, ...`.
 
-The binding of variable `i` has lexical scope, as in `Module`.
+The value of `i` is set dynamically, as in `Block` and `Table`: functions called from `expr`
+see it. Its previous value is restored afterwards.
+
+    Do(expr, iter1, iter2, ...)
+
+evaluate `expr` in nested loops, `iter1` outermost.
 """
 
 @builtin function apprules(mx::Mxpr{:Do})
     expr = mx[1]
+    # Do(expr, it1, it2, ...) is Do(Do(expr, it2, ...), it1)
+    length(mx) > 2 && (expr = mxpr(:Do, expr, margs(mx)[3:end]...))
     iter = make_sjiter(mx[2])
     do_doloop(expr, iter)
 end
@@ -283,15 +271,16 @@ function do_doloop_kern(expr, imax)
     Null
 end
 
-# Do with an iterator variable. The variable is localized lexically, as in Module: it is
-# renamed to a new symbol in a copy of the body, which is deleted afterwards.
+# Do with an iterator variable. As in Mma and `Table`, the scope is dynamic, as in `Block`: the
+# variable is assigned each value, and its value is restored afterwards. Functions called from
+# the body see the value.
 function do_doloop(expr, iter)
-    isym = get_localized_symbol(iter.i)
-    ex = substitute_symbol(deepcopy(expr), iter.i, isym)
+    isym = iter.i
+    saved = symval(isym)
     try
-        return doloop(ex, isym, iter)
+        return doloop(deepcopy(expr), isym, iter)
     finally
-        delete_sym(isym)
+        setsymval(isym, saved)
     end
 end
 

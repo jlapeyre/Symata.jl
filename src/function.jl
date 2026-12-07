@@ -73,19 +73,24 @@ function fillslots(ex::Mxpr, args)
     mxpra(fillslots(h, args), mapmargs(a -> fillslots(a, args), margs(ex)))
 end
 
+# Apply `Function(params, body)` to the arguments of `mx`: substitute the arguments for the
+# parameters in a copy of the body and evaluate it, as Mma does. No symbols are created.
+# The arguments are already evaluated or not, according to the function's attributes.
 # Return(x) in the body returns x from the function.
-@headdispatch function dogenhead(var0,body, mx)
-    (var,f) = localize_variable(var0,body)
-    setsymval(var,mx[1])
-    res = doeval(f)
+@headdispatch function dogenhead(var0, body, mx)
+    isa(var0, Symbol) || return mx
+    res = doeval(substcopy(body, MState(Any[mx[1]], Symbol[var0])))
     return function_return(res)
 end
 
 @headdispatch function dogenhead(vars0::ListT, body, mx)
-    (vars,f) = localize_variables(margs(vars0),body)
-    for (var,arg) in zip(vars,margs(mx))
-        setsymval(var,arg)
+    np = length(vars0)
+    names = Vector{Symbol}(undef, np)
+    for i in 1:np
+        v = vars0[i]
+        isa(v, Symbol) || return mx
+        names[i] = v
     end
-    res = doeval(f)
+    res = doeval(substcopy(body, MState(Any[mx[i] for i in 1:np], names)))
     return function_return(res)
 end

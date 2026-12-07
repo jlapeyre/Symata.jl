@@ -352,20 +352,20 @@ redesign.
 
 ## 8. Scoping and control flow
 
-- `Module([a], body)` (module.jl): rename each local to `a!n` (a new global symbol with
-  `Temporary`), substitute into the body, wrap in `LModule`. `LModule` evaluates the body and then
-  deletes the symbols. Localization happens when a `SetDelayed` stores the rule, so every call of
-  that function reuses the same names: recursive or nested calls share locals. The doc string says
-  so.
-- `Function(x, body)(arg)` (function.jl): localize `x`, `setsymval` it to the argument (a global
-  assignment), evaluate the body.
+- `Module([a], body)` (module.jl): each time the `Module` is evaluated, rename each local to
+  `a!n` (a new global symbol with `Temporary`), substitute into the body, wrap in `LModule`.
+  `LModule` evaluates the body and then deletes the locals that do not occur in the result
+  (stage E; before, locals were renamed once when `SetDelayed` stored the rule, and always deleted).
+- `Function(x, body)(arg)` (function.jl): substitute `arg` for `x` in a copy of the body with
+  `substcopy` and evaluate it (stage E; before, it bound a renamed global symbol).
+  `substcopy` renames a variable bound by an inner `Function`, `Module` or `With` when a
+  substituted value contains it (capture avoidance).
 - `With([x = v], body)` (module.jl) evaluates `v`, substitutes it for `x` in the held body
   (not inside an inner `Function`, `Module` or `With` that binds `x`), and evaluates the result.
   Nothing is assigned. `x := v` substitutes `v` unevaluated.
-- Iterators are scoped two different ways. `Table` saves the iterator symbol's value, assigns
-  each value, and restores it (dynamic scope, like Mma's `Block`). `Do` renames the iterator to a
-  new global symbol, substitutes it into a deep copy of the body, and deletes it afterwards
-  (lexical, like `Module`). There is no user-level `Block`.
+- `Table` and `Do` save the iterator symbol's value, assign each value, and restore it (dynamic
+  scope, like `Block` and Mma). `Do` was lexical before stage E. `NTable` renames (lexical).
+- `Block` saves and restores values and definitions.
 - `Throw`, `Break`, `Continue` set the state `FLOW` (kind, thrown value, tag; exceptions.jl),
   and evaluation then returns normally until something handles it ("unwinding"). Not Julia
   exceptions: a Julia `throw` records a backtrace and costs about 10 µs (stage C.4 below).
@@ -391,8 +391,9 @@ redesign.
   `FLOW`. `Do` deletes its iterator symbol and `Module` its locals in a `finally`; `Table`
   restores its iterator in a `finally`.
 
-**State.** Lexical scoping is unsound for recursion. All locals live in the global symbol table,
-which also bumps `evalage` and invalidates fixed-point caches.
+**State.** Module locals live in the global symbol table, as in Mma. The fixed-point cache compares
+per-symbol ages, so assigning a local does not invalidate unrelated expressions. Locals kept
+because they occur in a result are never removed (Mma counts references).
 
 ## 9. Assessment and candidate work
 
@@ -639,9 +640,41 @@ Timings (Julia 1.13, master -> D.1): `bench_core.jl` 0-11% faster (`Map(x -> x +
 
 ### E. Scoping and symbols
 
-Real lexical scoping for `Module` and `Function` (fresh names per call, or an environment
-stack), a `Block` construct, and locals that do not touch the global symbol table or timestamps.
-Depends on C (how the cache treats symbol changes).
+Plan (2026-12-06). `Block` exists already (branch `block-attributes`). The fixed-point cache
+compares per-symbol ages, so assigning a fresh local invalidates nothing else; global symbols
+for locals cost a symbol-table entry, not cache misses.
+
+Behavior before E (Mma's answer in parentheses):
+- `Function` binds a renamed global symbol to its argument instead of substituting:
+  `Function(t, Hold(t))(2)` is `Hold(t!2)` (`Hold(2)`); `Map(a -> Unevaluated(f(a)), [1])`
+  gives `f(a!1)`; `Function(x, x += n, HoldFirst)(aa)` changes the copy, not `aa`. Applying a
+  function makes a symbol from a string, sets `Temporary`, and copies the body: about 75% of
+  `Map(x -> x + 1, Range(10000))`.
+- Free variables are captured: `Function(x, Function(y, x + y))(y)` gives `y$(x!5 + y)`
+  (`Function(y$, y + y$)`).
+- `Module` renames its locals once, when `SetDelayed` stores the rule, so all calls share them,
+  and `LModule` deletes them at the end of every call: `g(n_) := Module([loc = n], If(n == 0, 0,
+  (g(n - 1); loc)))` gives `g(3) == loc!9` (3). Closures fail: with
+  `mkc() := Module([k = 0], Function(k += 1))`, `mkc()()` warns that `k!12` has no value.
+- `Do` renames its iterator in a deep copy of the body (lexical); `Table` saves and restores its
+  value (dynamic). Mma: both dynamic. With `ff := i^2`, `Do(Sow(ff), [i, 3])` sows `i^2`.
+
+Changes:
+1. `Function(params, body)(args)` substitutes the arguments for the parameters in a copy of the
+   body (`substcopy`, as `With` and rule right-hand sides) and evaluates it. No symbols are
+   made. Attributes (`HoldFirst`, ...) already control what the arguments are.
+2. Capture avoidance in `substcopy`: when a substituted value has a free symbol that an inner
+   `Function`, `Module` or `With` binds, the inner variable is renamed (`y` -> `y$n`), as Mma does.
+3. `Module` renames its locals each time it is evaluated (in `do_Module`), not in
+   `SetDelayed`/`Set`. At the end it deletes the locals that do not occur in the result; the
+   others (closures, escaped symbols) stay, like Mma's `Temporary` symbols that are still
+   referenced. They are never garbage collected (Mma counts references); `ClearTemporary` could
+   remove them.
+4. `Do` binds its iterator dynamically, like `Table` and `Block`.
+
+Kept, unlike Mma: rule substitution stays hygienic (section 8). Mma substitutes rule
+parameters textually, also into a `Module` local list; Symata does not replace a parameter
+inside a scoping construct that binds the same name. Decided 2026-12-06.
 
 ### Order
 

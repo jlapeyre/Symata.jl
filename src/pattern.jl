@@ -204,6 +204,9 @@ end
 
 # Substitution is hygienic: a pattern name is not replaced inside a `Function`, `Module` or `With`
 # that binds the same name. Initial values of `Module` and `With` locals are substituted.
+# This differs from Mathematica, which substitutes rule parameters textually, also into the
+# local variable list: `f(x_) := Module([x = 10], x)` gives `Module([5 = 10], ...)` and an
+# error for `f(5)` in Mma, 10 in Symata. Chosen deliberately (stage E); see dev/core.md.
 
 # `st` with the slots of `syms` unbound
 function mask_names(st::MState, syms)
@@ -223,9 +226,17 @@ end
     params = mx[1]
     syms = isa(params, Symbol) ? [params] :
         (is_Mxpr(params, :List) || is_Mxpr(params, :CompoundExpression)) ? filter(x -> isa(x, Symbol), margs(params)) : Symbol[]
-    body = substcopy(mx[2], mask_names(st, syms))
-    length(mx) == 2 ? mxpr(:Function, deepcopy(params), body) :
-        mxpr(:Function, deepcopy(params), body, substcopy(mx[3], st))
+    st1 = mask_names(st, syms)
+    tab = capture_renames(st1, syms)
+    if tab === nothing
+        params = deepcopy(params)
+        body = substcopy(mx[2], st1)
+    else
+        params = replace_symbols(params, tab)
+        body = substcopy(replace_symbols(mx[2], tab), st1)
+    end
+    length(mx) == 2 ? mxpr(:Function, params, body) :
+        mxpr(:Function, params, body, substcopy(mx[3], st))
 end
 
 # Module([a, b = init], body) and With([a = init], body)
@@ -244,7 +255,45 @@ function substcopy_scoping(mx::Mxpr, st::MState)
             locals[i] = substcopy(v, st)
         end
     end
-    mxpr(mhead(mx), mxpra(:List, locals), substcopy(mx[2], mask_names(st, syms)))
+    st1 = mask_names(st, syms)
+    tab = capture_renames(st1, syms)
+    tab === nothing && return mxpr(mhead(mx), mxpra(:List, locals), substcopy(mx[2], st1))
+    for (i, v) in enumerate(locals)
+        locals[i] = isa(v, Symbol) ? get(tab, v, v) :
+            is_Mxpr(v, :Set) && isa(v[1], Symbol) ? mxpr(:Set, get(tab, v[1], v[1]), v[2]) : v
+    end
+    mxpr(mhead(mx), mxpra(:List, locals), substcopy(replace_symbols(mx[2], tab), st1))
+end
+
+# Capture avoidance. If a value bound in `st` contains a symbol that the scoping construct
+# binds (one of `syms`), substituting it into the body would capture the symbol: in
+# `Function(x, Function(y, x + y))(y)`, the free `y` would become the inner parameter. Return a
+# table renaming each such bound symbol to a new one, or `nothing`. Mma renames the inner
+# variables of every nested construct it substitutes into (`y$`); Symata renames only on a conflict.
+function capture_renames(st::MState, syms)
+    tab = nothing
+    for s in syms
+        for v in st.capt
+            v === UNBOUND && continue
+            if symoccurs(v, s)
+                tab === nothing && (tab = Dict{Any,Any}())
+                tab[s] = new_bound_symbol(s)
+                break
+            end
+        end
+    end
+    tab
+end
+
+symoccurs(x, s) = false
+symoccurs(x::Symbol, s) = x === s
+symoccurs(x::Mxpr, s) = symoccurs(mhead(x), s) || any(a -> symoccurs(a, s), margs(x))
+
+# A new name for a renamed bound variable. Unlike `get_localized_symbol`, it does not enter
+# the symbol table: the symbol is only a parameter name.
+function new_bound_symbol(s::Symbol)
+    increment_localization_counter()
+    Symbol(s, "!", get_localization_counter())
 end
 
 @headdispatch substcopy(mx::Mxpr{:Module}, st::MState) = substcopy_scoping(mx, st)

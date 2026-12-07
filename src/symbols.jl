@@ -366,10 +366,6 @@ end
     val
 end
 
-# Optimize a bit. Localize variables once, not every time pattern is evaluated
-@headdispatch setdelayed(mx,lhs::Mxpr, rhs::Mxpr{:Module}) = setdelayed(mx,lhs,localize_module!(rhs))
-
-@doap Set(lhs::Mxpr, rhs::Mxpr{:Module}) = do_Set(mx,lhs,localize_module!(rhs))
 
 ### Increment
 

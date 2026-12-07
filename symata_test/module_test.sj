@@ -89,3 +89,54 @@ T Catch(Block([i = 10], Throw(a))) == 100
 T i == 3
 T Attributes(Block) == [HoldAll, Protected]
 ClearAll(a, i, f, g)
+
+## Stage E: scoping
+
+# Function substitutes its arguments into the body, as Mma does
+T Function(t, Hold(t))(2) == Hold(2)
+T Map(a -> Unevaluated(f(a)), [1]) == [Unevaluated(f(1))]
+incrementByN(n_) := Function(x, x += n, HoldFirst)
+aa = 1
+incrementByN(2)(aa)
+T aa == 3
+T Function([u, v], Hold(u, v))(1, 2) == Hold(1, 2)
+# A free symbol in an argument is not captured by an inner bound variable
+T Function(x, Function(y, x + y))(y)(1) == y + 1
+T Function(x, Function([y, z], x + y + z))(y)(1, 2) == y + 3
+T Function(x, Module([y], (y = 1; x + y)))(y) == y + 1
+T Function(x, With([y = 2], x + y))(y) == y + 2
+nestedF(x_) := Function(y, x + y)
+T nestedF(y)(1) == y + 1
+T nestedF(3)(4) == 7
+z = 7
+T Function(z, z + 1)(1) == 2
+T z == 7
+ClearAll(incrementByN, aa, nestedF, z, y, f)
+
+# Module makes new locals each time it is evaluated, so recursive calls do not share them
+g(n_) := Module([loc = n], If(n == 0, 0, (g(n - 1); loc)))
+T g(3) == 3
+fact(n_) := Module([r = n], If(n <= 1, 1, r*fact(n - 1)))
+T fact(10) == 3628800
+# A local in the result stays: closures
+mk() := Module([c = 5], Function(c))
+T mk()() == 5
+mkc() := Module([k = 0], Function(k += 1))
+ctr = mkc()
+ctr()
+T ctr() == 2
+ctr2 = mkc()
+T ctr2() == 1
+T ctr() == 3
+ClearAll(g, fact, mk, mkc, ctr, ctr2)
+
+# Do binds its iterator dynamically, as Table and Mma do
+ClearAll(i)
+ff := i^2
+T Reap(Do(Sow(ff), [i, 3]))[2] == [[1, 4, 9]]
+T i == i
+i = 10
+T Reap(Do(Sow(i), [i, 2, 6, 2]))[2] == [[2, 4, 6]]
+T i == 10
+T Reap(Do(Sow([i, j]), [i, 2], [j, 2]))[2] == [[[1, 1], [1, 2], [2, 1], [2, 2]]]
+ClearAll(ff, i, j)
