@@ -88,24 +88,26 @@ function populate_builtins()
     for s in b
         push!(sorted_builtins,s)
     end
+    unique!(sort!(sorted_builtins))
     return nothing
 end
 
-const _temporary_symbol_regex = r"#"
+# Gensyms (`##12`) and localized symbols (`y!12`, from `Module`) are not completed.
+const _temporary_symbol_regex = r"#|![0-9]+$"
+# `sorted_builtins` is kept sorted: insert with a binary search.
 function add_completion_symbols(syms...)
     for sym in syms
-        (match(_temporary_symbol_regex,string(sym)) == nothing) || continue
-        if ! (sym in sorted_builtins)
-            push!(sorted_builtins,sym)
-        end
+        occursin(_temporary_symbol_regex, sym) && continue
+        i = searchsortedfirst(sorted_builtins, sym)
+        (i <= length(sorted_builtins) && sorted_builtins[i] == sym) || insert!(sorted_builtins, i, sym)
     end
-    sort!(sorted_builtins)
     nothing
 end
 
 function remove_completion_symbols(syms...)
     for sym in syms
-        deleteat!(sorted_builtins, findall((in)(sorted_builtins), (string(sym),)))
+        r = searchsorted(sorted_builtins, string(sym))
+        isempty(r) || deleteat!(sorted_builtins, r)
     end
     nothing
 end
