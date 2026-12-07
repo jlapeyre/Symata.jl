@@ -538,6 +538,12 @@ end
 
 # We set fixed here, but not for orderless above. Which one is correct ?
 function canonexpr_power!(mx::Mxpr)   # head Power
+    # As in Mma: Power() is 1, Power(x) is x, Power(a, b, c) is a^(b^c). Power(x) arises
+    # from Power(t__) in a pattern (Shifrin p. 108).
+    n = length(mx)
+    n == 0 && return 1
+    n == 1 && return mx[1]
+    n > 2 && return mxpr(:Power, mx[1], foldr((a, b) -> mxpr(:Power, a, b), margs(mx)[2:end]))
     mx = do_canon_power!(mx,base(mx),expt(mx)) # Don't want "!" here
     if is_Mxpr(mx, :Times)
         mx = canonexpr!(mx)
