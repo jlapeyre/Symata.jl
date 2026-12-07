@@ -222,6 +222,13 @@ cycle the elements of `expr` `n` places to the right. The default for `n` is 1.
 @doap RotateLeft(ex::Mxpr, n::Integer = 1) = mxpra(mhead(ex), circshift(copy(margs(ex)), -n))
 @doap RotateRight(ex::Mxpr, n::Integer = 1) = mxpra(mhead(ex), circshift(copy(margs(ex)), n))
 
+@sjdoc Reverse! """
+    Reverse!(expr)
+
+reverse the arguments of `expr` in place and return `expr`. Expressions with an `Orderless` head
+are returned unchanged.
+"""
+
 @mkapprule Reverse! nargs => 1
 @doap function Reverse!(ex::Mxpr)
     isOrderless(ex) && return ex

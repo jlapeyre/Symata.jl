@@ -17,6 +17,7 @@ include("flow_test.jl")
 include("headdispatch_test.jl")
 include("canonical_order_test.jl")
 include("poly_test.jl")
+include("doc_test.jl")
 
 # Run Symata language tests
 function runtests()

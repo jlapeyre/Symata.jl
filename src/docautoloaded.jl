@@ -66,3 +66,35 @@ a tensor, this is the tensor rank.
 
 is equivalent to `x * y^(-1)`.
 """
+
+@sjdoc ExpandSin """
+    ExpandSin(expr)
+
+expand sines of sums in `expr` with the angle-addition formula. Repeats until no sine of a sum is left.
+"""
+
+@sjdoc ExpandCos """
+    ExpandCos(expr)
+
+expand cosines of sums in `expr` with the angle-addition formula. Repeats until no cosine of a sum is left.
+"""
+
+@sjdoc ExpandSinCos """
+    ExpandSinCos(expr)
+
+expand both sines and cosines of sums in `expr`. Uses `ExpandSinRule` and `ExpandCosRule`.
+"""
+
+@sjdoc ExpandSinRule """
+    ExpandSinRule
+
+the rule `Sin(a + b) :> Cos(b)*Sin(a) + Cos(a)*Sin(b)`, used by `ExpandSin`.
+"""
+
+@sjdoc ExpandCosRule """
+    ExpandCosRule
+
+the rule `Cos(a + b) :> Cos(a)*Cos(b) - Sin(a)*Sin(b)`, used by `ExpandCos`.
+"""
+
+@sjseealso_group(ExpandSin, ExpandCos, ExpandSinCos, ExpandSinRule, ExpandCosRule, ExpandTrig)

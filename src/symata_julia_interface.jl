@@ -341,6 +341,21 @@ freesyms!(x, syms) = nothing
 
 ####  ToJuliaExpression
 
+@sjdoc ToJuliaExpression """
+    ToJuliaExpression(expr)
+
+translate `expr` to a Julia expression and return it wrapped in `JuliaExpression`.
+`@symExpr` inserts such a result into Julia code.
+"""
+
+@sjdoc JuliaExpression """
+    JuliaExpression(ex)
+
+holds the Julia expression `ex`, as returned by `ToJuliaExpression`. Symata does not evaluate `ex`.
+"""
+
+@sjseealso_group(ToJuliaExpression, JuliaExpression, ToJuliaString, Compile)
+
 @mkapprule ToJuliaExpression
 
 @doap function ToJuliaExpression(x)

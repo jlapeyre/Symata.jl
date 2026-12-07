@@ -369,6 +369,12 @@ end
 
 ### Warn
 
+@sjdoc Warn """
+    Warn(args...)
+
+print the arguments as a Julia warning and return `Null`.
+"""
+
 @mkapprule Warn :nodefault => true
 
 @doap Warn(args...) = @symwarn(args...)

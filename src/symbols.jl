@@ -559,8 +559,8 @@ return a `List` of all contexts.
 
 @mkapprule ContextSymbols  :nargs => 1
 
-@sjdoc ContextsSymbols """
-    Contexts(context)
+@sjdoc ContextSymbols """
+    ContextSymbols(context)
 
 return a `List` of all symbols in `context`.
 """
@@ -866,6 +866,12 @@ implemented feature.
 hdo_getage(mx,s::SJSym) = Int(symage(s))
 hdo_getage(mx,s::Mxpr) = Int(getage(s))
 hdo_getage(mx,x) = mx
+
+@sjdoc Age """
+    Age(s)
+
+return the timestamp of the expression or symbol `s`. Same as `HAge`.
+"""
 
 @builtin apprules(mx::Mxpr{:Age}) = do_getage(mx,mx[1])
 do_getage(mx,s::SJSym) = Int(symage(s))
