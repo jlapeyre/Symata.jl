@@ -729,3 +729,10 @@ T Insert(Range(3, 15, 2), a, 5) == [3, 5, 7, 9, a, 11, 13, 15]
 T Insert([1, 2, 3], a, -1) == [1, 2, 3, a]
 T Insert([1, 2, 3], a, -2) == [1, 2, a, 3]
 T Union([9, 7, 4, 3, 1, 1, 8, 2, 2, 10, 7, 4, 9, 1, 4], SameTest => ((x, y) -> Mod(x - y, 3) == 0)) == [1, 2, 3]
+
+# An out-of-range part assignment warns and changes nothing (was a Julia BoundsError)
+ClearAll(lst)
+lst = Range(3)
+T (lst[5] = 1) == 1
+T lst == [1, 2, 3]
+ClearAll(lst)

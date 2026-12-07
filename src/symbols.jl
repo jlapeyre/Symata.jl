@@ -334,7 +334,18 @@ end
 # Mma is not clear but seems to evaluate the first arg to the lhs (the expression
 # whose part we want) exactly once. We should document what we do.
 # We check is_Number several times, because we may have a Dict.
+# Mma: Set::partw, "Part n of expr does not exist". Warn and assign nothing.
 @doap function Set(lhs::Mxpr{:Part}, rhs)
+    try
+        setpart_lhs(mx, lhs, rhs)
+    catch e
+        e isa BoundsError || rethrow()
+        @symwarn("Set: part $(join(map(wrapout, margs(lhs)[2:end]), ", ")) of $(wrapout(lhs[1])) does not exist")
+        doeval(rhs)
+    end
+end
+
+function setpart_lhs(mx, lhs, rhs)
     ex0 = meval(expr(lhs))  # evaluate once, eg, to get expr from symbol.
     tinds = indices(lhs)
     if is_Mxpr(tinds[1], :Sequence) ## is this the correct place to unwrap the Sequence ?
