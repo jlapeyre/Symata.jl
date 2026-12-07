@@ -74,7 +74,7 @@ const HEAD_DISPATCHED = Set{String}([
     # other files
     "Base.show", "_do_Comparison", "_get_pattern_names", "_mpow", "_replaceall",
     "_sjtopy", "_surd", "_upset_one", "coefficient", "coefficient_free1", "do_Abs",
-    "do_BinarySearch", "do_Cases", "do_Collect", "do_Compile", "do_ComposeList", "do_Conjugate",
+    "do_BinarySearch", "do_Cases", "do_Compile", "do_ComposeList", "do_Conjugate",
     "do_ConstantArray", "do_Counts", "do_DateList", "do_Dot", "do_Element", "do_Extract",
     "do_Factorial", "do_Flatten", "do_FromCharacterCode", "do_FromDigits", "do_Block", "do_Subsets", "do_Tally", "do_Det", "do_GenHead", "do_Help", "do_HypergeometricPFQ",
     "do_IntegerPartitions", "do_ListQ", "do_Log", "do_Map", "do_Mean", "do_MeijerG",

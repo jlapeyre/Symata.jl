@@ -442,21 +442,7 @@ cancel common factors in the numerator and denominator.
 
 register_sjfunc_pyfunc("Cancel", "cancel")
 
-@sjdoc Collect """
-    Collect(expr,x)
-
-collect terms involving the same power of `x`.
-
-    Collect(expr,[x,y])
-
-collect terms involving first `x`, then `y`.
-"""
-
-@mkapprule Collect
-
-@doap Collect(expr,x) = sympy.collect(expr |> sjtopy, x |> sjtopy ) |> pytosj
-@doap Collect(expr,x,lst::Mxpr{:List}) = sympy.collect(expr |> sjtopy, x |> sjtopy , lst |> sjtopy) |> pytosj
-
+# Collect is in collect.jl. Here only the name for translation from SymPy.
 register_sjfunc_pyfunc("Collect", "collect")
 
 #### Solve
@@ -651,17 +637,7 @@ simplifies expr using assumptions. For instance, `Assume(x,positive)`.
     result |> pytosj
 end
 
-### CoefficientList
-
-@mkapprule CoefficientList
-
-@doap function CoefficientList(expr,var)
-    (spexpr,spvar) = (sjtopy(expr),sjtopy(var))
-    p = sympy.Poly(spexpr,spvar)
-#    cs = p[:coeffs]()  # lists only non-zero coefficients
-    cs = reverse!(pyany(p.all_coeffs()))
-    List(mapmargs(pytosj,cs))
-end
+# CoefficientList is in collect.jl.
 
 
 ### CoefficientSympy

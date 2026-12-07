@@ -8,7 +8,7 @@ T  Args(Collect(a*x^2 + b*x^2 + a*x - b*x + c, x)) == [c,(a + -b) * x,(a + b) * 
 T  Args(Collect(x^2 + y*x^2 + x*y + y + a*y, [x, y])) == [(1 + a) * y,x * y,(x ^ 2) * (1 + y)]
 T  Collect(a*Sin(2*x) + b*Sin(2*x), Sin(2*x)) == (a + b) * Sin(2 * x)
 T  Collect(a*x*Log(x) + b*(x*Log(x)), x*Log(x)) == (a + b) * x * Log(x)
-T  Collect(a*x^c + b*x^c, x) == a*(x^c) + b*(x^c)
+T  Collect(a*x^c + b*x^c, x) == (a + b)*(x^c)
 T  Collect(a*x^c + b*x^c, x^c) == (a + b)*(x^c)
 
 T Collect(a*x + b*y + c*x, x) == (a + c) * x + b * y
@@ -20,8 +20,15 @@ T  Collect(q,x) == (x^2)*y + x*(1 + y + y^2)
 T  Collect(q,y) == x + (x + x^2)*y + x*(y^2)
       ClearAll(q,x,y)
 
-# sympy does not do this unless we use Expand. Mma does the expansion
+T Collect((1+a+x)^4, x) == Collect(Expand((1+a+x)^4), x)
 T Collect(Expand((1+a+x)^4), x) == 1 + 4*a + 6*(a^2) + 4*(a^3) + a^4 + (4 + 12*a + 12*(a^2) + 4*(a^3))*x + (6 + 12*a + 6*(a^2))*(x^2) + (4 + 4*a)*(x^3) + x^4
+
+T Collect((x+1)^2 + (a+b)^2*x, x) == 1 + (2 + (a + b)^2)*x + x^2
+T Collect(a*x + b*x + c, x, f) == f(c) + f(a + b)*x
+T Collect([a*x + b*x, c*y + d*y], [x, y]) == [(a + b)*x, (c + d)*y]
+T Collect(a/x + b/x, x) == (a + b)/x
+T Collect(3, x) == 3
+ ClearAll(f)
 
 # This differs from sympy. We cannot quite do Derivative(1)f yet
 T Collect( a*D(f(x),x) + b*D(f(x),x), D(f(x),x))  == (D(f(x),x))*(a + b)
@@ -251,5 +258,12 @@ T Denominator((2/3)^x) == 3^x
 ### CoefficientList
 
 T CoefficientList(x^3 + 2*x^2 + zz *x^5, x) == [0,0,2,1,0,zz]
+T CoefficientList((1+x)^3, x) == [1,3,3,1]
+T CoefficientList(0, x) == []
+T CoefficientList(5, x) == [5]
+T CoefficientList(1 + x + x*y + y^2, [x, y]) == [[1,0,1],[1,1,0]]
+T CoefficientList((x+y)^2, [x,y]) == [[0,0,1],[0,2,0],[1,0,0]]
+T Head(CoefficientList(Sin(x) + x, x)) == CoefficientList
+T Head(CoefficientList(x^2 + 1/x, x)) == CoefficientList
 
  ClearAll(x,y,z,f,deep,gaussian,modulus)

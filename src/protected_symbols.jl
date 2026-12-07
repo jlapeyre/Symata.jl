@@ -131,7 +131,7 @@ set_sysattributes([
     "!=","//","<","<=","==",">","===",">=","Age","Algebraics","All","Alternatives","Apply","Array","ArrayDepth",
     "AtomQ","BF","BI","Big","Binary","Blank",
     "BlankNullSequence","BlankSequence","Booleans","BuiltIns","ByteCount","Cancel",
-    "Chop", "Collect","Comparison","CompiledFunction","Complex", "ComplexInfinity",
+    "Chop", "CoefficientList", "Collect","Comparison","CompiledFunction","Complex", "ComplexInfinity",
     "Complexes","ConditionalExpression",
     "Conditions","ConstantArray","ConstantQ","Depth","DirtyQ","Dump","Evaluate","Example","Except",
     "ExpToTrig", "Expand", "ExpandA", "ExpandCos", "ExpandCosRule",

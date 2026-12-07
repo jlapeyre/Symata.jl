@@ -42,7 +42,7 @@ Currently SymPy, close to the core (first group, roughly in this order):
   Needed a consistent canonical order first (merged: canonical-times, canonical-times-fix).
 - `D`: SymPy `diff`. Differentiation is rule-based: chain rule plus a table of derivatives of
   builtin functions. Needs a representation of unevaluated derivatives (`Derivative`).
-- `Collect`, `CoefficientList`: SymPy. `Coefficient` is already Julia (with a SymPy method).
+- `Collect`, `CoefficientList`: DONE 2026-12-06 (`src/collect.jl`, Mma semantics, several variables).
 
 Second group, needs a polynomial layer (multivariate polynomials, GCD) first; decide whether
 to write one or use a Julia package: `Together`, `Cancel`, `Apart`, `Factor`.
