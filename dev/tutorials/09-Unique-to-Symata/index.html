@@ -6,62 +6,77 @@ SymPy version      1.14.0</code></pre><h2 id="OutputStyle"><a class="docs-headin
 
  Attributes(OutputStyle) = [Protected]</code></pre><h2 id="Timing-evaluation"><a class="docs-heading-anchor" href="#Timing-evaluation">Timing evaluation</a><a id="Timing-evaluation-1"></a><a class="docs-heading-anchor-permalink" href="#Timing-evaluation" title="Permalink"></a></h2><p>Use <code>Time(True)</code> and <code>Time(False)</code> to toggle timing and allocation information after evaluation of each input line. Use <code>Timing(expr)</code> to time the evaluation of <code>expr</code> only.</p><p>Suppress the output when using <code>Timing</code> like this:</p><pre><code class="nohighlight hljs">Timing(Range(10^5), Null)  # jit compile
 
-Timing(Range(10^5), Null)</code></pre><p class="math-container">\[\left[ 0.001626951,\text{Null} \right]\]</p><h2 id="Help"><a class="docs-heading-anchor" href="#Help">Help</a><a id="Help-1"></a><a class="docs-heading-anchor-permalink" href="#Help" title="Permalink"></a></h2><p><code>?</code> alone prints help on the <code>Help</code> function.</p><p><code>Help(topic)</code>, <code>Help(&quot;topic&quot;)</code>, or <code>? topic</code> prints documentation for <code>topic</code>.</p><p><code>h&quot;words&quot;</code> does a case insensitive search of the contents of help documents.</p><p>Symata uses the Python package <em>SymPy</em> extensively. For a function computed by SymPy, <code>Help(sym, SymPy =&gt; True)</code> prints SymPy&#39;s documentation along with Symata&#39;s. <code>ShowSymPyDocs(True)</code> makes <code>Help</code> always print it; in a terminal, by default, <code>Help</code> asks.</p><h2 id="Big-integers"><a class="docs-heading-anchor" href="#Big-integers">Big integers</a><a id="Big-integers-1"></a><a class="docs-heading-anchor-permalink" href="#Big-integers" title="Permalink"></a></h2><p>By default, Symata converts input integers to the Julia type <code>Int</code>. An integer result too big for an <code>Int</code> is computed as a <code>BigInt</code>, an integer of any size:</p><pre><code class="nohighlight hljs">[2^100, Head(2^100), Head(2^10)]</code></pre><p class="math-container">\[\left[ 1267650600228229401496703205376,\text{BigInt},\text{Int64} \right]\]</p><p>You can also have all input integers read as <code>BigInt</code>s:</p><pre><code class="nohighlight hljs">? BigIntInput</code></pre><blockquote><pre><code class="nohighlight hljs">BigIntInput(True)</code></pre><p>enable interpreting all integers as arbitrary precision <code>BigInt</code>s.</p><pre><code class="nohighlight hljs">BigIntInput(False)</code></pre><p>(default) disable interpreting all integers as arbitrary precision <code>BigInts</code>.</p><pre><code class="nohighlight hljs">BigIntInput()</code></pre><p>Return the current state.</p><p>You can always specify that an integer should be a <code>BigInt</code> by giving <code>BI(n)</code>.</p></blockquote><pre class="documenter-example-output"><code class="nohighlight hljs ansi">See also BF, BI, Big, BigFloatInput, GetPrecision, N, and SetPrecision.
+Timing(Range(10^5), Null)</code></pre><p class="math-container">\[\left[ 0.002434015,\text{Null} \right]\]</p><h2 id="Help"><a class="docs-heading-anchor" href="#Help">Help</a><a id="Help-1"></a><a class="docs-heading-anchor-permalink" href="#Help" title="Permalink"></a></h2><p><code>?</code> alone prints help on the <code>Help</code> function.</p><p><code>Help(topic)</code>, <code>Help(&quot;topic&quot;)</code>, or <code>? topic</code> prints documentation for <code>topic</code>.</p><p><code>h&quot;words&quot;</code> does a case insensitive search of the contents of help documents.</p><p>Symata uses the Python package <em>SymPy</em> extensively. For a function computed by SymPy, <code>Help(sym, SymPy =&gt; True)</code> prints SymPy&#39;s documentation along with Symata&#39;s. <code>ShowSymPyDocs(True)</code> makes <code>Help</code> always print it; in a terminal, by default, <code>Help</code> asks.</p><h2 id="Big-integers"><a class="docs-heading-anchor" href="#Big-integers">Big integers</a><a id="Big-integers-1"></a><a class="docs-heading-anchor-permalink" href="#Big-integers" title="Permalink"></a></h2><p>By default, Symata converts input integers to the Julia type <code>Int</code>. An integer result too big for an <code>Int</code> is computed as a <code>BigInt</code>, an integer of any size:</p><pre><code class="nohighlight hljs">[2^100, Head(2^100), Head(2^10)]</code></pre><p class="math-container">\[\left[ 1267650600228229401496703205376,\text{BigInt},\text{Int64} \right]\]</p><p>You can also have all input integers read as <code>BigInt</code>s:</p><pre><code class="nohighlight hljs">? BigIntInput</code></pre><blockquote><pre><code class="nohighlight hljs">BigIntInput(True)</code></pre><p>enable interpreting all integers as arbitrary precision <code>BigInt</code>s.</p><pre><code class="nohighlight hljs">BigIntInput(False)</code></pre><p>(default) disable interpreting all integers as arbitrary precision <code>BigInts</code>.</p><pre><code class="nohighlight hljs">BigIntInput()</code></pre><p>Return the current state.</p><p>You can always specify that an integer should be a <code>BigInt</code> by giving <code>BI(n)</code>.</p></blockquote><pre class="documenter-example-output"><code class="nohighlight hljs ansi">See also BF, BI, Big, BigFloatInput, GetPrecision, N, and SetPrecision.
 
- Attributes(BigIntInput) = [Protected]</code></pre><pre><code class="nohighlight hljs">BigIntInput(True);</code></pre><pre><code class="nohighlight hljs">[2^10, Head(2^10)]</code></pre><p class="math-container">\[\left[ 1024,\text{BigInt} \right]\]</p><p>This only applies to input integers.</p><pre><code class="nohighlight hljs">Head(Cos(Pi))</code></pre><p class="math-container">\[\text{Int64}\]</p><pre><code class="nohighlight hljs">Head(BI(Cos(Pi)))     # Convert explicitly to BigInt</code></pre><p class="math-container">\[\text{BigInt}\]</p><p>Another way to parse a single number as a <code>BigInt</code>:</p><pre><code class="nohighlight hljs">BigIntInput(False)
+ Attributes(BigIntInput) = [Protected]</code></pre><pre><code class="nohighlight hljs">BigIntInput(True);</code></pre><pre><code class="nohighlight hljs">[2^10, Head(2^10)]</code></pre><p class="math-container">\[\left[ 1024,\text{BigInt} \right]\]</p><p>This only applies to input integers.</p><pre><code class="nohighlight hljs">Head(Cos(Pi))</code></pre><p class="math-container">\[\text{BigInt}\]</p><pre><code class="nohighlight hljs">Head(BI(Cos(Pi)))     # Convert explicitly to BigInt</code></pre><p class="math-container">\[\text{BigInt}\]</p><p>Another way to parse a single number as a <code>BigInt</code>:</p><pre><code class="nohighlight hljs">BigIntInput(False)
 big&quot;2&quot;^100</code></pre><p class="math-container">\[1267650600228229401496703205376\]</p><h2 id="Passing-data-between-Julia-and-Symata"><a class="docs-heading-anchor" href="#Passing-data-between-Julia-and-Symata">Passing data between Julia and Symata</a><a id="Passing-data-between-Julia-and-Symata-1"></a><a class="docs-heading-anchor-permalink" href="#Passing-data-between-Julia-and-Symata" title="Permalink"></a></h2><p>Symata&#39;s host language is Julia. There are several ways to interact with Julia in a Symata session. </p><p>Julia and Symata keep separate lists of symbols. For instance, <code>x</code> may be defined in Julia, but not Symata, and vice versa.</p><p>Use <code>SetJ</code> to bind (i.e. set) a Julia symbol to a Symata expression.</p><pre><code class="nohighlight hljs">? SetJ</code></pre><blockquote><pre><code class="nohighlight hljs">SetJ(x,val)</code></pre><p>sets the Julia symbol <code>x</code> to <code>val</code>.</p><p>Variables and functions in Symata are separate from those in Julia, ie, their table of bindings to symbols are separate.</p></blockquote><pre class="documenter-example-output"><code class="nohighlight hljs ansi"> Attributes(SetJ) = [HoldFirst,Protected]</code></pre><pre><code class="nohighlight hljs">expr = x + y</code></pre><p class="math-container">\[x + y\]</p><p>Bind the Julia variable <code>z</code> to the result of evaluating <code>expr</code>.</p><pre><code class="nohighlight hljs">SetJ(z , expr)</code></pre><p class="math-container">\[x + y\]</p><p>Execute Julia code by enclosing it in <code>J( )</code>. We ask for the value of <code>z</code>.</p><pre><code class="nohighlight hljs">J(Main.z)</code></pre><p class="math-container">\[x + y\]</p><p>We can also leave Symata and return to Julia.</p><pre><code class="nohighlight hljs"> Julia()  # begin interpreting expressions as Julia code. ;</code></pre><pre><code class="language-julia hljs">z         # Now in Julia</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">:x + :y</code></pre><p>The unexported Julia function <code>symval</code> returns the Symata binding of a symbol.</p><pre><code class="language-julia hljs">? Symata.symval</code></pre><blockquote><div class="admonition is-warning" id="Warning-8f4a274385357444"><header class="admonition-header">Warning<a class="admonition-anchor" href="#Warning-8f4a274385357444" title="Permalink"></a></header><div class="admonition-body"><p>The following bindings may be internal; they may change or be removed in future versions:</p><ul><li><code>Symata.symval</code></li></ul></div></div><pre><code class="language-julia hljs">symval(s::SJSym)</code></pre><p>return the bound value of the <code>Symata</code> symbol with Julia-Symbol name <code>s</code>.</p><hr/><pre><code class="language-julia hljs">symval(s::SSJSym)</code></pre><p>Return the value stored in the symbol data <code>s</code>.</p></blockquote><pre><code class="language-julia hljs">Symata.symval(:expr)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">:x + :y</code></pre><p>We can do the reverse, set a Symata variable to the value of a Julia variable.</p><p>Set a variable in Julia.</p><pre><code class="language-julia hljs">a = 1      # Set a Julia symbol  (bind an identifier to a value)</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">1</code></pre><pre><code class="language-julia hljs">isymata()   # Enter Symata mode again</code></pre><pre><code class="nohighlight hljs">expr2 = J( Main.a  )
-expr2</code></pre><p class="math-container">\[1\]</p><p>Symata symbol <code>expr2</code>  is now set to <code>1</code>.</p><h2 id="SymPy"><a class="docs-heading-anchor" href="#SymPy">SymPy</a><a id="SymPy-1"></a><a class="docs-heading-anchor-permalink" href="#SymPy" title="Permalink"></a></h2><p>Symata uses the Python package <em>SymPy</em> extensively. Most of the interaction with SymPy is transparent to the user. But there are several commands for controlling this interaction.</p><p>Use Symata&#39;s help search feature to find commands related to SymPy.</p><pre><code class="nohighlight hljs">h&quot;sympy&quot;</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">ACosh
-Force
-Sum
-Factor
+expr2</code></pre><p class="math-container">\[1\]</p><p>Symata symbol <code>expr2</code>  is now set to <code>1</code>.</p><h2 id="SymPy"><a class="docs-heading-anchor" href="#SymPy">SymPy</a><a id="SymPy-1"></a><a class="docs-heading-anchor-permalink" href="#SymPy" title="Permalink"></a></h2><p>Symata uses the Python package <em>SymPy</em> extensively. Most of the interaction with SymPy is transparent to the user. But there are several commands for controlling this interaction.</p><p>Use Symata&#39;s help search feature to find commands related to SymPy.</p><pre><code class="nohighlight hljs">h&quot;sympy&quot;</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">Sum
 SwinnertonDyer
-Singularities
-Expand
 PowSimp
-LogCombine
-ArcSinh
-CoefficientSympy
-Ei
-Div
-CosineTransform
-InverseSineTransform
-ExpTrigSimp
-Cse
 Part
-Help
-ATanh
-Args
-SymPyError
-HyperExpand
+Discriminant
 ExpandTrig
-ArcCosh
-BesselSimp
-Rewrite
-ExpPolar
-MmaSyntax
 PowDenest
-NSimplify
+Assuming
 ExpandLog
 ReturnSymPy
-Deep
-ArcTanh
+Roots
+RSolve
 ShowSymPyDocs
+ExpIntegralEi
+ToSymata
+LogCombine
+Solve
+Help
+SymPyError
+Eliminate
+ExpPolar
+MmaSyntax
+Eigenvalues
+SquareFreeQ
+Refine
 SineTransform
-ASinh
+Limit
 Together
 SqrtDenest
-DivisorCount
-HyperSimp
 LeviCivita
+Conditions
+SeparateVars
+Factor
+Expand
+Div
+ExpTrigSimp
+FunctionExpand
+Cse
+HyperExpand
+BesselSimp
+Rewrite
+NSimplify
+SeriesCoefficient
+Residue
+Deep
+RootSum
+MatrixPower
+PolarLift
+MatrixExp
+Force
+Singularities
+CoefficientSympy
+CosineTransform
+InverseSineTransform
+Args
+Resultant
+ComplexExpand
+Integrate
+FactorList
+NSolve
+GroebnerBasis
+DSolve
+HyperSimp
 ToSymPy
 PyHead
-ExpIntegralEi
-Conditions
 InverseCosineTransform
-CombSimp
-ToSymata
-SeparateVars
-PolarLift</code></pre><pre><code class="nohighlight hljs">? SymPyError</code></pre><blockquote><pre><code class="nohighlight hljs">SymPyError()</code></pre><p>Return the most recent SymPy error message. If you see a message warning that a SymPy error has occurred, you can find the detailed error message.</p></blockquote><pre class="documenter-example-output"><code class="nohighlight hljs ansi"> Attributes(SymPyError) = [Protected]</code></pre><p>For debugging, you can disable converting SymPy objects to Symata.</p><pre><code class="nohighlight hljs">? ReturnSymPy</code></pre><blockquote><pre><code class="nohighlight hljs">ReturnSymPy(True)</code></pre><p>disable conversion of expressions computed by SymPy to Symata.</p><pre><code class="nohighlight hljs">ReturnSymPy(False)</code></pre><p>(default) enable conversion to Symata.</p><pre><code class="nohighlight hljs">ReturnSymPy()</code></pre><p>Return the current state.</p></blockquote><pre class="documenter-example-output"><code class="nohighlight hljs ansi">See also ShowSymPyDocs, ToSymPy, and ToSymata.
+CombSimp</code></pre><pre><code class="nohighlight hljs">? SymPyError</code></pre><blockquote><pre><code class="nohighlight hljs">SymPyError()</code></pre><p>Return the most recent SymPy error message. If you see a message warning that a SymPy error has occurred, you can find the detailed error message.</p></blockquote><pre class="documenter-example-output"><code class="nohighlight hljs ansi"> Attributes(SymPyError) = [Protected]</code></pre><p>For debugging, you can disable converting SymPy objects to Symata.</p><pre><code class="nohighlight hljs">? ReturnSymPy</code></pre><blockquote><pre><code class="nohighlight hljs">ReturnSymPy(True)</code></pre><p>disable conversion of expressions computed by SymPy to Symata.</p><pre><code class="nohighlight hljs">ReturnSymPy(False)</code></pre><p>(default) enable conversion to Symata.</p><pre><code class="nohighlight hljs">ReturnSymPy()</code></pre><p>Return the current state.</p></blockquote><pre class="documenter-example-output"><code class="nohighlight hljs ansi">See also ShowSymPyDocs, ToSymPy, and ToSymata.
 
  Attributes(ReturnSymPy) = [Protected]</code></pre><pre><code class="nohighlight hljs">? ToSymata</code></pre><blockquote><pre><code class="nohighlight hljs">ToSymata(expr)</code></pre><p>convert the Python object <code>expr</code> to a Symata expression. Normally, expressions computed by SymPy are automatically converted to Symata expressions.</p></blockquote><pre class="documenter-example-output"><code class="nohighlight hljs ansi">See also ReturnSymPy, ShowSymPyDocs, and ToSymPy.
 
@@ -72,4 +87,4 @@ pyobj = ToSymPy(Integrate(f(x),x))</code></pre><p class="math-container">\[\disp
 [Head(pyobj), PyHead(pyobj)]</code></pre><p class="math-container">\[\left[ \text{PythonCall.Py},\text{Integral} \right]\]</p><p>Recover the Symata expression:</p><pre><code class="nohighlight hljs">ToSymata(pyobj)</code></pre><p class="math-container">\[\int f \!  \left( x \right)  \,  \mathbb{d}x\]</p><h2 id="Version-and-date"><a class="docs-heading-anchor" href="#Version-and-date">Version and date</a><a id="Version-and-date-1"></a><a class="docs-heading-anchor-permalink" href="#Version-and-date" title="Permalink"></a></h2><pre><code class="nohighlight hljs">VersionInfo()</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">Symata version     0.6.0
 Julia version      1.13.4
 Python version     3.15.2
-SymPy version      1.14.0</code></pre><pre><code class="nohighlight hljs">InputForm(Now())</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">2026-12-09T09:09:48.589</code></pre></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../08-Interface-with-Julia/">« Interface with Julia</a><a class="docs-footer-nextpage" href="../10-StackExchange-Examples/">Examples from Mathematica Stack Exchange »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.<br/>Mathematica and the Wolfram Language are trademarks of Wolfram Research, Inc. Symata is an independent open-source project; it is not affiliated with, endorsed by, or sponsored by Wolfram Research.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Wednesday 9 December 2026 09:10">Wednesday 9 December 2026</span>. Using Julia version 1.13.4.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
+SymPy version      1.14.0</code></pre><pre><code class="nohighlight hljs">InputForm(Now())</code></pre><pre class="documenter-example-output"><code class="nohighlight hljs ansi">2026-12-09T17:40:47.758</code></pre></article><nav class="docs-footer"><a class="docs-footer-prevpage" href="../08-Interface-with-Julia/">« Interface with Julia</a><a class="docs-footer-nextpage" href="../10-StackExchange-Examples/">Examples from Mathematica Stack Exchange »</a><div class="flexbox-break"></div><p class="footer-message">Powered by <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> and the <a href="https://julialang.org/">Julia Programming Language</a>.<br/>Mathematica and the Wolfram Language are trademarks of Wolfram Research, Inc. Symata is an independent open-source project; it is not affiliated with, endorsed by, or sponsored by Wolfram Research.</p></nav></div><div class="modal" id="documenter-settings"><div class="modal-background"></div><div class="modal-card"><header class="modal-card-head"><p class="modal-card-title">Settings</p><button class="delete"></button></header><section class="modal-card-body"><p><label class="label">Theme</label><div class="select"><select id="documenter-themepicker"><option value="auto">Automatic (OS)</option><option value="documenter-light">documenter-light</option><option value="documenter-dark">documenter-dark</option><option value="catppuccin-latte">catppuccin-latte</option><option value="catppuccin-frappe">catppuccin-frappe</option><option value="catppuccin-macchiato">catppuccin-macchiato</option><option value="catppuccin-mocha">catppuccin-mocha</option></select></div></p><hr/><p>This document was generated with <a href="https://github.com/JuliaDocs/Documenter.jl">Documenter.jl</a> version 1.20.0 on <span class="colophon-date" title="Wednesday 9 December 2026 17:41">Wednesday 9 December 2026</span>. Using Julia version 1.13.4.</p></section><footer class="modal-card-foot"></footer></div></div></div></body></html>
